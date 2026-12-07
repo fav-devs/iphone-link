@@ -212,7 +212,7 @@ if (-not $SkipExe) {
     $ExeSizeMB = [math]::Round($ExeZipItem.Length / 1048576, 2)
 }
 
-# Tahap 55: Zero-Secret Archive & Binary Audit + Legacy Global WebView2 Cache Cleanup
+# Stage 55: Zero-Secret Archive & Binary Audit + Legacy Global WebView2 Cache Cleanup
 $AuditPy = Join-Path $RootDir "venv\Scripts\python.exe"
 if (Test-Path $AuditPy) {
     & $AuditPy -c "

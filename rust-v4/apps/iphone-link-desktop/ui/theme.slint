@@ -1,0 +1,105 @@
+// Design tokens for the iPhone Link desktop shell.
+//
+// The palette follows the sibling desktop apps: the neutral graphite surfaces,
+// hairline borders, single blue accent and light-on-dark primary action of
+// EmblemOpenBot, and the Outfit type and compact HUD chips of Pocket Monitor.
+// Every colour in the UI should come from here so dark and light stay in step.
+//
+// The window itself is transparent (DirectComposition + DWM acrylic sit behind
+// it), so the shell and chrome tokens keep some alpha to let the blur through.
+
+import "assets/fonts/Outfit-Regular.ttf";
+import "assets/fonts/Outfit-Medium.ttf";
+import "assets/fonts/Outfit-SemiBold.ttf";
+import "assets/fonts/Outfit-Bold.ttf";
+
+export global Theme {
+    // Mirrored from MainWindow.dark-mode, which the Rust side owns.
+    in-out property <bool> dark: true;
+
+    // Typography
+    out property <string> font: "Outfit";
+    out property <length> text-xs: 10.5px;   // chips, badges, captions
+    out property <length> text-sm: 11.5px;   // secondary lines, buttons
+    out property <length> text-md: 12.5px;   // body, list rows
+    out property <length> text-lg: 14px;     // section titles, primary buttons
+    out property <length> text-xl: 18px;     // hero titles
+    out property <length> text-2xl: 22px;    // device name on the connect screen
+
+    // Radii
+    out property <length> radius-xs: 4px;
+    out property <length> radius-sm: 6px;
+    out property <length> radius-md: 8px;
+    out property <length> radius-lg: 12px;
+    out property <length> radius-card: 14px;
+    out property <length> radius-xl: 20px;
+
+    // Window glass: the stage, launch screen and letterbox wings.
+    out property <color> shell: dark ? #141414C2 : #F5F5F6CC;
+    // Window chrome: top bar, quick nav and drawer.
+    out property <color> chrome: dark ? #141414E0 : #F5F5F6EB;
+    // Full-stage scrim behind modal cards.
+    out property <color> scrim: dark ? #0D0D0DE6 : #F5F5F6F0;
+    // Scrim over a blurred last frame so text stays readable.
+    out property <color> frame-scrim: dark ? #0D0D0D73 : #14141466;
+
+    // Grouped surfaces (cards, lists)
+    out property <color> surface: dark ? #212121E6 : #FFFFFFF2;
+    out property <color> surface-raised: dark ? #2A2A2AF2 : #FFFFFF;
+    out property <color> surface-inset: dark ? #0D0D0D80 : #1414140D;
+
+    // Interactive fills
+    out property <color> control: dark ? #FFFFFF0D : #1414140A;
+    out property <color> control-hover: dark ? #FFFFFF1A : #14141414;
+    out property <color> control-pressed: dark ? #FFFFFF26 : #1414141F;
+    out property <color> track: dark ? #0D0D0D99 : #14141412;
+    out property <color> segment-active: dark ? #3A3A3C : #FFFFFF;
+
+    // Lines
+    out property <color> border: dark ? #FFFFFF14 : #1414141A;
+    out property <color> border-strong: dark ? #FFFFFF26 : #1414142E;
+    out property <color> separator: dark ? #FFFFFF0F : #14141412;
+
+    // Text
+    out property <color> text-primary: dark ? #FFFFFF : #141414;
+    out property <color> text-secondary: dark ? #DCDCDC : #3A3A3C;
+    out property <color> text-muted: dark ? #979797 : #6B6B70;
+    out property <color> text-dim: dark ? #6A6A6A : #8E8E93;
+
+    // Primary action: light pill on dark, dark pill on light.
+    out property <color> action: dark ? #F0F0F0 : #141414;
+    out property <color> action-hover: dark ? #FFFFFF : #2A2A2A;
+    out property <color> action-text: dark ? #141414 : #FFFFFF;
+
+    // Accent: selection, focus, toggles, progress
+    out property <color> accent: #007CF7;
+    out property <color> accent-hover: dark ? #1F8FFF : #006AD4;
+    out property <color> accent-text: dark ? #42A0FF : #0064C8;
+    out property <color> accent-soft: dark ? #007CF729 : #007CF71F;
+    out property <color> accent-border: dark ? #007CF780 : #007CF766;
+    out property <color> on-accent: #FFFFFF;
+
+    // Status
+    out property <color> success: #31CF76;
+    out property <color> success-text: dark ? #31CF76 : #148A4A;
+    out property <color> success-soft: dark ? #31CF761F : #31CF7624;
+    out property <color> success-border: dark ? #31CF7666 : #31CF7680;
+
+    out property <color> warning: #FF9412;
+    out property <color> warning-text: dark ? #FFA53D : #B35C00;
+    out property <color> warning-soft: dark ? #FF94121F : #FF941224;
+    out property <color> warning-border: dark ? #FF941266 : #FF941280;
+
+    out property <color> danger: #E5484D;
+    out property <color> danger-hover: #F2555A;
+    out property <color> danger-text: dark ? #FF6069 : #C62A33;
+    out property <color> danger-soft: dark ? #FF60691F : #E5484D1A;
+    out property <color> danger-border: dark ? #FF606966 : #E5484D66;
+
+    out property <color> idle-dot: #8E8E93;
+
+    // Motion
+    out property <duration> fast: 120ms;
+    out property <duration> normal: 160ms;
+    out property <duration> slow: 200ms;
+}

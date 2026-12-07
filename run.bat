@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
-:: Auto-Unblock NTFS Zone.Identifier streams from downloaded ZIP archives (Tahap 114)
+:: Auto-Unblock NTFS Zone.Identifier streams from downloaded ZIP archives (Stage 114)
 set "COMPlus_LoadFromRemoteSources=1"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$r=(Get-Location).Path; $s=@((Join-Path $r 'iPhone Link.exe'),(Join-Path $r 'iPhone Link.bat'),(Join-Path $r 'run.bat'),(Join-Path $r '_internal\pythonnet\runtime\Python.Runtime.dll'),(Join-Path $r 'handset\ocr_extractor.ps1')); if (Get-Item -LiteralPath $s -Stream Zone.Identifier -ErrorAction SilentlyContinue) { Get-ChildItem -LiteralPath $r -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue }" >nul 2>&1
 
@@ -24,16 +24,16 @@ if exist "%~dp0venv\Scripts\python.exe" (
 
 :: Check if standalone EXE exists and venv is not ready
 if exist "%~dp0iPhone Link.exe" (
-    echo Membuka iPhone Link Standalone EXE...
+    echo Opening iPhone Link Standalone EXE...
     start "" "%~dp0iPhone Link.exe"
     endlocal
     exit /b 0
 )
 
 echo ==============================================================
-echo   iPhone Link - First-Time Automatic Setup (Hanya 1x Saja)
+echo   iPhone Link - First-Time Automatic Setup (One Time Only)
 echo ==============================================================
-echo [1/3] Memeriksa instalasi Python di Windows...
+echo [1/3] Checking for a Python installation on Windows...
 
 set "SYS_PY="
 for %%M in (3.12 3.11 3.13 3.10) do (
@@ -66,14 +66,14 @@ if not defined SYS_PY (
 
 if not defined SYS_PY goto :NO_PYTHON
 
-echo       [OK] Python ditemukan (!SYS_PY!).
-echo [2/3] Membuat virtual environment lokal (venv)...
+echo       [OK] Python found (!SYS_PY!).
+echo [2/3] Creating local virtual environment (venv)...
 if not exist "%~dp0venv\Scripts\python.exe" (
     !SYS_PY! -m venv "%~dp0venv"
     if !ERRORLEVEL! NEQ 0 goto :INSTALL_ERR
 )
 
-echo [3/3] Menginstal komponen pywebview ^& pymobiledevice3... (Mohon tunggu 1-2 menit)
+echo [3/3] Installing pywebview ^& pymobiledevice3 components... (Please wait 1-2 minutes)
 if exist "%~dp0handset\_bootstrap_shims.py" (
     "%~dp0venv\Scripts\python.exe" "%~dp0handset\_bootstrap_shims.py" >nul 2>&1
 )
@@ -85,14 +85,14 @@ if !ERRORLEVEL! NEQ 0 goto :INSTALL_ERR
 if !ERRORLEVEL! NEQ 0 goto :INSTALL_ERR
 
 echo.
-echo [OK] Setup pertama berhasil diselesaikan!
+echo [OK] First-time setup completed successfully!
 echo.
 goto :RUN_APP
 
 :NO_PYTHON
 echo.
-echo [PERINGATAN] Python 3.12 belum terinstal di PC Windows ini.
-set /p INSTALL_PY="Instal Python 3.12 otomatis via Windows Winget sekarang? (Y/N): "
+echo [WARNING] Python 3.12 is not installed on this Windows PC.
+set /p INSTALL_PY="Install Python 3.12 automatically via Windows Winget now? (Y/N): "
 if /i "!INSTALL_PY!"=="Y" (
     winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
     if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
@@ -104,26 +104,26 @@ if /i "!INSTALL_PY!"=="Y" (
         if !ERRORLEVEL! EQU 0 goto :RUN_APP
     )
 )
-echo Silakan jalankan ulang "run.bat" setelah Python terinstal.
+echo Please run "run.bat" again after Python is installed.
 pause
 endlocal
 exit /b 1
 
 :INSTALL_ERR
 echo.
-echo [ERROR] Gagal menginstal dependensi Python. Periksa koneksi internet Anda lalu coba lagi.
+echo [ERROR] Failed to install Python dependencies. Check your internet connection and try again.
 pause
 endlocal
 exit /b 1
 
 :RUN_APP
-echo Menjalankan iPhone Link (Isolated Backend Server + Native Frameless Window)...
+echo Starting iPhone Link (Isolated Backend Server + Native Frameless Window)...
 "%~dp0venv\Scripts\python.exe" "%~dp0handset\gui.py"
 
 if !ERRORLEVEL! NEQ 0 (
     echo.
     echo ==============================================================
-    echo [ERROR] Aplikasi berhenti dengan kode error: !ERRORLEVEL!
+    echo [ERROR] The app exited with error code: !ERRORLEVEL!
     echo ==============================================================
     echo.
     pause

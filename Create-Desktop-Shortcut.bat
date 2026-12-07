@@ -38,12 +38,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 if %ERRORLEVEL% EQU 0 (
     echo.
     echo ======================================================================
-    echo   [BERHASIL] Shortcut "iPhone Link" dengan icon native telah dibuat
-    echo   di Desktop dan Start Menu Windows Anda!
+    echo   [SUCCESS] The "iPhone Link" shortcut with its native icon has been
+    echo   created on your Windows Desktop and Start Menu!
     echo ======================================================================
 ) else (
     echo.
-    echo [ERROR] Gagal membuat shortcut. Pastikan izin akses PowerShell aktif.
+    echo [ERROR] Failed to create the shortcut. Make sure PowerShell access is allowed.
 )
 
 echo.

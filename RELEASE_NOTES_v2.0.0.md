@@ -1,6 +1,6 @@
 # 🚀 iPhone Link v2.0.0 Major Official Release (60fps HEVC Sharpness, 37-Scenario Smart Auto-Rotate, 1-Click Grab Link `Alt+B`, Bluetooth Audio & WinUI 3 Liquid Glass)
 
-🌐 **Official Interactive Website (ID / EN):** [**https://kelvindaniyar.github.io/iphone-link/**](https://kelvindaniyar.github.io/iphone-link/)  
+🌐 **Official Interactive Website:** [**https://kelvindaniyar.github.io/iphone-link/**](https://kelvindaniyar.github.io/iphone-link/)  
 ☕ **Support Creator on Saweria:** [**https://saweria.co/kelvindaniyar**](https://saweria.co/kelvindaniyar)
 
 **iPhone Link v2.0.0** is our largest milestone upgrade delivering a faster, sharper, cooler, and smarter **60fps H.265 (HEVC) iPhone Screen Mirroring & USB HID Control** experience on **Windows 10 & Windows 11 (64-bit)**, physically calibrated across both **Dynamic Island** (**iPhone 17 Pro**, iOS 27.0.1) and **Notch** (**iPhone 11 Pro Max**, iOS 27.0+) devices.
@@ -49,8 +49,8 @@
 ## 🛡️ Windows SmartScreen & SHA-256 Checksums
 
 Because **iPhone Link** is a free, open-source (**GPL-3.0**) community release without a paid commercial EV certificate:
-- If your browser warns *"File isn't commonly downloaded"*, choose **`⋯` → Keep (Simpan)**.
-- If Windows SmartScreen shows *"Windows protected your PC"*, click **More info (Info selengkapnya)** → **Run anyway (Tetap jalankan)**.
+- If your browser warns *"File isn't commonly downloaded"*, choose **`⋯` → Keep**.
+- If Windows SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway**.
 
 | File | Verified SHA-256 Checksum |
 | :--- | :--- |

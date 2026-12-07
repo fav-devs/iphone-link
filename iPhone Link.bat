@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
-:: Auto-Unblock NTFS Zone.Identifier streams from downloaded ZIP archives (Tahap 114)
+:: Auto-Unblock NTFS Zone.Identifier streams from downloaded ZIP archives (Stage 114)
 set "COMPlus_LoadFromRemoteSources=1"
 powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "$r=(Get-Location).Path; $s=@((Join-Path $r 'iPhone Link.exe'),(Join-Path $r 'iPhone Link.bat'),(Join-Path $r 'run.bat'),(Join-Path $r '_internal\pythonnet\runtime\Python.Runtime.dll'),(Join-Path $r 'handset\ocr_extractor.ps1')); if (Get-Item -LiteralPath $s -Stream Zone.Identifier -ErrorAction SilentlyContinue) { Get-ChildItem -LiteralPath $r -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue }" >nul 2>&1
 
@@ -27,10 +27,10 @@ if exist "%~dp0iPhone Link.exe" (
 :: 3. First-Time Automatic Setup (Runs only once when extracted in a new folder)
 title iPhone Link - First-Time Automatic Setup
 echo ==============================================================
-echo   iPhone Link - First-Time Automatic Setup (Hanya 1x Saja)
+echo   iPhone Link - First-Time Automatic Setup (One Time Only)
 echo ==============================================================
 echo.
-echo [1/3] Memeriksa instalasi Python di Windows...
+echo [1/3] Checking for a Python installation on Windows...
 
 set "SYS_PY="
 for %%M in (3.12 3.11 3.13 3.10) do (
@@ -63,16 +63,16 @@ if not defined SYS_PY (
 
 if not defined SYS_PY goto :NO_PYTHON_FOUND
 
-echo       [OK] Python terdeteksi siap digunakan (!SYS_PY!).
+echo       [OK] Python detected and ready to use (!SYS_PY!).
 echo.
-echo [2/3] Membuat virtual environment lokal (venv)...
+echo [2/3] Creating local virtual environment (venv)...
 if not exist "%~dp0venv\Scripts\python.exe" (
     !SYS_PY! -m venv "%~dp0venv"
     if !ERRORLEVEL! NEQ 0 goto :SETUP_FAILED
 )
-echo       [OK] Virtual environment siap.
+echo       [OK] Virtual environment ready.
 echo.
-echo [3/3] Menginstal komponen pywebview ^& pymobiledevice3... (Mohon tunggu 1-2 menit)
+echo [3/3] Installing pywebview ^& pymobiledevice3 components... (Please wait 1-2 minutes)
 if exist "%~dp0handset\_bootstrap_shims.py" (
     "%~dp0venv\Scripts\python.exe" "%~dp0handset\_bootstrap_shims.py" >nul 2>&1
 )
@@ -85,24 +85,24 @@ if !ERRORLEVEL! NEQ 0 goto :SETUP_FAILED
 
 echo.
 echo ==============================================================
-echo   [SUKSES] Setup selesai! Membuka iPhone Link sekarang...
+echo   [SUCCESS] Setup complete! Opening iPhone Link now...
 echo ==============================================================
 goto :LAUNCH_VENV_SILENT
 
 :NO_PYTHON_FOUND
 echo.
-echo [PERINGATAN] Python 3.12 belum terinstal di PC Windows ini.
-echo iPhone Link Portable membutuhkan Python 3.12 untuk setup awal,
-echo ATAU unduh paket "Standalone EXE" tanpa Python di GitHub Releases.
+echo [WARNING] Python 3.12 is not installed on this Windows PC.
+echo iPhone Link Portable needs Python 3.12 for first-time setup,
+echo OR download the Python-free "Standalone EXE" package from GitHub Releases.
 echo.
-set /p INSTALL_PY="Instal Python 3.12 otomatis sekarang via Windows Winget? (Y/N): "
+set /p INSTALL_PY="Install Python 3.12 automatically now via Windows Winget? (Y/N): "
 if /i "!INSTALL_PY!"=="Y" (
     echo.
-    echo Mengunduh dan menginstal Python 3.12 via winget...
+    echo Downloading and installing Python 3.12 via winget...
     winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
     if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
         echo.
-        echo [OK] Python 3.12 berhasil diinstal! Melanjutkan setup venv...
+        echo [OK] Python 3.12 installed successfully! Continuing venv setup...
         if exist "%~dp0venv" rmdir /s /q "%~dp0venv"
         "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" -m venv "%~dp0venv"
         "%~dp0venv\Scripts\python.exe" -m pip install --upgrade pip --quiet
@@ -112,7 +112,7 @@ if /i "!INSTALL_PY!"=="Y" (
     )
 )
 echo.
-echo Silakan buka ulang "iPhone Link.bat" setelah Python selesai terinstal.
+echo Please reopen "iPhone Link.bat" after Python has finished installing.
 pause
 endlocal
 exit /b 1
@@ -120,9 +120,9 @@ exit /b 1
 :SETUP_FAILED
 echo.
 echo ==============================================================
-echo   [ERROR] Gagal menginstal komponen yang dibutuhkan.
-echo   Pastikan koneksi internet aktif (dan Python 3.12 tersedia),
-echo   lalu jalankan ulang "iPhone Link.bat".
+echo   [ERROR] Failed to install the required components.
+echo   Make sure your internet connection is active (and Python 3.12 is available),
+echo   then run "iPhone Link.bat" again.
 echo ==============================================================
 echo.
 pause

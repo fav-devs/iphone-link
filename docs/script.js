@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var siteLang = "id";
+  var siteLang = "en";
   var siteTheme = "dark";
 
   var SVG_MOON = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
@@ -327,14 +327,12 @@
   var lastLiveStatsFetchAt = 0;
   var liveStatsFetchInFlight = false;
 
-  function formatLiveDownloadText(count, lang) {
+  function formatLiveDownloadText(count) {
     var safeNum = (typeof count === "number" && isFinite(count) && count > 0)
       ? Math.floor(count)
       : BASELINE_DOWNLOADS;
-    var activeLang = lang === "en" ? "en" : "id";
-    var loc = activeLang === "en" ? "en-US" : "id-ID";
     try {
-      return Number(safeNum).toLocaleString(loc) + "+";
+      return Number(safeNum).toLocaleString("en-US") + "+";
     } catch (e) {
       return String(safeNum) + "+";
     }
@@ -351,8 +349,7 @@
   }
 
   function renderLiveGitHubStats(lang, highlightDownloads, highlightStars) {
-    var activeLang = (lang || siteLang || "id") === "en" ? "en" : "id";
-    var formattedDownloads = formatLiveDownloadText(latestLiveDownloads, activeLang);
+    var formattedDownloads = formatLiveDownloadText(latestLiveDownloads);
     if (liveDlCountEl) {
       liveDlCountEl.textContent = formattedDownloads;
       if (highlightDownloads) pulseLiveStatEl(liveDlCountEl);
@@ -533,20 +530,20 @@
   var HERO_ORDER = ["iphone17", "iphone11", "ipad", "gaming"];
   var HERO_META = {
     iphone17: {
-      title: { id: "iPhone 17 Pro", en: "iPhone 17 Pro" },
-      sub: { id: "iOS 17-27 · Dynamic Island · USB / Wi-Fi / AirPlay", en: "iOS 17-27 · Dynamic Island · USB / Wi-Fi / AirPlay" }
+      title: "iPhone 17 Pro",
+      sub: "iOS 17-27 · Dynamic Island · USB / Wi-Fi / AirPlay"
     },
     iphone11: {
-      title: { id: "iPhone 11 Pro Max", en: "iPhone 11 Pro Max" },
-      sub: { id: "iOS 17-27 · Notch Terkalibrasi · Native Rust", en: "iOS 17-27 · Calibrated Notch · Native Rust" }
+      title: "iPhone 11 Pro Max",
+      sub: "iOS 17-27 · Calibrated Notch · Native Rust"
     },
     ipad: {
-      title: { id: "iPad (4:3)", en: "iPad (4:3)" },
-      sub: { id: "iPadOS 17-27 · Layar Luas 4:3 Bebas Potong", en: "iPadOS 17-27 · Full 4:3 View With Zero Black Bars" }
+      title: "iPad (4:3)",
+      sub: "iPadOS 17-27 · Full 4:3 View With Zero Black Bars"
     },
     gaming: {
-      title: { id: "Landscape Gaming 270 deg", en: "Landscape Gaming 270 deg" },
-      sub: { id: "eFootball 2027 · 60 FPS & Kontrol Trackpad Halus", en: "eFootball 2027 · 60 FPS & Smooth Trackpad Control" }
+      title: "Landscape Gaming 270 deg",
+      sub: "eFootball 2027 · 60 FPS & Smooth Trackpad Control"
     }
   };
 
@@ -632,10 +629,10 @@
 
     var meta = HERO_META[devKey];
     if (heroCaptionTitle) {
-      heroCaptionTitle.textContent = meta.title[siteLang] || meta.title.id;
+      heroCaptionTitle.textContent = meta.title;
     }
     if (heroCaptionText) {
-      heroCaptionText.textContent = meta.sub[siteLang] || meta.sub.id;
+      heroCaptionText.textContent = meta.sub;
     }
     if (changed) {
       triggerHeroBubblePulse();
@@ -705,63 +702,11 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. LIVE INTERACTIVE APP SIMULATOR ("COBA SEBELUM MENGUNDUH" - v5.0.2)
+     5. LIVE INTERACTIVE APP SIMULATOR ("TRY IT BEFORE YOU DOWNLOAD" - v5.0.2)
      -------------------------------------------------------------------------- */
   var SIM_TEXTS = {
-    id: {
-      secAppearance: "TAMPILAN, BAHASA & TRACKPAD",
-      themeDark: "Gelap Smoky",
-      themeLight: "Terang Kristal",
-      acrylicLbl: "Kaca Buram",
-      acrylicBadge: "Selalu Menyala",
-      streamModeLbl: "Mode Video",
-      streamAuto: "Otomatis (Disarankan)",
-      trackpadSpeedLbl: "Kecepatan Trackpad",
-      secScale: "UKURAN & RASIO LAYAR",
-      autoRotateLabel: "Putar Otomatis (Auto-Rotate)",
-      secCrop: "POTONG TEPI LAYAR",
-      saveCropBtn: "Simpan Potongan",
-      secAudio: "SUARA OTOMATIS & BLUETOOTH",
-      audioPcBtn: "Di PC Ini",
-      audioPhoneBtn: "Hanya di iPhone",
-      volLabel: "Volume PC",
-      bufLow: "Responsif",
-      bufHigh: "Stabil",
-      lipActive: "Sinkron",
-      audioSinkLbl: "Tombol Bisukan Atas (Alt+M)",
-      secOcr: "KEYBOARD & PINTASAN TEKS",
-      btnPaste: "Tempel Teks (Alt+V)",
-      btnOcr: "Salin Teks (Alt+C)",
-      btnGrabLink: "Ambil Tautan (Alt+B)",
-      btnCache: "Bersihkan Memori (Alt+R)",
-      btnKb: "Keyboard Layar (Ctrl+K)",
-      secStealth: "LAYAR REDUP & KUNCI",
-      btnWake: "Buka Kunci (Alt+U)",
-      btnLock: "Kunci Layar (Alt+L)",
-      btnStealth: "Redupkan Layar iPhone (Alt+D)",
-      pinLbl: "PIN 6-digit",
-      btnWipe: "Hapus PIN & Data Privasi",
-      secUpdater: "KONEKSI & PEMBARUAN",
-      connUsb: "Kabel",
-      chanStable: "Stabil",
-      autoUpdLbl: "Cek pembaruan otomatis",
-      btnCheckUpd: "Periksa Pembaruan",
-      secDiag: "STATUS PERANGKAT & BANTUAN",
-      diagEngineLbl: "Mesin Aplikasi",
-      diagEngineVal: "Native Rust (1 Proses)",
-      diagInstalled: "Siap Pakai",
-      diagRunning: "Aktif",
-      diagDevActive: "Aktif",
-      diagHevcOk: "Siap (60 FPS)",
-      btnUnlockDevmode: "Bantu Developer Mode (1-Klik)",
-      btnAirplayFallback: "Beralih ke AirPlay (1-Klik)",
-      drawerSaweriaBtn: "Dukung Kreator di Saweria",
-      drawerFooterCredit: "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0",
-      updReady: "v5.0.2 · Native Rust",
-      updLatest: "iPhone Link v5.0.2 sudah versi terbaru!"
-    },
     en: {
-      secAppearance: "APPEARANCE, LANGUAGE & TRACKPAD",
+      secAppearance: "APPEARANCE & TRACKPAD",
       themeDark: "Dark Smoky",
       themeLight: "Light Crystal",
       acrylicLbl: "Frosted Glass",
@@ -821,7 +766,7 @@
     conn: "usb",
     streamMode: "auto",
     theme: "dark",
-    lang: "id",
+    lang: "en",
     drawerOpen: true,
     fit: "autofit",
     aspect: "auto",
@@ -882,7 +827,7 @@
       simDrawerEl.style.webkitBackdropFilter = filterCss;
     }
     if (simAcrylicStatus) {
-      simAcrylicStatus.textContent = (SIM_TEXTS[simState.lang] || SIM_TEXTS.id).acrylicBadge;
+      simAcrylicStatus.textContent = (SIM_TEXTS[simState.lang] || SIM_TEXTS.en).acrylicBadge;
     }
   }
 
@@ -892,22 +837,20 @@
     if (simTrackpadSlider) simTrackpadSlider.value = String(spd);
     if (simTrackpadVal) simTrackpadVal.textContent = spd + "%";
     if (simTrackpadCurve) {
-      var isEn = simState.lang === "en";
       simTrackpadCurve.className = "sim-trackpad-badge";
       if (spd <= 65) {
         simTrackpadCurve.classList.add("is-brake");
-        simTrackpadCurve.textContent = isEn ? "Precision · Anti-Fling Brake" : "Presisi · Anti-Fling Brake";
+        simTrackpadCurve.textContent = "Precision · Anti-Fling Brake";
       } else if (spd <= 125) {
-        simTrackpadCurve.textContent = isEn ? "Balanced (1:1 Native)" : "Seimbang (1:1 Native)";
+        simTrackpadCurve.textContent = "Balanced (1:1 Native)";
       } else {
         simTrackpadCurve.classList.add("is-fast");
-        simTrackpadCurve.textContent = isEn ? "Fast Scroll Boost" : "Cepat (Fast Boost)";
+        simTrackpadCurve.textContent = "Fast Scroll Boost";
       }
     }
   }
 
   function syncAudioControls() {
-    var isEn = simState.lang === "en";
     var isActive = simState.audioTarget === "pc" && !simState.audioMuted;
     if (simBtnAudioMute) {
       simBtnAudioMute.innerHTML = isActive ? SVG_VOL_ON : SVG_VOL_OFF;
@@ -917,17 +860,17 @@
     if (simBtToggleBtn) {
       simBtToggleBtn.classList.toggle("is-active", simState.btA2dp && isActive);
       if (simState.audioMuted) {
-        simBtToggleBtn.textContent = isEn ? "Audio Muted (Alt+M)" : "Audio Mute (Alt+M)";
+        simBtToggleBtn.textContent = "Audio Muted (Alt+M)";
       } else if (simState.btA2dp) {
-        simBtToggleBtn.textContent = isEn ? "A2DP Connected (Auto)" : "A2DP Terhubung (Otomatis)";
+        simBtToggleBtn.textContent = "A2DP Connected (Auto)";
       } else {
         simBtToggleBtn.textContent = "BT A2DP: OFF";
       }
     }
     if (simAudioMuteStatus) {
       simAudioMuteStatus.textContent = isActive
-        ? (isEn ? "Active (Synced)" : "Aktif (Sinkron)")
-        : (isEn ? "Muted (Synced)" : "Mati / Mute (Sinkron)");
+        ? "Active (Synced)"
+        : "Muted (Synced)";
       simAudioMuteStatus.style.color = isActive ? "#10B981" : "#F87171";
     }
   }
@@ -944,17 +887,14 @@
       return;
     }
     clearTimeout(simState.sequoiaTimer);
-    var isEn = simState.lang === "en";
     var devName = getActiveDeviceName();
     if (connMode === "airplay") {
-      var instr = isEn
-        ? "Open Control Center on iPhone -> Screen Mirroring -> select 'iPhone Link'"
-        : "Buka Pusat Kontrol di iPhone -> Pencerminan Layar -> pilih 'iPhone Link'";
+      var instr = "Open Control Center on iPhone -> Screen Mirroring -> select 'iPhone Link'";
       simSequoiaVeilEl.innerHTML =
         '<div class="sim-sequoia-instruction">' + instr + "</div>" +
         '<div class="sim-sequoia-model">' + devName + "</div>";
     } else {
-      var kicker = isEn ? "Connecting to" : "Menyambungkan ke";
+      var kicker = "Connecting to";
       simSequoiaVeilEl.innerHTML =
         '<div class="sim-sequoia-kicker">' + kicker + "</div>" +
         '<div class="sim-sequoia-model">' + devName + "</div>";
@@ -977,7 +917,7 @@
   }
 
   function applySimDrawerTranslations() {
-    var dict = SIM_TEXTS[simState.lang] || SIM_TEXTS.id;
+    var dict = SIM_TEXTS[simState.lang] || SIM_TEXTS.en;
     document.querySelectorAll("[data-sim-txt]").forEach(function (el) {
       var k = el.getAttribute("data-sim-txt");
       if (dict[k]) el.textContent = dict[k];
@@ -1027,13 +967,11 @@
 
     if (simBadgeMirrorEl) {
       if (simState.stopped) {
-        simBadgeMirrorEl.textContent = simState.lang === "en" ? "Standby" : "Siap";
+        simBadgeMirrorEl.textContent = "Standby";
       } else {
         simBadgeMirrorEl.textContent = "Mirroring";
       }
     }
-
-    var isEn = simState.lang === "en";
 
     if (simState.stopped) {
       var devSub = simState.conn === "wifi"
@@ -1042,8 +980,8 @@
       simScreenBodyEl.innerHTML =
         '<div class="sim-launchpad-wrap">' +
         '<img src="logo.svg" alt="iPhone Link" width="38" height="38" style="border-radius:10px;">' +
-        '<strong style="font-size:0.86rem;">' + getActiveDeviceName() + (isEn ? " ready" : " siap") + "</strong>" +
-        '<span style="font-size:0.70rem;opacity:0.78;">' + (isEn ? "Zero-WebView2 Native Rust · Click Start." : "Zero-WebView2 Native Rust · Tekan Mulai.") + "</span>" +
+        '<strong style="font-size:0.86rem;">' + getActiveDeviceName() + " ready" + "</strong>" +
+        '<span style="font-size:0.70rem;opacity:0.78;">' + "Zero-WebView2 Native Rust · Click Start." + "</span>" +
         '<div class="sim-launchpad-device">' +
           '<span class="sim-launchpad-dot"></span>' +
           '<div style="flex:1;min-width:0;">' +
@@ -1052,12 +990,12 @@
           "</div>" +
         "</div>" +
         '<div class="sim-launchpad-transport" role="group">' +
-          '<button type="button" class="sim-launchpad-pill' + (simState.conn === "usb" ? " is-active" : "") + '" data-sim-lp-conn="usb">' + (isEn ? "USB" : "Kabel") + "</button>" +
+          '<button type="button" class="sim-launchpad-pill' + (simState.conn === "usb" ? " is-active" : "") + '" data-sim-lp-conn="usb">' + "USB" + "</button>" +
           '<button type="button" class="sim-launchpad-pill' + (simState.conn === "wifi" ? " is-active" : "") + '" data-sim-lp-conn="wifi">Wi-Fi</button>' +
           '<button type="button" class="sim-launchpad-pill' + (simState.conn === "airplay" ? " is-active" : "") + '" data-sim-lp-conn="airplay">AirPlay</button>' +
         "</div>" +
         '<button type="button" class="sim-launchpad-start-pill" id="sim-launchpad-start">' +
-        (isEn ? "Start mirroring" : "Mulai mirroring") + "</button></div>";
+        "Start mirroring" + "</button></div>";
       document.querySelectorAll("[data-sim-lp-conn]").forEach(function (cBtn) {
         cBtn.addEventListener("click", function () {
           var nextC = cBtn.getAttribute("data-sim-lp-conn");
@@ -1070,7 +1008,7 @@
           simState.stopped = false;
           renderSimViewport();
           triggerSequoiaTransition(simState.conn, function () {
-            showSimToast(isEn ? "Mirroring Active + Auto Audio Sink Ready" : "Mirroring Aktif + Auto Audio Sink Siap");
+            showSimToast("Mirroring Active + Auto Audio Sink Ready");
           });
         });
       }
@@ -1080,11 +1018,11 @@
     if (simState.screen === "lockscreen") {
       simScreenBodyEl.innerHTML =
         '<div class="sim-subscreen" style="align-items:center;justify-content:center;text-align:center;background:linear-gradient(160deg,#09090B,#111827);">' +
-        '<div style="font-size:0.72rem;opacity:0.8;">' + (isEn ? "Wednesday, 25 Nov" : "Rabu, 25 Nov") + "</div>" +
+        '<div style="font-size:0.72rem;opacity:0.8;">' + "Wednesday, 25 Nov" + "</div>" +
         '<div style="font-size:2.3rem;font-weight:800;letter-spacing:-0.03em;">09:41</div>' +
-        '<div style="font-size:0.74rem;color:#A1A1AA;">' + (isEn ? "Locked - Click Wake/Unlock (Alt+U)" : "Terkunci - Klik Buka (Alt+U)") + "</div>" +
+        '<div style="font-size:0.74rem;color:#A1A1AA;">' + "Locked - Click Wake/Unlock (Alt+U)" + "</div>" +
         '<div id="sim-lock-dots" style="font-family:var(--font-mono);font-size:1rem;letter-spacing:0.25em;margin:8px 0;">o o o o o o</div>' +
-        '<button type="button" class="sim-act-btn is-active" id="sim-quick-unlock" style="justify-content:center;">' + (isEn ? "Unlock with PIN" : "Buka dengan PIN") + "</button>" +
+        '<button type="button" class="sim-act-btn is-active" id="sim-quick-unlock" style="justify-content:center;">' + "Unlock with PIN" + "</button>" +
         "</div>";
       var quBtn = document.getElementById("sim-quick-unlock");
       if (quBtn) quBtn.addEventListener("click", triggerSimUnlock);
@@ -1093,7 +1031,7 @@
 
     if (simState.screen === "notes") {
       var noteExtra = simState.notesPasted
-        ? '<p style="margin:6px 0 0;color:#2997FF;font-weight:700;">' + (isEn ? "[Pasted via Alt+V] Hello from Pure Native Rust v5!" : "[Ditempel via Alt+V] Halo dari Native Rust v5!") + "</p>"
+        ? '<p style="margin:6px 0 0;color:#2997FF;font-weight:700;">' + "[Pasted via Alt+V] Hello from Pure Native Rust v5!" + "</p>"
         : "";
       simScreenBodyEl.innerHTML =
         '<div class="sim-subscreen">' +
@@ -1101,9 +1039,9 @@
         '<strong style="font-size:0.8rem;">Apple Notes (OCR Demo)</strong>' +
         '<button type="button" class="sim-qnav-btn" data-open-screen="home" style="padding:3px 8px;font-size:0.68rem;">Home</button></div>' +
         '<div class="sim-notes-box">' +
-        "<strong>" + (isEn ? "v5.0.2 Architecture Notes" : "Catatan Arsitektur v5.0.2") + "</strong>" +
-        '<p style="margin:6px 0;">' + (isEn ? "Zero-WebView2 single process cuts standby RAM ~4x (~45 MB) with Always-On DWMSBT Acrylic." : "Mesin tunggal Zero-WebView2 memangkas RAM ~4x (~45 MB) + Always-On Acrylic.") + "</p>" +
-        '<p style="margin:6px 0;">' + (isEn ? "Click Copy OCR (Alt+C) on the right drawer to copy cleanly to Windows!" : "Klik Salin OCR (Alt+C) di drawer kanan untuk menyalin teks ke PC!") + "</p>" +
+        "<strong>" + "v5.0.2 Architecture Notes" + "</strong>" +
+        '<p style="margin:6px 0;">' + "Zero-WebView2 single process cuts standby RAM ~4x (~45 MB) with Always-On DWMSBT Acrylic." + "</p>" +
+        '<p style="margin:6px 0;">' + "Click Copy OCR (Alt+C) on the right drawer to copy cleanly to Windows!" + "</p>" +
         noteExtra +
         "</div></div>";
       bindScreenButtons();
@@ -1242,7 +1180,7 @@
     setTimeout(function () {
       simState.screen = "home";
       renderSimViewport();
-      showSimToast(simState.lang === "en" ? "Unlocked via PIN (Alt+U)" : "Terbuka via PIN (Alt+U)");
+      showSimToast("Unlocked via PIN (Alt+U)");
     }, 320);
   }
 
@@ -1343,7 +1281,7 @@
     if (!simState.stopped) {
       triggerSequoiaTransition(simState.conn);
     } else {
-      showSimToast(simState.lang === "en" ? "Sequoia Fade-Out -> Standby" : "Sequoia Fade-Out -> Siap");
+      showSimToast("Sequoia Fade-Out -> Standby");
     }
   });
   if (sRotate) sRotate.addEventListener("click", function () {
@@ -1396,7 +1334,7 @@
     });
   });
 
-  // Drawer Theme, Lang & Trackpad Speed
+  // Drawer Theme & Trackpad Speed
   document.querySelectorAll("[data-sim-theme-btn]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       simState.theme = btn.getAttribute("data-sim-theme-btn");
@@ -1406,14 +1344,6 @@
     });
   });
 
-  document.querySelectorAll("[data-sim-lang-btn]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      simState.lang = btn.getAttribute("data-sim-lang-btn");
-      setActiveInGroup("data-sim-lang-btn", simState.lang);
-      applySimDrawerTranslations();
-      renderSimViewport();
-    });
-  });
 
   if (simTrackpadSlider) {
     simTrackpadSlider.addEventListener("input", function () {
@@ -1527,16 +1457,16 @@
     simState.screen = "notes";
     simState.stopped = false;
     renderSimViewport();
-    showSimToast(simState.lang === "en" ? "Screen text copied to PC!" : "Teks layar disalin ke PC!");
+    showSimToast("Screen text copied to PC!");
   });
   if (sGrabLink) sGrabLink.addEventListener("click", function () {
     simState.screen = "instagram";
     simState.stopped = false;
     renderSimViewport();
-    showSimToast(simState.lang === "en" ? "Link copied straight to PC!" : "Tautan langsung tersalin ke PC!");
+    showSimToast("Link copied straight to PC!");
   });
   if (sClearCache) sClearCache.addEventListener("click", function () {
-    showSimToast(simState.lang === "en" ? "Text memory cleared!" : "Memori teks berhasil dibersihkan!");
+    showSimToast("Text memory cleared!");
   });
   if (sKbBtn) sKbBtn.addEventListener("click", function () {
     simState.keyboardOpen = !simState.keyboardOpen;
@@ -1568,7 +1498,7 @@
   });
   if (sWipe) sWipe.addEventListener("click", function () {
     if (sPinInput) sPinInput.value = "";
-    showSimToast(simState.lang === "en" ? "PIN & privacy data cleared!" : "PIN & data privasi terhapus bersih!");
+    showSimToast("PIN & privacy data cleared!");
   });
 
   // Updater & Diagnostics
@@ -1581,15 +1511,13 @@
   var sCheckUpd = document.getElementById("sim-btn-check-update");
   var sUpdStatus = document.getElementById("sim-upd-status");
   if (sCheckUpd) sCheckUpd.addEventListener("click", function () {
-    var msg = (SIM_TEXTS[simState.lang] || SIM_TEXTS.id).updLatest;
+    var msg = (SIM_TEXTS[simState.lang] || SIM_TEXTS.en).updLatest;
     if (sUpdStatus) sUpdStatus.textContent = msg;
     showSimToast(msg);
   });
   var sUnlockDevBtn = document.getElementById("sim-btn-unlock-devmode");
   if (sUnlockDevBtn) sUnlockDevBtn.addEventListener("click", function () {
-    var msg = simState.lang === "en"
-      ? "Developer Mode menu revealed!"
-      : "Menu Developer Mode berhasil dimunculkan!";
+    var msg = "Developer Mode menu revealed!";
     showSimToast(msg);
   });
   var sAirplayFallbackBtn = document.getElementById("sim-btn-airplay-fallback");
@@ -1597,51 +1525,33 @@
   if (sAirplayFallbackBtn) sAirplayFallbackBtn.addEventListener("click", function () {
     simState.hevcFallbackUsed = true;
     if (sDiagHevcVal) {
-      sDiagHevcVal.textContent = simState.lang === "en" ? "Fallback: AirPlay H.264" : "Fallback: AirPlay H.264";
+      sDiagHevcVal.textContent = "Fallback: AirPlay H.264";
       sDiagHevcVal.style.color = "#38BDF8";
     }
     syncSimConnection("airplay", true);
-    showSimToast(simState.lang === "en" ? "Switched 1-Click to AirPlay H.264 HD!" : "Beralih 1-Klik ke AirPlay H.264 HD!");
+    showSimToast("Switched 1-Click to AirPlay H.264 HD!");
   });
 
   /* --------------------------------------------------------------------------
-     6. FULL SITE LANGUAGE SWITCHER (ID <-> EN)
+     6. SITE LANGUAGE (ENGLISH ONLY)
      -------------------------------------------------------------------------- */
-  var langIdBtn = document.getElementById("btn-lang-id");
-  var langEnBtn = document.getElementById("btn-lang-en");
-
-  function applySiteLanguage(lang) {
-    siteLang = lang === "en" ? "en" : "id";
+  function applySiteLanguage() {
+    siteLang = "en";
     rootHtml.setAttribute("lang", siteLang);
     rootHtml.setAttribute("data-lang", siteLang);
-
-    if (langIdBtn) langIdBtn.classList.toggle("is-active", siteLang === "id");
-    if (langEnBtn) langEnBtn.classList.toggle("is-active", siteLang === "en");
-
-    document.querySelectorAll("[data-id][data-en]").forEach(function (el) {
-      el.textContent = el.getAttribute("data-" + siteLang);
-    });
 
     var fbDev = document.getElementById("fb-device");
     var fbMsg = document.getElementById("fb-msg");
     if (fbDev) fbDev.placeholder = "iPhone 17 Pro / iPhone 11 Pro Max / iPad (iOS 17-27, Win 10/11)";
-    if (fbMsg) fbMsg.placeholder = siteLang === "en" ? "Share your experience, feature ideas, or feedback..." : "Ceritakan pengalaman, ide fitur, atau hal yang ingin ditingkatkan...";
+    if (fbMsg) fbMsg.placeholder = "Share your experience, feature ideas, or feedback...";
 
     updateHeroStack(activeHeroDev);
     simState.lang = siteLang;
-    setActiveInGroup("data-sim-lang-btn", siteLang);
     applySimDrawerTranslations();
     renderSimViewport();
     requestAnimationFrame(syncNavPillToActive);
     renderLiveGitHubStats(siteLang, false, false);
-
-    try {
-      localStorage.setItem("il_site_lang", siteLang);
-    } catch (e) {}
   }
-
-  if (langIdBtn) langIdBtn.addEventListener("click", function () { applySiteLanguage("id"); });
-  if (langEnBtn) langEnBtn.addEventListener("click", function () { applySiteLanguage("en"); });
 
   /* --------------------------------------------------------------------------
      7. SHORTCUTS FILTER TABS, SHA-256 COPY, FEEDBACK FORM & FAQ
@@ -1691,9 +1601,9 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).catch(function () {});
       }
-      copyShaBtn.textContent = siteLang === "en" ? "Copied!" : "Tersalin!";
+      copyShaBtn.textContent = "Copied!";
       setTimeout(function () {
-        copyShaBtn.textContent = siteLang === "en" ? "Copy SHA-256" : "Salin SHA-256";
+        copyShaBtn.textContent = "Copy SHA-256";
       }, 1500);
     });
   }
@@ -1731,10 +1641,10 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(promptTxt).catch(function () {});
       }
-      var siriLbl = copySiriBtn.querySelector("span[data-id]") || copySiriBtn;
-      siriLbl.textContent = siteLang === "en" ? "Copied!" : "Tersalin!";
+      var siriLbl = copySiriBtn.querySelector("span") || copySiriBtn;
+      siriLbl.textContent = "Copied!";
       setTimeout(function () {
-        siriLbl.textContent = siteLang === "en" ? "Copy Siri Prompt" : "Salin Prompt Siri";
+        siriLbl.textContent = "Copy Siri Prompt";
       }, 1500);
     });
   }
@@ -1746,10 +1656,10 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(icloudUrl).catch(function () {});
       }
-      var icloudLbl = copyIcloudBtn.querySelector("span[data-id]") || copyIcloudBtn;
-      icloudLbl.textContent = siteLang === "en" ? "Copied!" : "Tersalin!";
+      var icloudLbl = copyIcloudBtn.querySelector("span") || copyIcloudBtn;
+      icloudLbl.textContent = "Copied!";
       setTimeout(function () {
-        icloudLbl.textContent = siteLang === "en" ? "Copy iCloud Shortcut Link" : "Salin Link iCloud Shortcut";
+        icloudLbl.textContent = "Copy iCloud Shortcut Link";
       }, 1500);
     });
   }
@@ -1757,10 +1667,5 @@
   /* --------------------------------------------------------------------------
      8. INITIAL RENDER
      -------------------------------------------------------------------------- */
-  var savedLang = "id";
-  try {
-    var l = localStorage.getItem("il_site_lang");
-    if (l === "id" || l === "en") savedLang = l;
-  } catch (e) {}
-  applySiteLanguage(savedLang);
+  applySiteLanguage();
 })();
