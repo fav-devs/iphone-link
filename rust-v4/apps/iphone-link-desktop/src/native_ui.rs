@@ -2699,6 +2699,7 @@ pub fn execute_tahap259_hardware_key(
         "mute" => "mute",
         "volume_up" | "volume-up" | "vol-up" => "volume-up",
         "volume_down" | "volume-down" | "vol-down" => "volume-down",
+        "siri" => "siri",
         other => {
             return (
                 false,
@@ -3937,6 +3938,7 @@ pub fn run_native_ui(
             return 1;
         }
     };
+    crate::dev_panel::wire(&ui);
 
     // Hydrate initial state from user_settings.json (Fresh-install always defaults stream_mode="auto")
     let (

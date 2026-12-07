@@ -2364,6 +2364,14 @@ pub fn update_live_codec_from_sps_with_trim(
     if LIVE_SESSION_GEN.load(Ordering::SeqCst) != session_gen {
         return;
     }
+    if let Some(rec) = hvcc {
+        let t = trim_override.unwrap_or(FrameTrim::zero());
+        crate::recorder::set_hevc_config(
+            rec,
+            width.saturating_sub(t.left + t.right).max(1),
+            height.saturating_sub(t.top + t.bottom).max(1),
+        );
+    }
     let (emit_codec, emit_w, emit_h, emit_trim) = {
         let mut g = mirror_runtime().lock().unwrap_or_else(|e| e.into_inner());
         if LIVE_SESSION_GEN.load(Ordering::SeqCst) != session_gen {
@@ -2423,6 +2431,14 @@ pub fn update_live_codec_h264_avcc(
 ) {
     if LIVE_SESSION_GEN.load(Ordering::SeqCst) != session_gen {
         return;
+    }
+    {
+        use base64::Engine as _;
+        if let Ok(rec) = base64::engine::general_purpose::STANDARD.decode(avcc_b64.trim()) {
+            if !rec.is_empty() {
+                crate::recorder::set_h264_config(&rec, width, height);
+            }
+        }
     }
     let (emit_w, emit_h) = {
         let mut g = mirror_runtime().lock().unwrap_or_else(|e| e.into_inner());
@@ -2512,6 +2528,7 @@ pub fn global_on_physical_h264_avcc_frame(
             break next;
         }
     };
+    crate::recorder::on_h264_avcc(&avcc_payload, is_keyframe, crate::recorder::now_us());
     emit_native_video_event(|| NativeVideoEvent::H264Frame {
         avcc_payload: avcc_payload.clone(),
         is_keyframe,
@@ -2704,6 +2721,7 @@ pub fn global_on_physical_video_frame(annex_b_au: Vec<u8>, is_keyframe: bool) {
         return;
     }
     record_hevc_video_frame_telemetry(annex_b_au.len(), now_epoch_ms());
+    crate::recorder::on_hevc_annex_b(&annex_b_au, is_keyframe, crate::recorder::now_us());
     if is_native_video_sink_registered() {
         let trim = {
             let g = mirror_runtime().lock().unwrap_or_else(|e| e.into_inner());

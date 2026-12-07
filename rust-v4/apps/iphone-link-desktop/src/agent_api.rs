@@ -956,6 +956,17 @@ fn tool_button(args: &Value) -> Result<ToolOutput, String> {
 fn tool_open_app(args: &Value) -> Result<ToolOutput, String> {
     let app = arg_str(args, "app").ok_or("app is required")?.trim();
     let relaunch = args.get("relaunch").and_then(Value::as_bool).unwrap_or(false);
+    let (bundle_id, pid) = open_app(app, relaunch)?;
+    Ok(ToolOutput::text(format!("Opened {bundle_id} (pid {pid}).")))
+}
+
+/// Launches an app by display name (exact, then partial match) or bundle id.
+/// Returns the bundle id and pid.
+pub fn open_app(app: &str, relaunch: bool) -> Result<(String, u32), String> {
+    let app = app.trim();
+    if app.is_empty() {
+        return Err("Type an app name or bundle id.".into());
+    }
     let bundle_id = if app.contains('.') && !app.contains(' ') {
         app.to_string()
     } else {
@@ -968,7 +979,7 @@ fn tool_open_app(args: &Value) -> Result<ToolOutput, String> {
             .ok_or_else(|| format!("no installed app named \"{app}\" (see list_apps)"))?
     };
     let pid = iphone_link_apple::devtools::launch_app(&bundle_id, relaunch)?;
-    Ok(ToolOutput::text(format!("Opened {bundle_id} (pid {pid}).")))
+    Ok((bundle_id, pid))
 }
 
 fn tool_list_apps(args: &Value) -> Result<ToolOutput, String> {

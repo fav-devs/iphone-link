@@ -7095,7 +7095,7 @@ extern "system" {
 
 /// Launches a URI (`ms-windows-store://...`, `ms-settings:optionalfeatures`) or local `.AppxBundle`
 /// natively via Win32 `ShellExecuteW` (0 PowerShell). Returns `Ok(true)` if launched, `Ok(false)` on dry-run/headless.
-fn shell_open_target_native(target: &str) -> Result<bool, String> {
+pub(crate) fn shell_open_target_native(target: &str) -> Result<bool, String> {
     if is_dry_run_shell_open() {
         return Ok(false);
     }

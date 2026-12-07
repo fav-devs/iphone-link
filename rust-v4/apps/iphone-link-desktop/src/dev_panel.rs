@@ -1,0 +1,440 @@
+//! The Developer page of the settings drawer: simulator-style tools for the
+//! mirrored iPhone (screenshot, screen recording, rotation, simulated location,
+//! opening apps, the live system log, agent setup) and connect-by-IP for Wi-Fi.
+//!
+//! Slow work runs on a worker thread; results come back through
+//! `slint::invoke_from_event_loop`. One UI timer refreshes the recording
+//! label and appends new log lines while the page is open.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::time::Duration;
+
+use slint::{ComponentHandle, SharedString, Timer, TimerMode, Weak};
+
+use crate::native_ui::MainWindow;
+
+const MCP_SETUP: &str = "claude mcp add --transport http iphone http://127.0.0.1:8765/mcp";
+const LOG_LINES_SHOWN: usize = 400;
+
+thread_local! {
+    static PAGE_VISIBLE: Cell<bool> = const { Cell::new(false) };
+    static LOG_SEQ: Cell<u64> = const { Cell::new(0) };
+    static LOG_FILTER: RefCell<String> = const { RefCell::new(String::new()) };
+    static LOG_LINES: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
+}
+
+fn set_status(ui: &Weak<MainWindow>, text: String, is_err: bool) {
+    let ui = ui.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(u) = ui.upgrade() {
+            u.set_dev_status(SharedString::from(text));
+            u.set_dev_status_error(is_err);
+        }
+    });
+}
+
+/// Runs `job` on a worker thread and shows its result as the page status line.
+fn run_bg(ui: &MainWindow, busy: &str, job: impl FnOnce() -> Result<String, String> + Send + 'static) {
+    ui.set_dev_status(SharedString::from(busy));
+    ui.set_dev_status_error(false);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || match job() {
+        Ok(msg) => set_status(&weak, msg, false),
+        Err(e) => set_status(&weak, e, true),
+    });
+}
+
+fn media_file(folder: &str, ext: &str) -> std::path::PathBuf {
+    iphone_link_apple::recorder::user_media_dir(folder)
+        .join(iphone_link_apple::recorder::timestamped_name("iPhone", ext))
+}
+
+fn fmt_clock(ms: u64) -> String {
+    let s = ms / 1000;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+fn take_screenshot() -> Result<String, String> {
+    let png = iphone_link_apple::devtools::screenshot_png()
+        .map_err(|e| format!("Screenshot failed: {e}"))?;
+    let path = media_file("Pictures", "png");
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("Screenshot folder: {e}"))?;
+    }
+    std::fs::write(&path, &png).map_err(|e| format!("Save screenshot: {e}"))?;
+    Ok(format!("Saved {}", path.display()))
+}
+
+fn toggle_recording(ui: &MainWindow) {
+    use iphone_link_apple::recorder;
+    if recorder::is_recording() {
+        ui.set_dev_recording(false);
+        ui.set_dev_rec_label(SharedString::from("Record"));
+        run_bg(ui, "Saving recording...", || {
+            let s = recorder::stop()?;
+            Ok(format!(
+                "Saved {} ({}, {} frames)",
+                s.path.display(),
+                fmt_clock(s.duration_ms),
+                s.frames
+            ))
+        });
+        return;
+    }
+    let path = media_file("Videos", "mp4");
+    match recorder::start(&path) {
+        Ok(()) => {
+            ui.set_dev_recording(true);
+            ui.set_dev_rec_label(SharedString::from("Stop 0:00"));
+            ui.set_dev_status(SharedString::from("Recording starts at the next full frame..."));
+            ui.set_dev_status_error(false);
+            iphone_link_apple::mirror::request_live_pli();
+        }
+        Err(e) => {
+            ui.set_dev_status(SharedString::from(e));
+            ui.set_dev_status_error(true);
+        }
+    }
+}
+
+fn refresh_recording_label(ui: &MainWindow) {
+    let st = iphone_link_apple::recorder::status();
+    if !st.active {
+        if ui.get_dev_recording() {
+            ui.set_dev_recording(false);
+            ui.set_dev_rec_label(SharedString::from("Record"));
+        }
+        return;
+    }
+    let label = if let Some(e) = st.error.as_deref() {
+        ui.set_dev_status(SharedString::from(e));
+        ui.set_dev_status_error(true);
+        "Stop (error)".to_string()
+    } else if st.waiting {
+        "Stop (waiting)".to_string()
+    } else {
+        format!("Stop {}", fmt_clock(st.elapsed_ms))
+    };
+    ui.set_dev_rec_label(SharedString::from(label));
+}
+
+fn render_logs(ui: &MainWindow) {
+    let text = LOG_LINES.with(|l| l.borrow().iter().cloned().collect::<Vec<_>>().join("\n"));
+    ui.set_dev_logs(SharedString::from(text));
+}
+
+fn poll_logs(ui: &MainWindow) {
+    if !ui.get_dev_logs_on() || !PAGE_VISIBLE.with(Cell::get) {
+        return;
+    }
+    let since = LOG_SEQ.with(Cell::get);
+    let filter = LOG_FILTER.with(|f| f.borrow().clone());
+    let filter = (!filter.trim().is_empty()).then_some(filter);
+    let (lines, latest) =
+        iphone_link_apple::devtools::logs_since(since, filter.as_deref(), LOG_LINES_SHOWN);
+    LOG_SEQ.with(|s| s.set(latest.max(since)));
+    if lines.is_empty() {
+        return;
+    }
+    LOG_LINES.with(|l| {
+        let mut l = l.borrow_mut();
+        for (_, line) in lines {
+            l.push_back(line);
+        }
+        while l.len() > LOG_LINES_SHOWN {
+            l.pop_front();
+        }
+    });
+    render_logs(ui);
+}
+
+fn reset_log_view(ui: &MainWindow) {
+    LOG_SEQ.with(|s| s.set(0));
+    LOG_LINES.with(|l| l.borrow_mut().clear());
+    render_logs(ui);
+}
+
+fn refresh_agent_text(ui: &MainWindow) {
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let wda = iphone_link_apple::wda_agent::status_json();
+        let running = wda.get("running").and_then(|v| v.as_bool()).unwrap_or(false);
+        let session = iphone_link_apple::devtools::is_available();
+        let text = format!(
+            "MCP server: http://127.0.0.1:8765/mcp\nMirroring session: {}\nWebDriverAgent: {}",
+            if session { "ready for tools" } else { "start mirroring first" },
+            if running {
+                "running (agents get the accessibility tree)".to_string()
+            } else {
+                wda.get("last_error")
+                    .and_then(|v| v.as_str())
+                    .map(|e| format!("not running ({e})"))
+                    .unwrap_or_else(|| "not running (optional, USB only)".to_string())
+            }
+        );
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(u) = weak.upgrade() {
+                u.set_dev_agent_text(SharedString::from(text));
+            }
+        });
+    });
+}
+
+/// Starts Wi-Fi mirroring to a typed address (Tailscale, VPN or LAN). Needs a
+/// Wi-Fi pairing made once over USB with "Set up Wi-Fi".
+fn connect_wifi_ip(ui: &MainWindow, raw: &str) {
+    let ip = raw.trim().to_string();
+    let set = |u: &MainWindow, t: &str| u.set_wifi_ip_status(SharedString::from(t));
+    if ip.parse::<std::net::IpAddr>().is_err() {
+        set(ui, "Type the iPhone's IP address, for example 100.101.102.103.");
+        return;
+    }
+    let records = iphone_link_apple::wifi::all_records();
+    let (active, _, _, _) = iphone_link_apple::physical_stream::active_session_device_identity();
+    let Some(rec) = records
+        .iter()
+        .find(|r| !active.is_empty() && r.udid.eq_ignore_ascii_case(&active))
+        .or_else(|| records.first())
+    else {
+        set(ui, "Set up Wi-Fi once over USB first (Connect page), then connect by IP.");
+        return;
+    };
+    let udid = rec.udid.clone();
+    iphone_link_apple::wifi::update_device_wifi_state(
+        &udid,
+        Some(true),
+        Some(&ip),
+        false,
+        None,
+        None,
+        false,
+        false,
+        None,
+    );
+    iphone_link_apple::diag_log::record("wifi_manual_ip", "connect requested");
+    ui.invoke_set_transport(SharedString::from("wifi"));
+    set(ui, &format!("Connecting to {ip}..."));
+    std::thread::spawn(move || {
+        let _ = iphone_link_apple::mirror::start_real_physical_wifi_lockdown_screen(&udid, &ip);
+    });
+}
+
+/// Wires the Developer page and the connect-by-IP field.
+pub fn wire(ui: &MainWindow) {
+    ui.on_dev_screenshot({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(u) = weak.upgrade() {
+                run_bg(&u, "Taking screenshot...", take_screenshot);
+            }
+        }
+    });
+    ui.on_dev_toggle_record({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(u) = weak.upgrade() {
+                toggle_recording(&u);
+            }
+        }
+    });
+    ui.on_dev_open_folder({
+        let weak = ui.as_weak();
+        move |folder| {
+            let dir = iphone_link_apple::recorder::user_media_dir(folder.as_str());
+            let res = std::fs::create_dir_all(&dir)
+                .map_err(|e| e.to_string())
+                .and_then(|_| crate::server_v4::shell_open_target_native(&dir.to_string_lossy()));
+            if let (Err(e), Some(u)) = (res, weak.upgrade()) {
+                u.set_dev_status(SharedString::from(format!("Open folder: {e}")));
+                u.set_dev_status_error(true);
+            }
+        }
+    });
+    ui.on_dev_rotate({
+        let weak = ui.as_weak();
+        move |dir| {
+            let Some(u) = weak.upgrade() else { return };
+            let dir = dir.to_string();
+            run_bg(&u, "Rotating...", move || {
+                let (o, locked) = iphone_link_apple::devtools::rotate(&dir)?;
+                Ok(if locked {
+                    format!("Orientation {o}. Rotation lock is on, so apps may stay upright.")
+                } else {
+                    format!("Orientation {o}.")
+                })
+            });
+        }
+    });
+    ui.on_dev_set_location({
+        let weak = ui.as_weak();
+        move |lat, lon| {
+            let Some(u) = weak.upgrade() else { return };
+            let (Ok(lat), Ok(lon)) = (lat.trim().parse::<f64>(), lon.trim().parse::<f64>()) else {
+                u.set_dev_status(SharedString::from("Type a latitude and longitude in degrees, e.g. 51.5072 and -0.1276."));
+                u.set_dev_status_error(true);
+                return;
+            };
+            if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+                u.set_dev_status(SharedString::from("Latitude must be -90..90 and longitude -180..180."));
+                u.set_dev_status_error(true);
+                return;
+            }
+            run_bg(&u, "Setting location...", move || {
+                iphone_link_apple::devtools::set_location(lat, lon)?;
+                Ok(format!("The iPhone now reports {lat:.5}, {lon:.5}."))
+            });
+        }
+    });
+    ui.on_dev_clear_location({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(u) = weak.upgrade() {
+                run_bg(&u, "Restoring location...", || {
+                    iphone_link_apple::devtools::clear_location()?;
+                    Ok("Location simulation stopped.".into())
+                });
+            }
+        }
+    });
+    ui.on_dev_open_app({
+        let weak = ui.as_weak();
+        move |q| {
+            let Some(u) = weak.upgrade() else { return };
+            let q = q.to_string();
+            run_bg(&u, "Opening...", move || {
+                let (bundle, _) = crate::agent_api::open_app(&q, false)?;
+                Ok(format!("Opened {bundle}."))
+            });
+        }
+    });
+    ui.on_dev_toggle_logs({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            if u.get_dev_logs_on() {
+                u.set_dev_logs_on(false);
+                return;
+            }
+            u.set_dev_logs_on(true);
+            let weak2 = weak.clone();
+            std::thread::spawn(move || {
+                if let Err(e) = iphone_link_apple::devtools::start_log_capture() {
+                    set_status(&weak2, format!("Log: {e}"), true);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(u) = weak2.upgrade() {
+                            u.set_dev_logs_on(false);
+                        }
+                    });
+                }
+            });
+        }
+    });
+    ui.on_dev_clear_logs({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(u) = weak.upgrade() {
+                iphone_link_apple::devtools::clear_logs();
+                reset_log_view(&u);
+            }
+        }
+    });
+    ui.on_dev_copy_logs({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            let text = LOG_LINES.with(|l| l.borrow().iter().cloned().collect::<Vec<_>>().join("\r\n"));
+            let ok = !text.is_empty() && crate::ocr_engine::write_win32_clipboard(&text);
+            u.set_dev_status(SharedString::from(if ok {
+                "Log lines copied."
+            } else {
+                "Nothing to copy yet."
+            }));
+            u.set_dev_status_error(!ok);
+        }
+    });
+    ui.on_dev_log_filter_changed({
+        let weak = ui.as_weak();
+        move |f| {
+            LOG_FILTER.with(|x| *x.borrow_mut() = f.to_string());
+            if let Some(u) = weak.upgrade() {
+                reset_log_view(&u);
+                poll_logs(&u);
+            }
+        }
+    });
+    ui.on_dev_start_wda({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            let weak2 = weak.clone();
+            run_bg(&u, "Starting WebDriverAgent (up to a minute)...", move || {
+                let res = iphone_link_apple::wda_agent::start(None)
+                    .map(|b| format!("WebDriverAgent running ({b})."));
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(u) = weak2.upgrade() {
+                        refresh_agent_text(&u);
+                    }
+                });
+                res
+            });
+        }
+    });
+    ui.on_dev_copy_mcp({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            let ok = crate::ocr_engine::write_win32_clipboard(MCP_SETUP);
+            u.set_dev_status(SharedString::from(if ok {
+                format!("Copied: {MCP_SETUP}")
+            } else {
+                "Could not open the clipboard.".to_string()
+            }));
+            u.set_dev_status_error(!ok);
+        }
+    });
+    ui.on_dev_page_shown({
+        let weak = ui.as_weak();
+        move |shown| {
+            PAGE_VISIBLE.with(|p| p.set(shown));
+            if let (true, Some(u)) = (shown, weak.upgrade()) {
+                refresh_agent_text(&u);
+            }
+        }
+    });
+    ui.on_connect_wifi_ip({
+        let weak = ui.as_weak();
+        move |ip| {
+            if let Some(u) = weak.upgrade() {
+                connect_wifi_ip(&u, ip.as_str());
+            }
+        }
+    });
+
+    // Recording label and log tail; the timer lives as long as the app.
+    let timer: &'static Timer = Box::leak(Box::new(Timer::default()));
+    let weak = ui.as_weak();
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        if let Some(u) = weak.upgrade() {
+            if u.get_dev_recording() || iphone_link_apple::recorder::is_recording() {
+                if !u.get_dev_recording() {
+                    u.set_dev_recording(true);
+                }
+                refresh_recording_label(&u);
+            }
+            poll_logs(&u);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_format() {
+        assert_eq!(fmt_clock(0), "0:00");
+        assert_eq!(fmt_clock(12_345), "0:12");
+        assert_eq!(fmt_clock(3_725_000), "62:05");
+    }
+}

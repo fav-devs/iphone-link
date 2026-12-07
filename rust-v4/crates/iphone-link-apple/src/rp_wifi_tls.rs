@@ -3343,6 +3343,17 @@ pub async fn connect_real_apple_rp_wifi_tunnel(
                         }
                     }
                 }
+                if verified_eps.is_empty() && mdns_eps.is_empty() {
+                    // iphone-link: off the local network (Tailscale, VPN) multicast discovery
+                    // finds nothing; ask the address itself for its RemotePairing port.
+                    for p in crate::wifi::query_unicast_dns_sd(hip, 350) {
+                        let sa = SocketAddr::new(parsed_ip, p);
+                        if !targets.iter().any(|(a, _)| *a == sa) {
+                            crate::diag_log::record("wifi_mdns", &format!("unicast port={p}"));
+                            targets.push((sa, true));
+                        }
+                    }
+                }
                 if verified_eps.is_empty() {
                     let fallback_sa = SocketAddr::new(parsed_ip, 49152);
                     if !targets.iter().any(|(a, _)| *a == fallback_sa) {

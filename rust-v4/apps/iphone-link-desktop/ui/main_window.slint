@@ -852,6 +852,41 @@ component HwKey inherits VerticalLayout {
     }
 }
 
+// One-line text field for the Developer page. Focus pauses key forwarding to the iPhone.
+component DevInput inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    callback accepted(string);
+    callback focus-changed(bool);
+    height: 30px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: dev-ti.has-focus ? Theme.accent : Theme.border;
+    background: Theme.surface-inset;
+    if root.text == "" : Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-dim;
+        font-size: Theme.text-sm;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    dev-ti := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text <=> root.text;
+        single-line: true;
+        color: Theme.text-primary;
+        font-size: Theme.text-md;
+        vertical-alignment: center;
+        changed has-focus => { root.focus-changed(self.has-focus); }
+        accepted => { root.accepted(self.text); }
+    }
+}
+
 export component MainWindow inherits Window {
     title: "iPhone Link";
     preferred-width: 346px;
@@ -1045,6 +1080,8 @@ export component MainWindow inherits Window {
     changed imm-capsules-shown => { root.immersive-capsules-changed(self.imm-capsules-shown); }
     // Settings drawer: selected page and the rail entries (index 0 = Controls)
     property <int> settings-page: 0;
+    property <bool> dev-page-visible: root.settings-page == 6 && root.drawer-open;
+    changed dev-page-visible => { root.dev-page-shown(self.dev-page-visible); }
     property <[{label: string, icon: string, summary: string}]> settings-pages: [
         { label: "Controls", icon: "sliders", summary: "Quick controls while mirroring" },
         { label: "Display", icon: "monitor", summary: "Theme, fit, shape and edge crop" },
@@ -1052,6 +1089,7 @@ export component MainWindow inherits Window {
         { label: "Input", icon: "keyboard", summary: "Trackpad, keyboard and shortcuts" },
         { label: "iPhone", icon: "smartphone", summary: "Unlock, lock, stealth and PIN" },
         { label: "Connect", icon: "wifi", summary: "Cable, Wi-Fi and diagnostics" },
+        { label: "Developer", icon: "terminal", summary: "Capture, location, logs and agents" },
         { label: "About", icon: "info", summary: "Updates, guide and support" },
     ];
     property <bool> is-airplay-waiting: root.stage == "waiting_airplay";
@@ -1153,6 +1191,36 @@ export component MainWindow inherits Window {
     callback check-updates();
 
     callback key-shortcut-pressed(string, bool, bool, bool);
+
+    // Developer page (simulator-style tools), wired in src/dev_panel.rs
+    in-out property <bool> dev-recording: false;
+    in-out property <string> dev-rec-label: "Record";
+    in-out property <string> dev-status: "";
+    in-out property <bool> dev-status-error: false;
+    in-out property <bool> dev-logs-on: false;
+    in-out property <string> dev-logs: "";
+    in-out property <string> dev-log-filter: "";
+    in-out property <string> dev-lat: "";
+    in-out property <string> dev-lon: "";
+    in-out property <string> dev-app-query: "";
+    in-out property <string> dev-agent-text: "";
+    in-out property <string> wifi-manual-ip: "";
+    in-out property <string> wifi-ip-status: "";
+    callback dev-screenshot();
+    callback dev-toggle-record();
+    callback dev-open-folder(string);
+    callback dev-rotate(string);
+    callback dev-set-location(string, string);
+    callback dev-clear-location();
+    callback dev-toggle-logs();
+    callback dev-clear-logs();
+    callback dev-copy-logs();
+    callback dev-log-filter-changed(string);
+    callback dev-open-app(string);
+    callback dev-start-wda();
+    callback dev-copy-mcp();
+    callback dev-page-shown(bool);
+    callback connect-wifi-ip(string);
 
     FocusScope {
         width: 100%;
@@ -4291,6 +4359,32 @@ export component MainWindow inherits Window {
                                             }
                                         }
 
+                                        // Connect by address: another network over Tailscale or a VPN
+                                        if root.transport-tab == "wifi" : HorizontalLayout {
+                                            spacing: 6px;
+                                            DevInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: "iPhone IP or Tailscale IP";
+                                                text <=> root.wifi-manual-ip;
+                                                focus-changed(f) => { root.pin-focus-changed(f); }
+                                                accepted => { root.connect-wifi-ip(root.wifi-manual-ip); }
+                                            }
+                                            ActionBtn {
+                                                width: 82px;
+                                                btn-height: 30px;
+                                                label: "Connect";
+                                                icon-name: "globe";
+                                                dark-mode: root.dark-mode;
+                                                clicked => { root.connect-wifi-ip(root.wifi-manual-ip); }
+                                            }
+                                        }
+                                        if root.transport-tab == "wifi" && root.wifi-ip-status != "" : Text {
+                                            text: root.wifi-ip-status;
+                                            color: root.text-muted;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
+                                        }
+
                                         ActionBtn {
                                             label: root.is-streaming-or-starting
                                                 ? "Disconnect Mirroring"
@@ -4497,8 +4591,244 @@ export component MainWindow inherits Window {
                                     }
                                 }
 
-                                // SETTINGS PAGE 6: ABOUT
+                                // SETTINGS PAGE 6: DEVELOPER (simulator-style tools)
                                 if root.settings-page == 6 : VerticalLayout {
+                                    spacing: 10px;
+
+                                    if root.dev-status != "" : Text {
+                                        text: root.dev-status;
+                                        color: root.dev-status-error ? Theme.danger-text : Theme.text-muted;
+                                        font-size: Theme.text-xs;
+                                        wrap: word-wrap;
+                                    }
+
+                                    DrawerCard {
+                                        title: "Capture";
+                                        dark-mode: root.dark-mode;
+                                        GridLayout {
+                                            spacing: 6px;
+                                            Row {
+                                                ActionBtn {
+                                                    label: "Screenshot";
+                                                    icon-name: "camera";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-screenshot(); }
+                                                }
+                                                ActionBtn {
+                                                    label: root.dev-rec-label;
+                                                    icon-name: root.dev-recording ? "stop" : "record";
+                                                    danger: root.dev-recording;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-toggle-record(); }
+                                                }
+                                            }
+                                            Row {
+                                                ActionBtn {
+                                                    label: "Screenshots";
+                                                    icon-name: "folder";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-open-folder("Pictures"); }
+                                                }
+                                                ActionBtn {
+                                                    label: "Recordings";
+                                                    icon-name: "folder";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-open-folder("Videos"); }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "Device";
+                                        dark-mode: root.dark-mode;
+                                        HorizontalLayout {
+                                            spacing: 2px;
+                                            HwKey { label: "Home"; icon-name: "home-dot"; clicked => { root.nav-home(); } }
+                                            HwKey { label: "Apps"; icon-name: "recent"; clicked => { root.nav-recent(); } }
+                                            HwKey { label: "Rotate L"; icon-name: "rotate-left"; clicked => { root.dev-rotate("left"); } }
+                                            HwKey { label: "Rotate R"; icon-name: "rotate"; clicked => { root.dev-rotate("right"); } }
+                                            HwKey { label: "Siri"; icon-name: "sparkles"; clicked => { root.hardware-button("siri"); } }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "Location";
+                                        dark-mode: root.dark-mode;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            DevInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: "Latitude";
+                                                text <=> root.dev-lat;
+                                                focus-changed(f) => { root.pin-focus-changed(f); }
+                                                accepted => { root.dev-set-location(root.dev-lat, root.dev-lon); }
+                                            }
+                                            DevInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: "Longitude";
+                                                text <=> root.dev-lon;
+                                                focus-changed(f) => { root.pin-focus-changed(f); }
+                                                accepted => { root.dev-set-location(root.dev-lat, root.dev-lon); }
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 4px;
+                                            for place in [
+                                                { name: "London", lat: "51.5072", lon: "-0.1276" },
+                                                { name: "Lagos", lat: "6.5244", lon: "3.3792" },
+                                                { name: "NYC", lat: "40.7128", lon: "-74.0060" },
+                                                { name: "Tokyo", lat: "35.6762", lon: "139.6503" },
+                                            ] : ActionBtn {
+                                                btn-height: 26px;
+                                                label-font-px: 10.5px;
+                                                label: place.name;
+                                                dark-mode: root.dark-mode;
+                                                clicked => {
+                                                    root.dev-lat = place.lat;
+                                                    root.dev-lon = place.lon;
+                                                    root.dev-set-location(place.lat, place.lon);
+                                                }
+                                            }
+                                        }
+                                        GridLayout {
+                                            spacing: 6px;
+                                            Row {
+                                                ActionBtn {
+                                                    label: "Set location";
+                                                    icon-name: "map-pin";
+                                                    primary: true;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-set-location(root.dev-lat, root.dev-lon); }
+                                                }
+                                                ActionBtn {
+                                                    label: "Real location";
+                                                    icon-name: "close";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-clear-location(); }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "Open an app";
+                                        dark-mode: root.dark-mode;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            DevInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: "App name or bundle id";
+                                                text <=> root.dev-app-query;
+                                                focus-changed(f) => { root.pin-focus-changed(f); }
+                                                accepted => { root.dev-open-app(root.dev-app-query); }
+                                            }
+                                            ActionBtn {
+                                                width: 72px;
+                                                btn-height: 30px;
+                                                label: "Open";
+                                                icon-name: "grid";
+                                                dark-mode: root.dark-mode;
+                                                clicked => { root.dev-open-app(root.dev-app-query); }
+                                            }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "iPhone log";
+                                        dark-mode: root.dark-mode;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            ActionBtn {
+                                                width: 82px;
+                                                btn-height: 30px;
+                                                label: root.dev-logs-on ? "Pause" : "Stream";
+                                                icon-name: root.dev-logs-on ? "stop" : "play";
+                                                active: root.dev-logs-on;
+                                                dark-mode: root.dark-mode;
+                                                clicked => { root.dev-toggle-logs(); }
+                                            }
+                                            DevInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: "Filter (process or text)";
+                                                text <=> root.dev-log-filter;
+                                                focus-changed(f) => { root.pin-focus-changed(f); }
+                                                accepted => { root.dev-log-filter-changed(root.dev-log-filter); }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: 220px;
+                                            border-radius: 8px;
+                                            background: #0A0A0AE6;
+                                            clip: true;
+                                            log-flick := Flickable {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                content-height: max(self.height, log-text.preferred-height + 12px);
+                                                content-y: min(0px, self.height - self.content-height);
+                                                log-text := Text {
+                                                    x: 8px;
+                                                    y: 6px;
+                                                    width: parent.width - 16px;
+                                                    text: root.dev-logs == "" ? (root.dev-logs-on ? "Waiting for log lines..." : "Press Stream to read the iPhone's system log.") : root.dev-logs;
+                                                    color: #C9D1D9;
+                                                    font-family: "Cascadia Mono";
+                                                    font-size: 10px;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                        }
+                                        GridLayout {
+                                            spacing: 6px;
+                                            Row {
+                                                ActionBtn {
+                                                    label: "Copy";
+                                                    icon-name: "copy";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-copy-logs(); }
+                                                }
+                                                ActionBtn {
+                                                    label: "Clear";
+                                                    icon-name: "trash";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-clear-logs(); }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "AI agent (MCP)";
+                                        dark-mode: root.dark-mode;
+                                        Text {
+                                            text: root.dev-agent-text != "" ? root.dev-agent-text
+                                                : "Agents such as Claude Code can see and drive this iPhone through http://127.0.0.1:8765/mcp while it is mirrored.";
+                                            color: root.text-muted;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
+                                        }
+                                        GridLayout {
+                                            spacing: 6px;
+                                            Row {
+                                                ActionBtn {
+                                                    label: "Copy setup";
+                                                    icon-name: "copy";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-copy-mcp(); }
+                                                }
+                                                ActionBtn {
+                                                    label: "Start WDA";
+                                                    icon-name: "bot";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-start-wda(); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // SETTINGS PAGE 7: ABOUT
+                                if root.settings-page == 7 : VerticalLayout {
                                     spacing: 10px;
 
                                     // CARD 8: SOFTWARE UPDATES
