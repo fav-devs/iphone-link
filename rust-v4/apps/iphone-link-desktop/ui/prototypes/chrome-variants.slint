@@ -1,0 +1,554 @@
+// Mirroring chrome design directions (prototype, not compiled into the app).
+// Each frame is the 346 x 832 portrait window while mirroring. A, B and C keep
+// the current geometry the Rust side relies on (38 px top bar, 44 px nav row,
+// 750 px video). D lets the video fill the window and floats the chrome on it,
+// which needs the video rect and hit-test math in native_ui.rs to change.
+
+import { Theme } from "../theme.slint";
+import { FluentIcon } from "../icons.slint";
+
+// ---------------------------------------------------------------------------
+// Stand-in for the mirrored iPhone screen.
+// ---------------------------------------------------------------------------
+component PhoneScreen inherits Rectangle {
+    in property <length> top-inset: 0px;
+    in property <length> bottom-inset: 0px;
+    clip: true;
+    background: @linear-gradient(160deg, #3B4E8C 0%, #6A4C93 45%, #C0607A 100%);
+
+    property <length> cell: (root.width - 36px) / 4;
+    property <[color]> tints: [
+        #34C759, #0A84FF, #FF9F0A, #FF375F, #5E5CE6, #64D2FF, #FFD60A, #30D158,
+        #BF5AF2, #FF6961, #8E8E93, #0A84FF, #FF9F0A, #32ADE6, #AC8E68, #66D4CF,
+        #FF2D55, #5856D6, #34C759, #A2845E,
+    ];
+    property <[string]> names: [
+        "Messages", "Mail", "Photos", "Music", "Notes", "Weather", "Wallet", "Maps",
+        "Podcasts", "Calendar", "Settings", "Files", "Books", "Clock", "Contacts", "Health",
+        "News", "Shortcuts", "Phone", "Camera",
+    ];
+
+    // status bar
+    HorizontalLayout {
+        y: root.top-inset + 10px;
+        height: 18px;
+        padding-left: 30px;
+        padding-right: 26px;
+        Text { text: "9:41"; color: #FFFFFF; font-size: 13px; font-weight: 600; horizontal-stretch: 1; }
+        HorizontalLayout {
+            spacing: 3px;
+            for b[i] in [6px, 8px, 10px, 12px] : Rectangle {
+                y: 14px - b;
+                width: 3px;
+                height: b;
+                border-radius: 1px;
+                background: #FFFFFF;
+            }
+            Rectangle { width: 6px; }
+            Rectangle {
+                y: 3px;
+                width: 22px;
+                height: 11px;
+                border-radius: 3px;
+                border-width: 1px;
+                border-color: #FFFFFFB0;
+                Rectangle { x: 2px; y: 2px; width: 15px; height: 7px; border-radius: 1.5px; background: #FFFFFF; }
+            }
+        }
+    }
+
+    // app grid
+    for i in 16 : Rectangle {
+        x: 18px + mod(i, 4) * root.cell + (root.cell - 54px) / 2;
+        y: root.top-inset + 56px + floor(i / 4) * 86px;
+        width: 54px;
+        height: 70px;
+        Rectangle {
+            width: 54px;
+            height: 54px;
+            y: 0px;
+            border-radius: 13px;
+            background: root.tints[i];
+            Rectangle {
+                x: 15px;
+                y: 15px;
+                width: 24px;
+                height: 24px;
+                border-radius: 7px;
+                background: #FFFFFF59;
+            }
+        }
+        Text {
+            y: 58px;
+            width: 70px;
+            x: -8px;
+            text: root.names[i];
+            color: #FFFFFF;
+            font-size: 9.5px;
+            horizontal-alignment: center;
+        }
+    }
+
+    // dock
+    Rectangle {
+        x: 10px;
+        y: root.height - root.bottom-inset - 98px;
+        width: root.width - 20px;
+        height: 78px;
+        border-radius: 26px;
+        background: #FFFFFF38;
+        for i in 4 : Rectangle {
+            x: 8px + i * (parent.width - 16px) / 4 + ((parent.width - 16px) / 4 - 54px) / 2;
+            y: 12px;
+            width: 54px;
+            height: 54px;
+            border-radius: 13px;
+            background: root.tints[16 + i];
+        }
+    }
+
+    // home indicator
+    Rectangle {
+        x: (root.width - 120px) / 2;
+        y: root.height - root.bottom-inset - 12px;
+        width: 120px;
+        height: 4px;
+        border-radius: 2px;
+        background: #FFFFFFD9;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared bits
+// ---------------------------------------------------------------------------
+component Ico inherits Rectangle {
+    in property <string> icon;
+    in property <length> size: 26px;
+    in property <length> icon-size: 13px;
+    in property <bool> active;
+    in property <color> tint: Theme.text-secondary;
+    width: size;
+    height: size;
+    border-radius: Theme.radius-md;
+    background: active ? Theme.accent-soft : transparent;
+    FluentIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        name: root.icon;
+        icon-size: root.icon-size;
+        icon-color: root.active ? Theme.accent-text : root.tint;
+    }
+}
+
+component WinButtons inherits HorizontalLayout {
+    in property <length> size: 26px;
+    spacing: 0px;
+    Ico { y: (38px - self.height) / 2; icon: "minimize"; size: root.size; icon-size: 12px; }
+    Ico { y: (38px - self.height) / 2; icon: "fullscreen"; size: root.size; icon-size: 12px; }
+    Ico { y: (38px - self.height) / 2; icon: "close"; size: root.size; icon-size: 12px; }
+}
+
+component VSep inherits Rectangle {
+    width: 1px;
+    height: 16px;
+    background: Theme.border-strong;
+}
+
+component Logo inherits Image {
+    source: @image-url("../assets/logo.png");
+    width: 18px;
+    height: 18px;
+    image-fit: contain;
+}
+
+component LiveDot inherits Rectangle {
+    width: 7px;
+    height: 7px;
+    border-radius: 3.5px;
+    background: Theme.success;
+}
+
+component StopPill inherits Rectangle {
+    in property <bool> compact;
+    height: 24px;
+    width: compact ? 24px : 58px;
+    border-radius: compact ? 12px : Theme.radius-md;
+    background: Theme.danger;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 4px;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background: #FFFFFF;
+        }
+        if !root.compact : Text {
+            text: "Stop";
+            color: #FFFFFF;
+            font-size: Theme.text-sm;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Bar inherits Rectangle {
+    in property <bool> bottom-line: true;
+    background: Theme.chrome;
+    Rectangle {
+        y: root.bottom-line ? parent.height - 1px : 0px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+component Frame inherits Rectangle {
+    width: 346px;
+    height: 832px;
+    clip: true;
+    background: #000000;
+}
+
+// ---------------------------------------------------------------------------
+// A. REFINED: same layout as today, cleaned up. Status and Stop on the left
+// half, window buttons split off; nav is one segmented track.
+// ---------------------------------------------------------------------------
+export component ChromeRefined inherits Frame {
+    VerticalLayout {
+        Bar {
+            height: 38px;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 2px;
+                spacing: 4px;
+                Logo { y: 10px; }
+                Rectangle {
+                    y: 8px;
+                    height: 22px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.success-soft;
+                    border-width: 1px;
+                    border-color: Theme.success-border;
+                    width: chip.preferred-width;
+                    chip := HorizontalLayout {
+                        padding-left: 7px;
+                        padding-right: 8px;
+                        spacing: 5px;
+                        LiveDot { y: 7px; }
+                        Text { text: "60 fps"; color: Theme.success-text; font-size: Theme.text-xs; font-weight: 600; vertical-alignment: center; }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 0px;
+                    Ico { y: 7px; size: 24px; icon: "audio-on"; }
+                    Ico { y: 7px; size: 24px; icon: "rotate"; }
+                    Ico { y: 7px; size: 24px; icon: "settings"; }
+                }
+                StopPill { y: 7px; }
+                VSep { y: 11px; }
+                WinButtons { size: 24px; }
+            }
+        }
+        PhoneScreen { height: 750px; }
+        Bar {
+            height: 44px;
+            bottom-line: false;
+            Rectangle {
+                x: 8px;
+                y: 7px;
+                width: parent.width - 16px;
+                height: 30px;
+                border-radius: Theme.radius-md + 1px;
+                background: Theme.track;
+                HorizontalLayout {
+                    padding: 3px;
+                    spacing: 2px;
+                    for n[i] in [
+                        { l: "Back", ic: "chevron-left" }, { l: "Home", ic: "home-dot" },
+                        { l: "Recents", ic: "recent" }, { l: "Forward", ic: "chevron-right" },
+                    ] : Rectangle {
+                        border-radius: Theme.radius-md - 1px;
+                        background: i == 1 ? Theme.segment-active : transparent;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 5px;
+                            FluentIcon { y: (parent.height - self.height) / 2; name: n.ic; icon-size: 11px; icon-color: i == 1 ? Theme.text-primary : Theme.text-muted; }
+                            Text { text: n.l; color: i == 1 ? Theme.text-primary : Theme.text-muted; font-size: Theme.text-sm; font-weight: i == 1 ? 600 : 500; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// B. THUMB DOCK: top bar is only the window (device name, live dot, window
+// buttons). Every session control moves to the bottom row, next to the nav.
+// ---------------------------------------------------------------------------
+export component ChromeDock inherits Frame {
+    VerticalLayout {
+        Bar {
+            height: 38px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 4px;
+                spacing: 8px;
+                Logo { y: 10px; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "iPhone 17 Pro"; color: Theme.text-primary; font-size: Theme.text-md; font-weight: 600; vertical-alignment: center; }
+                    LiveDot { y: 15.5px; }
+                    Text { text: "USB · 60 fps"; color: Theme.text-muted; font-size: Theme.text-xs; vertical-alignment: center; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                WinButtons { }
+            }
+        }
+        PhoneScreen { height: 750px; }
+        Bar {
+            height: 44px;
+            bottom-line: false;
+            Rectangle { height: 1px; background: Theme.border; }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                // nav group
+                Rectangle {
+                    y: 7px;
+                    height: 30px;
+                    width: 132px;
+                    border-radius: 15px;
+                    background: Theme.control;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Ico { y: 2px; icon: "chevron-left"; icon-size: 12px; }
+                        Ico { y: 2px; icon: "home-dot"; icon-size: 14px; tint: Theme.text-primary; }
+                        Ico { y: 2px; icon: "recent"; icon-size: 13px; }
+                        Ico { y: 2px; icon: "chevron-right"; icon-size: 12px; }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                // session group
+                Rectangle {
+                    y: 7px;
+                    height: 30px;
+                    width: 100px;
+                    border-radius: 15px;
+                    background: Theme.control;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        Ico { y: 2px; icon: "audio-on"; }
+                        Ico { y: 2px; icon: "rotate"; active: true; }
+                        Ico { y: 2px; icon: "settings"; }
+                    }
+                }
+                Rectangle {
+                    y: 7px;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: Theme.danger;
+                    Rectangle {
+                        x: 11px;
+                        y: 11px;
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 2px;
+                        background: #FFFFFF;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// C. HUD + GESTURE BAR: the top bar is a telemetry strip (Pocket Monitor
+// chips); the bottom row is an iPhone-style gesture bar. Click the bar for
+// Home, the arrows to swipe, the stacked squares for Recents.
+// ---------------------------------------------------------------------------
+component Hud inherits Rectangle {
+    in property <string> text;
+    in property <bool> good;
+    height: 20px;
+    width: t.preferred-width + 12px;
+    border-radius: Theme.radius-xs;
+    background: Theme.surface-inset;
+    border-width: 1px;
+    border-color: Theme.border;
+    t := Text {
+        text: root.text;
+        color: root.good ? Theme.success-text : Theme.text-secondary;
+        font-size: 10px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
+
+export component ChromeHud inherits Frame {
+    VerticalLayout {
+        Bar {
+            height: 38px;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 4px;
+                spacing: 4px;
+                LiveDot { y: 15.5px; }
+                Hud { y: 9px; text: "60 fps"; good: true; }
+                Hud { y: 9px; text: "1179 x 2556"; }
+                Hud { y: 9px; text: "HEVC"; }
+                Hud { y: 9px; text: "USB"; }
+                Rectangle { horizontal-stretch: 1; }
+                Ico { y: 6px; icon: "settings"; }
+                StopPill { y: 7px; compact: true; }
+                VSep { y: 11px; }
+                Ico { y: 6px; icon: "minimize"; size: 24px; icon-size: 12px; }
+                Ico { y: 6px; icon: "close"; size: 24px; icon-size: 12px; }
+            }
+        }
+        PhoneScreen { height: 750px; }
+        Bar {
+            height: 44px;
+            bottom-line: false;
+            Rectangle { height: 1px; background: Theme.border; }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+                Ico { y: 9px; icon: "chevron-left"; icon-size: 12px; }
+                Ico { y: 9px; icon: "audio-on"; icon-size: 13px; }
+                Rectangle { horizontal-stretch: 1; }
+                // gesture bar = Home
+                Rectangle {
+                    y: 10px;
+                    width: 128px;
+                    height: 24px;
+                    border-radius: 12px;
+                    background: Theme.control-hover;
+                    Rectangle {
+                        x: (parent.width - 96px) / 2;
+                        y: 10px;
+                        width: 96px;
+                        height: 4px;
+                        border-radius: 2px;
+                        background: Theme.text-primary;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Ico { y: 9px; icon: "recent"; icon-size: 13px; }
+                Ico { y: 9px; icon: "chevron-right"; icon-size: 12px; }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// D. IMMERSIVE: the video fills the whole window; the chrome floats on it as
+// two glass capsules that appear on hover and fade after two seconds.
+// ---------------------------------------------------------------------------
+component Glass inherits Rectangle {
+    background: Theme.dark ? #161618D9 : #F5F5F6E0;
+    border-width: 1px;
+    border-color: Theme.dark ? #FFFFFF1F : #14141414;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000059;
+}
+
+export component ChromeImmersive inherits Frame {
+    PhoneScreen { top-inset: 22px; }
+    // status capsule over the Dynamic Island; doubles as the drag handle
+    Glass {
+        x: (parent.width - self.width) / 2;
+        y: 7px;
+        width: island.preferred-width;
+        height: 32px;
+        border-radius: 16px;
+        island := HorizontalLayout {
+            padding-left: 11px;
+            padding-right: 3px;
+            spacing: 2px;
+            LiveDot { y: 12.5px; }
+            Text { text: " 60 fps"; color: Theme.text-primary; font-size: Theme.text-xs; font-weight: 600; vertical-alignment: center; }
+            Rectangle { width: 4px; }
+            Ico { y: 4px; size: 24px; icon: "audio-on"; }
+            Ico { y: 4px; size: 24px; icon: "rotate"; }
+            Ico { y: 4px; size: 24px; icon: "settings"; }
+            VSep { y: 8px; }
+            Ico { y: 4px; size: 24px; icon: "minimize"; icon-size: 12px; }
+            Ico { y: 4px; size: 24px; icon: "close"; icon-size: 12px; }
+        }
+    }
+    // nav capsule
+    Glass {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 50px;
+        width: 236px;
+        height: 40px;
+        border-radius: 20px;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 2px;
+            Ico { y: 6px; size: 28px; icon: "chevron-left"; icon-size: 12px; tint: Theme.text-primary; }
+            Ico { y: 6px; size: 28px; icon: "home-dot"; icon-size: 14px; tint: Theme.text-primary; }
+            Ico { y: 6px; size: 28px; icon: "recent"; icon-size: 13px; tint: Theme.text-primary; }
+            Ico { y: 6px; size: 28px; icon: "chevron-right"; icon-size: 12px; tint: Theme.text-primary; }
+            VSep { y: 12px; }
+            Rectangle {
+                y: 6px;
+                width: 56px;
+                height: 28px;
+                border-radius: 14px;
+                background: Theme.danger;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    Rectangle { y: 10px; width: 8px; height: 8px; border-radius: 2px; background: #FFFFFF; }
+                    Text { text: "Stop"; color: #FFFFFF; font-size: Theme.text-sm; font-weight: 600; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+export component Gallery inherits Window {
+    in-out property <bool> dark: true;
+    init => { Theme.dark = root.dark; }
+    changed dark => { Theme.dark = root.dark; }
+    default-font-family: Theme.font;
+    width: 4 * 346px + 5 * 24px;
+    height: 832px + 64px;
+    background: Theme.dark ? #0A0A0B : #D6D6DA;
+    HorizontalLayout {
+        padding: 24px;
+        padding-top: 16px;
+        spacing: 24px;
+        for v[i] in ["A  ·  Refined", "B  ·  Thumb dock", "C  ·  HUD + gesture bar", "D  ·  Immersive"] : VerticalLayout {
+            spacing: 14px;
+            Text { text: v; color: Theme.dark ? #FFFFFF : #141414; font-size: 15px; font-weight: 600; }
+            Rectangle {
+                width: 346px;
+                height: 832px;
+                border-radius: 10px;
+                clip: true;
+                if i == 0 : ChromeRefined { }
+                if i == 1 : ChromeDock { }
+                if i == 2 : ChromeHud { }
+                if i == 3 : ChromeImmersive { }
+            }
+        }
+    }
+}
