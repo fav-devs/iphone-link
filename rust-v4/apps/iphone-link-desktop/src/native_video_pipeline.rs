@@ -1525,6 +1525,9 @@ impl LiveVideoPipeline {
                     u32,
                     u32,
                 )> = None;
+                // iphone-link: a window resize changes only the stage size, once per frame;
+                // log those at most every 2 s so they cannot flood the diagnostic report.
+                let mut last_geom_log_at: Option<Instant> = None;
 
                 while !r_stop.load(Ordering::Relaxed) {
                     let cur_epoch = r_epoch.load(Ordering::Relaxed);
@@ -1625,7 +1628,21 @@ impl LiveVideoPipeline {
                                                 sw_w,
                                                 sw_h,
                                             );
-                                            if last_geom_sig.as_ref() != Some(&geom_sig) {
+                                            let stage_only_change =
+                                                last_geom_sig.as_ref().is_some_and(|prev| {
+                                                    let mut p = prev.clone();
+                                                    p.9 = geom_sig.9;
+                                                    p.10 = geom_sig.10;
+                                                    p == geom_sig
+                                                });
+                                            let geom_log_due = !stage_only_change
+                                                || last_geom_log_at.is_none_or(|t| {
+                                                    t.elapsed() >= std::time::Duration::from_secs(2)
+                                                });
+                                            if last_geom_sig.as_ref() != Some(&geom_sig)
+                                                && geom_log_due
+                                            {
+                                                last_geom_log_at = Some(Instant::now());
                                                 let line = format_video_geom_diag_line(
                                                     &geom_sig.0,
                                                     geom_sig.1,

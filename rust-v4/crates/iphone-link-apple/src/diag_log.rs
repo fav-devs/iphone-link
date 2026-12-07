@@ -1,6 +1,6 @@
 //! Zero-PII In-Memory Diagnostic Ring Buffer & Sanitizer (Stage 293).
 //!
-//! Stores up to 120 recent timestamped diagnostic milestones in memory and provides
+//! Stores up to 400 recent timestamped diagnostic milestones in memory and provides
 //! strict sanitization of UDIDs, private LAN IPs, MAC addresses, Windows usernames,
 //! and PIN/DPAPI secrets before exporting or copying logs.
 
@@ -8,16 +8,20 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-const MAX_RING_ENTRIES: usize = 120;
+const MAX_RING_ENTRIES: usize = 400;
+/// iphone-link: once the ring is full, a category holding more than this share of it loses its
+/// own oldest line instead of the globally oldest one, so a chatty category (window-resize
+/// `video_geom`, per-packet traces) cannot push rare connection milestones out of a report.
+const NOISY_CATEGORY_SHARE: usize = MAX_RING_ENTRIES / 4;
 
 static BOOT_INSTANT: OnceLock<Instant> = OnceLock::new();
-static RING_BUFFER: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+static RING_BUFFER: OnceLock<Mutex<VecDeque<(String, String)>>> = OnceLock::new();
 
 fn boot_instant() -> Instant {
     *BOOT_INSTANT.get_or_init(Instant::now)
 }
 
-fn ring_buffer() -> &'static Mutex<VecDeque<String>> {
+fn ring_buffer() -> &'static Mutex<VecDeque<(String, String)>> {
     RING_BUFFER.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_RING_ENTRIES)))
 }
 
@@ -261,7 +265,7 @@ pub fn sanitize_pii_for_diagnostic_log(input: &str) -> String {
     s4.replace('\u{2014}', "-").replace('\u{2013}', "-")
 }
 
-/// Records a sanitized milestone entry into the 120-entry diagnostic ring buffer.
+/// Records a sanitized milestone entry into the 400-entry diagnostic ring buffer.
 pub fn record(category: &str, msg: &str) {
     let elapsed_ms = boot_instant().elapsed().as_millis();
     let cat = category.trim();
@@ -269,9 +273,29 @@ pub fn record(category: &str, msg: &str) {
     let line = format!("[+{elapsed_ms}ms] [{cat}] {clean}");
     if let Ok(mut g) = ring_buffer().lock() {
         if g.len() >= MAX_RING_ENTRIES {
+            evict_one(&mut g);
+        }
+        g.push_back((cat.to_string(), line));
+    }
+}
+
+fn evict_one(g: &mut VecDeque<(String, String)>) {
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (c, _) in g.iter() {
+        *counts.entry(c.as_str()).or_default() += 1;
+    }
+    let noisiest = counts
+        .into_iter()
+        .max_by_key(|(_, n)| *n)
+        .filter(|(_, n)| *n > NOISY_CATEGORY_SHARE)
+        .map(|(c, _)| c.to_string());
+    match noisiest.and_then(|c| g.iter().position(|(x, _)| *x == c)) {
+        Some(idx) => {
+            g.remove(idx);
+        }
+        None => {
             g.pop_front();
         }
-        g.push_back(line);
     }
 }
 
@@ -279,7 +303,7 @@ pub fn record(category: &str, msg: &str) {
 pub fn snapshot() -> Vec<String> {
     ring_buffer()
         .lock()
-        .map(|g| g.iter().cloned().collect())
+        .map(|g| g.iter().map(|(_, l)| l.clone()).collect())
         .unwrap_or_default()
 }
 
@@ -314,5 +338,18 @@ mod tests {
         assert!(!c_leg.contains(legacy_udid), "raw legacy UDID leaked: {c_leg}");
         assert!(c_leg.contains("198.51.100.55"), "must preserve LAN IP: {c_leg}");
         assert!(c_leg.contains("iPhone 12"), "must preserve model name: {c_leg}");
+    }
+
+    #[test]
+    fn noisy_category_cannot_evict_rare_milestones() {
+        clear_for_test();
+        record("wifi_preflight", "has_record=true");
+        for i in 0..(MAX_RING_ENTRIES * 3) {
+            record("video_geom", &format!("stage={i}"));
+        }
+        let snap = snapshot();
+        assert_eq!(snap.len(), MAX_RING_ENTRIES);
+        assert!(snap.iter().any(|l| l.contains("[wifi_preflight] has_record=true")));
+        clear_for_test();
     }
 }
