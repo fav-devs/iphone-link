@@ -3069,7 +3069,7 @@ mod tests {
         s1.insert("ekey".into(), Value::Data(vec![0x11u8; 72]));
         s1.insert("eiv".into(), Value::Data(vec![0x22u8; 16]));
         s1.insert("timingProtocol".into(), Value::String("NTP".into()));
-        s1.insert("timingPort".into(), Value::Integer(plist::Integer::Signed(peer_ntp_port as i64)));
+        s1.insert("timingPort".into(), Value::Integer(plist::Integer::from(peer_ntp_port as i64)));
         s1.insert("deviceID".into(), Value::String("SYNTH-HIDDEN-VALUE".into()));
         let s1_bp = crate::compat::plist_bplist(&Value::Dictionary(s1)).unwrap();
         let (sc, body) = send_rtsp(&mut rtsp, "SETUP", "rtsp://127.0.0.1/1", 5, Some("application/x-apple-binary-plist"), &s1_bp);
@@ -3117,7 +3117,7 @@ mod tests {
         s1u.insert("ekey".into(), Value::Data(vec![0x11u8; 72]));
         s1u.insert("eiv".into(), Value::Data(vec![0x22u8; 16]));
         s1u.insert("timingProtocol".into(), Value::String("NTP".into()));
-        s1u.insert("timingPort".into(), Value::Integer(plist::Integer::Unsigned(peer_ntp_port as u64)));
+        s1u.insert("timingPort".into(), Value::Integer(plist::Integer::from(peer_ntp_port as u64)));
         let s1u_bp = crate::compat::plist_bplist(&Value::Dictionary(s1u)).unwrap();
         assert_eq!(send_rtsp(&mut rtsp, "SETUP", "rtsp://127.0.0.1/1", 6, Some("application/x-apple-binary-plist"), &s1u_bp).0, 200);
 

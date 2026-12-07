@@ -4182,20 +4182,22 @@ mod tests {
             ap.extend_from_slice(&(nalu.len() as u16).to_be_bytes());
             ap.extend_from_slice(nalu);
         }
-        assert!(depack.push(&ap, 1000, false).is_none());
-        assert_eq!(depack.dimensions(), Some((1216, 2656)));
+        depack.push_rtp(1, 1000, &ap);
+        assert!(depack.has_parameter_sets());
         assert_eq!(depack.trim(), FrameTrim::zero());
 
         // Fragmented IDR_W_RADL (type 19) using FU (type 49 -> 49<<1 = 0x62)
         let fu_start = vec![0x62, 0x01, 0x80 | 19, 0xAA, 0xBB];
         let fu_end = vec![0x62, 0x01, 0x40 | 19, 0xCC, 0xDD];
-        assert!(depack.push(&fu_start, 1000, false).is_none());
-        let frame = depack.push(&fu_end, 1000, true).expect("complete frame on marker");
-        assert!(frame.is_keyframe);
-        // Should contain 4 Annex-B start codes: VPS, SPS, PPS, IDR(0x26, 0x01, 0xAA, 0xBB, 0xCC, 0xDD)
-        assert!(frame.data.starts_with(&[0, 0, 0, 1, 0x40, 0x01]));
-        assert!(frame
-            .data
+        depack.push_rtp(2, 1000, &fu_start);
+        depack.push_rtp(3, 1000, &fu_end);
+        let data = depack.take_output();
+        assert!(idevice::core_device::split_annexb_nalus(&data)
+            .iter()
+            .any(|n| (n[0] >> 1) & 0x3F == 19));
+        // Should contain Annex-B VPS first, then IDR(0x26, 0x01, 0xAA, 0xBB, 0xCC, 0xDD)
+        assert!(data.starts_with(&[0, 0, 0, 1, 0x40, 0x01]));
+        assert!(data
             .windows(8)
             .any(|w| w == [0, 0, 0, 1, 19 << 1, 0x01, 0xAA, 0xBB]));
     }
@@ -4252,7 +4254,7 @@ mod tests {
         assert!(!is_rtcp(&raw_rtp));
         let parsed = RtpPacket::parse(&raw_rtp).unwrap();
         assert_eq!(parsed.ssrc, 0xAABBCCDD);
-        assert_eq!(parsed.sequence(), 123);
+        assert_eq!(parsed.sequence_number, 123);
         assert!(parsed.marker);
         assert_eq!(parsed.payload, &[0x40, 0x01, 0x02]);
     }

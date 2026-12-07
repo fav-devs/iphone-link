@@ -3,3 +3,16 @@
 This is idevice 0.1.68 from crates.io (MIT, https://github.com/jkcoxson/idevice)
 with small additions that iPhone Link needs. Every addition is marked with
 `// iphone-link:` in the source.
+
+| File | Addition |
+| --- | --- |
+| `src/lib.rs` | `tls::upgrade_client_tls`: lockdown-style TLS on a raw service socket |
+| `src/services/lockdown.rs` | `LockdownClient::get_developer_mode_status` |
+| `src/services/cryptexd.rs` | `CRYPTEXD_SERVICE_NAME`, `DdiInstallProgress`, `CryptexdClient::install_with_progress`, `install_ddi_with_progress` |
+| `src/xpc/mod.rs` | `RemoteXpcClient::send_file_transfer_with_progress` (chunked upload) |
+| `src/tss.rs` | `ENV_TSS_URL` override for the TSS endpoint (tests) |
+| `src/services/core_device/display_stream/hevc.rs` | public `vps`/`sps`/`pps`, `push_rtp`, `trim`, `dimensions` |
+| `src/services/core_device/display_stream/ext.rs` | `FrameTrim`, HEVC SPS parsing, codec string, hvcC record, Annex-B splitting, RTCP helpers (PLI+FIR, RR+SDES, RR+SDES+REMB, SR parsing) |
+
+To move to a newer idevice release, copy the new crate here and re-apply the
+`// iphone-link:` additions.

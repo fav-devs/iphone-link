@@ -79,8 +79,9 @@ cargo build --release -p iphone-link-desktop
 
 The app is `rust-v4/target/release/iphone-link-v4.exe`. AirPlay needs `zlaac.dll` and `playfair.dll` from `rust-v4/bins/` next to it.
 
-> [!NOTE]
-> The workspace builds its dependencies from `rust-v4/vendor/`, which is not in the repository (it is git-ignored). Place the pinned crates there first; `rust-v4/Cargo.toml` lists them.
+Dependencies come from crates.io, except `idevice`, which is in `rust-v4/third_party/idevice` with a few additions (see its `PATCHES.md`).
+
+GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
 
 ## Status
 

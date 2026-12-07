@@ -1325,7 +1325,7 @@ pub(crate) mod tests {
         cxd_listener2.set_nonblocking(true).unwrap();
         let wrapped_nonce_cxd = wrapped_nonce.clone();
         let cxd_srv2 = std::thread::spawn(move || {
-            use idevice::remote_xpc::*;
+            use crate::test_xpc::*;
             while !cxd_stop2_srv.load(std::sync::atomic::Ordering::Relaxed) {
                 match cxd_listener2.accept() {
                     Ok((mut s, _)) => {
@@ -1989,6 +1989,7 @@ pub(crate) mod tests {
         let mut rsd = RsdHandshake {
             services: std::collections::HashMap::new(),
             protocol_version: 1,
+            properties: std::collections::HashMap::new(),
             uuid: "M3-IOS18-UUID".into(),
         };
 
@@ -2179,6 +2180,7 @@ pub(crate) mod tests {
         let mut rsd = RsdHandshake {
             services: std::collections::HashMap::new(),
             protocol_version: 1,
+            properties: std::collections::HashMap::new(),
             uuid: "M3-DEVOFF-UUID".into(),
         };
 
@@ -2280,7 +2282,7 @@ pub(crate) mod tests {
         let cxd_stop_srv = cxd_stop.clone();
         cxd_listener.set_nonblocking(true).unwrap();
         let cxd_srv = std::thread::spawn(move || {
-            use idevice::remote_xpc::*;
+            use crate::test_xpc::*;
             while !cxd_stop_srv.load(std::sync::atomic::Ordering::Relaxed) {
                 match cxd_listener.accept() {
                     Ok((mut s, _)) => {
@@ -2406,6 +2408,7 @@ pub(crate) mod tests {
         let mut rsd = RsdHandshake {
             services,
             protocol_version: 7,
+            properties: std::collections::HashMap::new(),
             uuid: "T295-MILESTONE-UUID".into(),
         };
         let assets = Cryptex1Assets::from_parts(img_bytes, tc_bytes, info_bytes, hash_bytes, identity);

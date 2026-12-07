@@ -3039,6 +3039,7 @@ mod tests {
         let rsd = RsdHandshake {
             services,
             protocol_version: 2,
+            properties: std::collections::HashMap::new(),
             uuid: "TEST-RSD-HID".to_string(),
         };
 

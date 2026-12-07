@@ -1,0 +1,63 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-v4/target
+          key: windows-cargo-${{ hashFiles('rust-v4/Cargo.lock') }}
+
+      - name: Build
+        working-directory: rust-v4
+        run: cargo build --release --locked -p iphone-link-desktop
+
+      - name: Package
+        run: |
+          $version = (Select-String -Path rust-v4/apps/iphone-link-desktop/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $name = "iPhone-Link-Win64-Native-Rust-v$version"
+          $dist = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item rust-v4/target/release/iphone-link-v4.exe $dist/
+          Copy-Item rust-v4/bins/zlaac.dll $dist/
+          Copy-Item rust-v4/bins/playfair.dll $dist/
+          Copy-Item -Recurse handset/web $dist/web
+          Copy-Item LICENSE $dist/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path "$dist/*" -DestinationPath "dist/$name.zip"
+          "ZIP_NAME=$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: dist/${{ env.ZIP_NAME }}
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" "dist/${{ env.ZIP_NAME }}" --draft --title "${{ github.ref_name }}" --notes "Windows build of ${{ github.ref_name }}." 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release upload "${{ github.ref_name }}" "dist/${{ env.ZIP_NAME }}" --clobber }

@@ -546,9 +546,7 @@ fn run_self_test() -> i32 {
     "bilingual_i18n": {{
       "passed": {},
       "status_en": "{}",
-      "status_id": "{}",
-      "tab_summary_en": "{}",
-      "tab_summary_id": "{}"
+      "tab_summary_en": "{}"
     }},
     "dwm_acrylic_and_geometry": {{
       "passed": {},
@@ -678,9 +676,7 @@ fn run_self_test() -> i32 {
         extracted_links.get(3).map(|s| s.contains("threads.net")).unwrap_or(false),
         bilingual_passed,
         status_en_1,
-        status_id_1,
         tab_summary_en,
-        tab_summary_id,
         dwm_suite_passed,
         dwm_info.acrylic_status,
         PORTRAIT_WIDTH_CLOSED, PORTRAIT_HEIGHT,

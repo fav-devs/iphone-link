@@ -2599,7 +2599,10 @@ mod tests {
         );
         let irk: [u8; 16] = core::array::from_fn(|i| i as u8);
         let ident = "D45C330B-B1B7-4E60-842C-C3ED8C81C91B";
-        let tag = compute_auth_tag(&irk, ident);
+        let tag = {
+            use base64::Engine as _;
+            base64::engine::general_purpose::STANDARD.encode(compute_auth_tag(&irk, ident))
+        };
         assert_eq!(tag, "MxMIjju5");
         assert!(auth_tag_matches(&irk, ident, &tag));
         assert!(!auth_tag_matches(&[0u8; 16], ident, &tag));

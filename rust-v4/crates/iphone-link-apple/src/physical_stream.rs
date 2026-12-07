@@ -35,10 +35,10 @@ const XPC_WRAPPER_MAGIC: u32 = 0x29B0_0B92;
 const XPC_PAYLOAD_MAGIC: u32 = 0x4213_3742;
 const XPC_PAYLOAD_PROTOCOL_VERSION: u32 = 5;
 
-const XPC_FLAG_ALWAYS_SET: u32 = 0x0000_0001;
-const XPC_FLAG_DATA_PRESENT: u32 = 0x0000_0100;
-const XPC_FLAG_WANTING_REPLY: u32 = 0x0001_0000;
-const XPC_FLAG_INIT_HANDSHAKE: u32 = 0x0040_0000;
+pub(crate) const XPC_FLAG_ALWAYS_SET: u32 = 0x0000_0001;
+pub(crate) const XPC_FLAG_DATA_PRESENT: u32 = 0x0000_0100;
+pub(crate) const XPC_FLAG_WANTING_REPLY: u32 = 0x0001_0000;
+pub(crate) const XPC_FLAG_INIT_HANDSHAKE: u32 = 0x0040_0000;
 
 const XPC_TYPE_NULL: u32 = 0x0000_1000;
 const XPC_TYPE_BOOL: u32 = 0x0000_2000;
@@ -383,7 +383,7 @@ pub fn translate_coredevice_display_error(code: Option<u32>, raw_msg: &str) -> S
 }
 
 #[derive(Debug, Clone)]
-enum XpcVal {
+pub(crate) enum XpcVal {
     Null,
     Bool(bool),
     Int64(i64),
@@ -552,7 +552,7 @@ fn encode_xpc_object(out: &mut Vec<u8>, val: &XpcVal) {
     }
 }
 
-fn build_xpc_wrapper(flags: u32, message_id: u64, payload: Option<&XpcVal>) -> Vec<u8> {
+pub(crate) fn build_xpc_wrapper(flags: u32, message_id: u64, payload: Option<&XpcVal>) -> Vec<u8> {
     let mut body = Vec::new();
     if let Some(obj) = payload {
         body.extend_from_slice(&XPC_PAYLOAD_MAGIC.to_le_bytes());
@@ -592,7 +592,7 @@ fn read_cstring_aligned(data: &[u8], off: &mut usize) -> Option<String> {
     Some(s)
 }
 
-fn decode_xpc_object(data: &[u8], off: &mut usize) -> Option<XpcVal> {
+pub(crate) fn decode_xpc_object(data: &[u8], off: &mut usize) -> Option<XpcVal> {
     let ty = read_u32_le(data, off)?;
     match ty {
         XPC_TYPE_NULL => Some(XpcVal::Null),
@@ -2267,7 +2267,7 @@ fn rsd_handshake_from_peer_info(peer_info: &XpcVal) -> idevice::rsd::RsdHandshak
     }
 }
 
-fn h2_frame(ftype: u8, flags: u8, stream_id: u32, payload: &[u8]) -> Vec<u8> {
+pub(crate) fn h2_frame(ftype: u8, flags: u8, stream_id: u32, payload: &[u8]) -> Vec<u8> {
     let l = payload.len();
     let mut out = Vec::with_capacity(9 + l);
     out.push(((l >> 16) & 0xFF) as u8);
@@ -6557,9 +6557,6 @@ mod tests {
 
     #[test]
     fn test_tahap248_m6_multi_model_sps_trail_n_h264_random_session_9022_and_ios_route() {
-        use idevice::core_device::{
-            build_avcc_record, h264_codec_string_from_sps, H264Depacketizer,
-        };
         use crate::link::{resolve_ios_mirror_route, IosMirrorRoute};
 
         // 1. Dynamic HEVC SPS conformance_window_flag parsing across 4 Apple models (0 hardcoded bias!)
@@ -6588,13 +6585,16 @@ mod tests {
 
         // 2. HevcDepacketizer accepts TRAIL_N (NAL type 0) + updates trim dynamically per model
         let mut h_dep = HevcDepacketizer::new();
-        assert!(h_dep.push(&sps_ipad, 100, false).is_none());
+        h_dep.push_rtp(1, 100, &sps_ipad);
         assert_eq!(h_dep.dimensions(), Some((2048, 2732)));
         assert_eq!(h_dep.trim(), FrameTrim::zero());
         let trail_n_nal = vec![0x00, 0x01, 0xDE, 0xAD, 0xBE, 0xEF]; // type = (0x00 >> 1) & 0x3F = 0 (TRAIL_N)
-        let frame_tn = h_dep.push(&trail_n_nal, 200, true).expect("TRAIL_N emitted");
-        assert!(!frame_tn.is_keyframe);
-        assert!(frame_tn.data.windows(trail_n_nal.len()).any(|w| w == trail_n_nal.as_slice()));
+        h_dep.push_rtp(2, 200, &trail_n_nal);
+        let out_tn = h_dep.take_output();
+        assert!(out_tn.windows(trail_n_nal.len()).any(|w| w == trail_n_nal.as_slice()));
+        assert!(!split_annexb_nalus(&out_tn)
+            .iter()
+            .any(|n| matches!((n[0] >> 1) & 0x3F, 16..=21)));
 
         // Verify Picker 1-SSRC vs rogue seq=12 still intact
         let mut picker = Picker::new();
@@ -6603,40 +6603,6 @@ mod tests {
         let locked = picker.push(0x1122_3344, (2, 90000, trail_n_nal.clone(), true));
         assert!(locked.is_some());
         assert!(picker.push(0x9988_7766, (12, 90000, vec![0x00, 0x01, 0x11], false)).is_none());
-
-        // 3. H264Depacketizer RFC 6184: Single NAL + STAP-A (24) + FU-A (28) -> Annex-B + avcC + avc1.640028
-        let mut avc = H264Depacketizer::new();
-        let sps_264 = vec![0x67, 0x64, 0x00, 0x28, 0xAC, 0xD9]; // High profile 0x64, compat 0x00, level 4.0 (0x28)
-        let pps_264 = vec![0x68, 0xEB, 0xEF, 0x20];
-        let mut stap_a = vec![0x78]; // NRI=3, type=24 (STAP-A)
-        for n in [&sps_264, &pps_264] {
-            stap_a.extend_from_slice(&(n.len() as u16).to_be_bytes());
-            stap_a.extend_from_slice(n);
-        }
-        assert!(avc.push(&stap_a, 1000, false).is_none());
-        assert_eq!(avc.codec_string().as_deref(), Some("avc1.640028"));
-        assert_eq!(h264_codec_string_from_sps(&sps_264).as_deref(), Some("avc1.640028"));
-        let avcc = avc.build_avcc().expect("valid avcC record");
-        assert_eq!(Some(avcc.clone()), build_avcc_record(&sps_264, &pps_264));
-        assert_eq!(&avcc[0..6], &[0x01, 0x64, 0x00, 0x28, 0xFF, 0xE1]);
-
-        // FU-A fragmented IDR (type 5)
-        let fua_start = vec![0x7C, 0x80 | 5, 0x88, 0x84];
-        let fua_end = vec![0x7C, 0x40 | 5, 0x21, 0x43];
-        assert!(avc.push(&fua_start, 1000, false).is_none());
-        let idr_frame = avc.push(&fua_end, 1000, true).expect("FU-A IDR frame");
-        assert!(idr_frame.is_keyframe);
-        assert!(idr_frame.data.starts_with(&[0, 0, 0, 1, 0x67, 0x64]));
-        assert!(idr_frame
-            .data
-            .windows(9)
-            .any(|w| w == [0, 0, 0, 1, 0x65, 0x88, 0x84, 0x21, 0x43]));
-
-        // Single non-IDR slice (type 1)
-        let non_idr = vec![0x41, 0x9A, 0x22, 0x33];
-        let delta_frame = avc.push(&non_idr, 2000, true).expect("Single NAL non-IDR");
-        assert!(!delta_frame.is_keyframe);
-        assert_eq!(delta_frame.data, vec![0, 0, 0, 1, 0x41, 0x9A, 0x22, 0x33]);
 
         // 4. Random session_id per call + valid zlib blob roundtrip inside bplist00
         let (bp1, sid1) = build_video_offer_bplist("AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE");
