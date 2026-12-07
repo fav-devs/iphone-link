@@ -6,6 +6,7 @@ members = [
     "crates/iphone-link-video",
     "crates/iphone-link-audio",
     "apps/iphone-link-desktop",
+    "apps/iphone-link-mac",
 ]
 
 [workspace.dependencies]

@@ -12,15 +12,44 @@ pub use wasapi_output::{
 };
 
 use std::ffi::c_void;
+#[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lpLibFileName: *const u16) -> *mut c_void;
     fn GetProcAddress(hModule: *mut c_void, lpProcName: *const u8) -> *const c_void;
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
 }
+
+/// Non-Windows stand-ins for the `kernel32` loader: no DLL ever loads, so every
+/// caller takes its existing "library missing" path.
+#[cfg(not(windows))]
+pub(crate) mod no_win_loader {
+    use std::ffi::c_void;
+
+    #[allow(non_snake_case)]
+    pub(crate) unsafe fn LoadLibraryW(_lpLibFileName: *const u16) -> *mut c_void {
+        std::ptr::null_mut()
+    }
+
+    #[allow(non_snake_case)]
+    pub(crate) unsafe fn GetProcAddress(
+        _hModule: *mut c_void,
+        _lpProcName: *const u8,
+    ) -> *const c_void {
+        std::ptr::null()
+    }
+
+    #[allow(non_snake_case)]
+    pub(crate) unsafe fn FreeLibrary(_hLibModule: *mut c_void) -> i32 {
+        0
+    }
+}
+#[cfg(not(windows))]
+use no_win_loader::{FreeLibrary, GetProcAddress, LoadLibraryW};
 
 pub type ZlAacOpen = unsafe extern "C" fn(*const u8, i32, i32, i32, i32) -> *mut c_void;
 pub type ZlAacDecode = unsafe extern "C" fn(*mut c_void, *const u8, i32, *mut i16, i32) -> i32;
@@ -44,9 +73,18 @@ pub fn patch_aac_eld_cookie(raw: &[u8]) -> Vec<u8> {
 }
 
 /// Convert Path to null-terminated UTF-16 wide string for Win32 API.
+#[cfg(windows)]
 fn to_wide(path: &Path) -> Vec<u16> {
     path.as_os_str()
         .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn to_wide(path: &Path) -> Vec<u16> {
+    path.to_string_lossy()
+        .encode_utf16()
         .chain(std::iter::once(0))
         .collect()
 }
@@ -1163,6 +1201,8 @@ fn start_global_pc_audio_bridge_impl(
                     )
                 };
             #[cfg(not(windows))]
+            let loopback_test = false;
+            #[cfg(not(windows))]
             let (a2dp_summary, a2dp_really_opened, _bt_devs_found, opened_dev_name, found_names) = {
                 let _ = (&pref_name_owned, &pref_model_owned, &pref_mac_owned);
                 ("wasapi-null".to_string(), false, 0usize, String::new(), String::new())
@@ -1209,6 +1249,7 @@ fn start_global_pc_audio_bridge_impl(
             let _ = ready_tx.send((truly_active, detail));
 
             if truly_active {
+                #[cfg_attr(not(windows), allow(unused_mut, unused_variables))]
                 let mut liveness_ticks: u32 = 0;
                 while !stop_worker.load(std::sync::atomic::Ordering::Relaxed) {
                     #[cfg(windows)]

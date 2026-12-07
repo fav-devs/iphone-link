@@ -1132,11 +1132,16 @@ struct WinPoint {
     y: i32,
 }
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn GetModuleHandleW(lpModuleName: *const u16) -> isize;
 }
 
+#[cfg(not(windows))]
+use crate::non_windows::GetModuleHandleW;
+
+#[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn RegisterClassExW(lpwcx: *const WndClassExW) -> u16;
@@ -1179,12 +1184,106 @@ extern "system" {
     fn GetKeyState(nVirtKey: i32) -> i16;
 }
 
+#[cfg(windows)]
 #[link(name = "gdi32")]
 extern "system" {
     fn CreateRectRgn(x1: i32, y1: i32, x2: i32, y2: i32) -> isize;
     fn CombineRgn(hrgnDst: isize, hrgnSrc1: isize, hrgnSrc2: isize, iMode: i32) -> i32;
     fn DeleteObject(ho: isize) -> i32;
 }
+
+/// Non-Windows stand-ins for the `user32`/`gdi32` calls above. Window creation
+/// fails (returns 0), so `LiveVideoHwnd` never starts off Windows.
+#[cfg(not(windows))]
+#[allow(non_snake_case, clippy::too_many_arguments)]
+mod non_windows_user32 {
+    use super::{Rect, WinPoint, WndClassExW};
+    use std::ffi::c_void;
+
+    pub(super) unsafe fn RegisterClassExW(_lpwcx: *const WndClassExW) -> u16 {
+        0
+    }
+    pub(super) unsafe fn CreateWindowExW(
+        _dwExStyle: u32,
+        _lpClassName: *const u16,
+        _lpWindowName: *const u16,
+        _dwStyle: u32,
+        _x: i32,
+        _y: i32,
+        _nWidth: i32,
+        _nHeight: i32,
+        _hWndParent: isize,
+        _hMenu: isize,
+        _hInstance: isize,
+        _lpParam: *mut c_void,
+    ) -> isize {
+        0
+    }
+    pub(super) unsafe fn DestroyWindow(_hWnd: isize) -> i32 {
+        0
+    }
+    pub(super) unsafe fn DefWindowProcW(_hWnd: isize, _msg: u32, _wParam: usize, _lParam: isize) -> isize {
+        0
+    }
+    pub(super) unsafe fn GetClientRect(_hWnd: isize, _lpRect: *mut Rect) -> i32 {
+        0
+    }
+    pub(super) unsafe fn SetWindowPos(
+        _hWnd: isize,
+        _hWndInsertAfter: isize,
+        _x: i32,
+        _y: i32,
+        _cx: i32,
+        _cy: i32,
+        _uFlags: u32,
+    ) -> i32 {
+        0
+    }
+    pub(super) unsafe fn ShowWindow(_hWnd: isize, _nCmdShow: i32) -> i32 {
+        0
+    }
+    pub(super) unsafe fn GetWindowLongPtrW(_hWnd: isize, _nIndex: i32) -> isize {
+        0
+    }
+    pub(super) unsafe fn SetWindowLongPtrW(_hWnd: isize, _nIndex: i32, _dwNewLong: isize) -> isize {
+        0
+    }
+    pub(super) unsafe fn SetCapture(_hWnd: isize) -> isize {
+        0
+    }
+    pub(super) unsafe fn ReleaseCapture() -> i32 {
+        0
+    }
+    pub(super) unsafe fn ScreenToClient(_hWnd: isize, _lpPoint: *mut WinPoint) -> i32 {
+        0
+    }
+    pub(super) unsafe fn SetWindowRgn(_hWnd: isize, _hRgn: isize, _bRedraw: i32) -> i32 {
+        0
+    }
+    pub(super) unsafe fn LoadCursorW(_hInstance: isize, _lpCursorName: *const u16) -> isize {
+        0
+    }
+    pub(super) unsafe fn SetCursor(_hCursor: isize) -> isize {
+        0
+    }
+    pub(super) unsafe fn SetFocus(_hWnd: isize) -> isize {
+        0
+    }
+    pub(super) unsafe fn GetKeyState(_nVirtKey: i32) -> i16 {
+        0
+    }
+    pub(super) unsafe fn CreateRectRgn(_x1: i32, _y1: i32, _x2: i32, _y2: i32) -> isize {
+        0
+    }
+    pub(super) unsafe fn CombineRgn(_hrgnDst: isize, _hrgnSrc1: isize, _hrgnSrc2: isize, _iMode: i32) -> i32 {
+        0
+    }
+    pub(super) unsafe fn DeleteObject(_ho: isize) -> i32 {
+        0
+    }
+}
+#[cfg(not(windows))]
+use non_windows_user32::*;
 
 fn to_wide_str(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()

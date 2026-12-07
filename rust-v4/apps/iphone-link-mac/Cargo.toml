@@ -1,0 +1,20 @@
+[package]
+name = "iphone-link-mac"
+version = "5.0.2"
+edition = "2021"
+description = "macOS front end for iPhone Link: USB screen mirroring with mouse-as-touch (stage one)."
+
+[[bin]]
+name = "iphone-link-mac"
+path = "src/main.rs"
+
+# Everything that only exists on macOS stays behind this target table, so the
+# crate builds to a small stub elsewhere and its pure-logic tests run on any host.
+[target.'cfg(target_os = "macos")'.dependencies]
+iphone-link-apple = { path = "../../crates/iphone-link-apple" }
+idevice = { workspace = true }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+objc2-core-foundation = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-video-toolbox = "0.3"

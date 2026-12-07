@@ -289,6 +289,7 @@ type FnMFTEnumEx = unsafe extern "system" fn(
     *mut u32,
 ) -> i32;
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lpLibFileName: *const u16) -> *mut c_void;
@@ -296,11 +297,15 @@ extern "system" {
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
 }
 
+#[cfg(windows)]
 #[link(name = "ole32")]
 extern "system" {
     fn CoInitializeEx(pvReserved: *mut c_void, dwCoInit: u32) -> i32;
     fn CoTaskMemFree(pv: *mut c_void);
 }
+
+#[cfg(not(windows))]
+use crate::non_windows::{CoInitializeEx, CoTaskMemFree, FreeLibrary, GetProcAddress, LoadLibraryW};
 
 unsafe fn release_com(ptr: *mut c_void) {
     if !ptr.is_null() {

@@ -5765,8 +5765,19 @@ pub fn compose_preserved_stream_disconnect_error(
 /// mirrors over USB, so Wi-Fi works later without a separate "Set up Wi-Fi"
 /// step. Runs before the stream starts (the setup cannot run while mirroring)
 /// and at most once per iPhone per run; a failure only costs this attempt.
+static AUTO_WIFI_SETUP_OVER_USB: AtomicBool = AtomicBool::new(true);
+
+/// Whether a USB mirroring session also sets up Wi-Fi pairing the first time a
+/// device is seen (on by default). Front ends without Wi-Fi support turn it off.
+pub fn set_auto_wifi_setup_over_usb(enabled: bool) {
+    AUTO_WIFI_SETUP_OVER_USB.store(enabled, Ordering::Relaxed);
+}
+
 fn auto_setup_wifi_once(udid: &str) {
     static TRIED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    if !AUTO_WIFI_SETUP_OVER_USB.load(Ordering::Relaxed) {
+        return;
+    }
     if udid.is_empty() || crate::wifi::find_record(udid).is_some() {
         return;
     }
