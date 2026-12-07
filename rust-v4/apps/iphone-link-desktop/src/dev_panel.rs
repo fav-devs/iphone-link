@@ -35,14 +35,46 @@ fn prefs_path() -> Option<std::path::PathBuf> {
     iphone_link_apple::app_paths::unified_localappdata_dir().map(|d| d.join("dev_prefs.json"))
 }
 
-fn load_prefs() -> serde_json::Value {
+/// The `claude mcp add` line: local, or over Tailscale with the token when that is on.
+fn mcp_setup_command() -> String {
+    if crate::agent_api::remote_on() {
+        if let Some(ip) = crate::agent_api::tailscale_ipv4() {
+            let token = load_prefs()
+                .get("remote_mcp_token")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            return format!(
+                "claude mcp add --transport http iphone http://{ip}:8765/mcp --header \"Authorization: Bearer {token}\""
+            );
+        }
+    }
+    MCP_SETUP.to_string()
+}
+
+/// Turns Tailscale access to the MCP server on or off, making a token the first time.
+fn apply_remote_mcp(on: bool) {
+    let prefs = load_prefs();
+    let mut token = prefs
+        .get("remote_mcp_token")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    if on && token.len() < 16 {
+        token = crate::agent_api::new_remote_token();
+        save_pref("remote_mcp_token", serde_json::json!(token));
+    }
+    crate::agent_api::set_remote(on, &token);
+}
+
+pub(crate) fn load_prefs() -> serde_json::Value {
     prefs_path()
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_else(|| serde_json::json!({}))
 }
 
-fn save_pref(key: &str, value: serde_json::Value) {
+pub(crate) fn save_pref(key: &str, value: serde_json::Value) {
     let Some(path) = prefs_path() else { return };
     let mut v = load_prefs();
     if let Some(o) = v.as_object_mut() {
@@ -107,9 +139,14 @@ thread_local! {
 
 /// The rect that tilts, in client pixels (x, y, width, height): the mirrored
 /// video while mirroring, else the standby phone mockup. `None` when neither shows.
-fn tilt_rect() -> Option<[f32; 4]> {
+fn tilt_rect() -> Option<([f32; 4], bool)> {
     let u = UI.with(|w| w.borrow().as_ref().and_then(|w| w.upgrade()))?;
     let scale = u.window().scale_factor();
+    // Phone window: the window is the phone, so all of it turns, over the desktop.
+    if crate::native_ui::phone_window_active() && !u.get_is_fullscreen() && !u.get_drawer_open() {
+        let ((w, h), _) = crate::dcomp_presenter::active_cursor_in_window()?;
+        return Some(([0.0, 0.0, w as f32, h as f32], false));
+    }
     let rect = if u.get_video_layer_active() && u.get_video_hole_w() > 24.0 {
         // A little margin so the hole's rounded corners tilt with the video.
         let m = 6.0;
@@ -133,7 +170,7 @@ fn tilt_rect() -> Option<[f32; 4]> {
     } else {
         return None;
     };
-    Some(rect.map(|v| (v * scale).round()))
+    Some((rect.map(|v| (v * scale).round()), true))
 }
 
 /// Target tilt for this frame, in degrees (yaw, pitch).
@@ -177,7 +214,9 @@ fn tilt_frame() {
     if mode == "off" && TILT_APPLIED.with(Cell::get) == (0.0, 0.0) {
         return;
     }
-    let rect = tilt_rect();
+    let staged = tilt_rect();
+    let rect = staged.map(|(r, _)| r);
+    let fill = staged.map(|(_, f)| f).unwrap_or(true);
     let target = if rect.is_some() { tilt_target(&mode, rect) } else { (0.0, 0.0) };
     let (yaw, pitch) = TILT.with(|t| {
         let mut sm = t.get();
@@ -191,7 +230,7 @@ fn tilt_frame() {
     if !rect_moved && (yaw - last.0).abs() < 0.03 && (pitch - last.1).abs() < 0.03 {
         return;
     }
-    let res = crate::dcomp_presenter::set_active_tilt(Some((yaw, pitch)), rect);
+    let res = crate::dcomp_presenter::set_active_tilt(Some((yaw, pitch)), rect, fill);
     TILT_APPLIED.with(|a| a.set(if res.is_ok() { (yaw, pitch) } else { (0.0, 0.0) }));
     if let Err(e) = res {
         iphone_link_apple::diag_log::record("tilt", &format!("disabled: {e}"));
@@ -366,8 +405,16 @@ fn refresh_agent_text(ui: &MainWindow) {
         let wda = iphone_link_apple::wda_agent::status_json();
         let running = wda.get("running").and_then(|v| v.as_bool()).unwrap_or(false);
         let session = iphone_link_apple::devtools::is_available();
+        let remote = if crate::agent_api::remote_on() {
+            match crate::agent_api::tailscale_ipv4() {
+                Some(ip) => format!("\nTailscale: http://{ip}:8765/mcp (token in Copy setup)"),
+                None => "\nTailscale: on, but Tailscale is not running on this PC".to_string(),
+            }
+        } else {
+            String::new()
+        };
         let text = format!(
-            "MCP server: http://127.0.0.1:8765/mcp\nMirroring session: {}\nWebDriverAgent: {}",
+            "MCP server: http://127.0.0.1:8765/mcp{remote}\nMirroring session: {}\nWebDriverAgent: {}",
             if session { "ready for tools" } else { "start mirroring first" },
             if running {
                 "running (agents get the accessibility tree)".to_string()
@@ -596,13 +643,55 @@ pub fn wire(ui: &MainWindow) {
             });
         }
     });
+    {
+        let on = load_prefs().get("remote_mcp").and_then(|v| v.as_bool()).unwrap_or(false);
+        apply_remote_mcp(on);
+        ui.set_dev_remote_mcp(on);
+    }
+    ui.on_dev_set_remote_mcp({
+        let weak = ui.as_weak();
+        move |on| {
+            let Some(u) = weak.upgrade() else { return };
+            save_pref("remote_mcp", serde_json::json!(on));
+            apply_remote_mcp(on);
+            u.set_dev_remote_mcp(on);
+            let msg = if !on {
+                "Tailscale access is off.".to_string()
+            } else if let Some(ip) = crate::agent_api::tailscale_ipv4() {
+                format!("Agents on your tailnet can use http://{ip}:8765/mcp with the token. Copy setup to get it.")
+            } else {
+                "Tailscale access is on, but Tailscale isn't running on this PC.".to_string()
+            };
+            u.set_dev_status(SharedString::from(msg));
+            u.set_dev_status_error(false);
+            refresh_agent_text(&u);
+        }
+    });
+    ui.on_dev_new_remote_token({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            let token = crate::agent_api::new_remote_token();
+            save_pref("remote_mcp_token", serde_json::json!(token));
+            crate::agent_api::set_remote(u.get_dev_remote_mcp(), &token);
+            u.set_dev_status(SharedString::from(
+                "New token made. Agents using the old one are locked out; Copy setup again.",
+            ));
+            u.set_dev_status_error(false);
+        }
+    });
     ui.on_dev_copy_mcp({
         let weak = ui.as_weak();
         move || {
             let Some(u) = weak.upgrade() else { return };
-            let ok = crate::ocr_engine::write_win32_clipboard(MCP_SETUP);
+            let setup = mcp_setup_command();
+            let ok = crate::ocr_engine::write_win32_clipboard(&setup);
             u.set_dev_status(SharedString::from(if ok {
-                format!("Copied: {MCP_SETUP}")
+                if crate::agent_api::remote_on() {
+                    "Copied the Tailscale setup (it contains the access token: keep it private).".to_string()
+                } else {
+                    format!("Copied: {setup}")
+                }
             } else {
                 "Could not open the clipboard.".to_string()
             }));

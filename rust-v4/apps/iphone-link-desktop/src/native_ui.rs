@@ -136,6 +136,86 @@ fn sync_immersive_chrome_hidden(hidden: bool) -> bool {
     IMMERSIVE_CHROME_HIDDEN.swap(hidden, Ordering::SeqCst) != hidden
 }
 
+// Phone window (optional, on top of immersive mirroring): while streaming, the window
+// becomes the iPhone itself: a bezel around the video, rounded corners cut with a
+// window region, no bars. The bezel drags the window.
+
+/// Bezel width in logical px.
+pub const PHONE_BEZEL_LOGICAL: f32 = 12.0;
+static PHONE_WINDOW_WANTED: AtomicBool = AtomicBool::new(false);
+/// Set when the setting changes, so the UI tick resizes the window.
+static PHONE_WINDOW_DIRTY: AtomicBool = AtomicBool::new(false);
+/// Client height while the phone window is shaped (for the bezel hit test).
+static PHONE_CLIENT_H_PX: AtomicU32 = AtomicU32::new(0);
+/// The window region last applied: (on, width, height).
+static PHONE_REGION: Mutex<(bool, u32, u32)> = Mutex::new((false, 0, 0));
+
+pub fn set_phone_window_wanted(on: bool) {
+    if PHONE_WINDOW_WANTED.swap(on, Ordering::SeqCst) != on {
+        PHONE_WINDOW_DIRTY.store(true, Ordering::SeqCst);
+    }
+}
+
+/// `true` while the window is the phone (setting on, bars hidden while streaming).
+pub fn phone_window_active() -> bool {
+    PHONE_WINDOW_WANTED.load(Ordering::Relaxed) && immersive_chrome_hidden()
+}
+
+/// Outer corner radius of the phone window in logical px: an iPhone screen's
+/// corners are about 14% of its short side, plus the bezel.
+pub fn phone_corner_radius_logical(win_w: f32, win_h: f32) -> f32 {
+    let inner = (win_w.min(win_h) - 2.0 * PHONE_BEZEL_LOGICAL).max(0.0);
+    inner * 0.14 + PHONE_BEZEL_LOGICAL
+}
+
+/// Cuts the window to the phone's rounded shape while `on`, else removes the cut.
+fn apply_phone_window_region(hwnd: isize, on: bool, cw: u32, ch: u32, scale: f32) {
+    if hwnd == 0 {
+        return;
+    }
+    let want = if on { (true, cw, ch) } else { (false, 0, 0) };
+    {
+        let Ok(mut last) = PHONE_REGION.lock() else { return };
+        if *last == want {
+            return;
+        }
+        *last = want;
+    }
+    PHONE_CLIENT_H_PX.store(if on { ch } else { 0 }, Ordering::Relaxed);
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> *mut c_void;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowRgn(hwnd: *mut c_void, rgn: *mut c_void, redraw: i32) -> i32;
+    }
+    unsafe {
+        if on {
+            let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+            let r = (phone_corner_radius_logical(cw as f32 / s, ch as f32 / s) * s).round() as i32;
+            // The region's right and bottom edges are exclusive.
+            let rgn = CreateRoundRectRgn(0, 0, cw as i32 + 1, ch as i32 + 1, 2 * r, 2 * r);
+            if !rgn.is_null() {
+                // The system owns the region from here on.
+                SetWindowRgn(hwnd as *mut c_void, rgn, 1);
+            }
+        } else {
+            SetWindowRgn(hwnd as *mut c_void, std::ptr::null_mut(), 1);
+        }
+    }
+}
+
+/// Bezel hit test: in the phone window, the bezel drags the window.
+fn phone_bezel_hit(client_x: i32, client_y: i32, client_w: i32, scale: f32) -> bool {
+    let ch = PHONE_CLIENT_H_PX.load(Ordering::Relaxed) as i32;
+    if !phone_window_active() || ch <= 0 {
+        return false;
+    }
+    let b = (PHONE_BEZEL_LOGICAL * scale).round() as i32;
+    client_x < b || client_y < b || client_x >= client_w - b || client_y >= ch - b
+}
+
 // Zoom to fill (optional): in landscape the video covers the whole stage and the
 // renderer crops what overflows, which removes the black side bars a 16:9 video has
 // inside the iPhone's wider frame. Touches are remapped through the same crop.
@@ -846,6 +926,10 @@ pub fn compute_native_window_target_logical_size_full(
     } else {
         base_w
     };
+    // Phone window: room for the bezel around the same video size.
+    if chrome_hidden && !drawer_open && PHONE_WINDOW_WANTED.load(Ordering::Relaxed) {
+        return (total_w + 2.0 * PHONE_BEZEL_LOGICAL, base_h + 2.0 * PHONE_BEZEL_LOGICAL);
+    }
     (total_w, base_h)
 }
 
@@ -1132,6 +1216,69 @@ pub fn compute_active_video_physical_rect_with_insets(
 /// picture) the rect is the whole stage; the renderer covers it and crops the overflow.
 #[allow(clippy::too_many_arguments)]
 pub fn compute_active_video_physical_rect_with_insets_and_zoom(
+    client_w: u32,
+    client_h: u32,
+    scale_factor: f32,
+    drawer_w_logical: f32,
+    is_fullscreen: bool,
+    is_landscape: bool,
+    video_src_w: u32,
+    video_src_h: u32,
+    rotation_deg: u16,
+    fit_mode: FitMode,
+    is_airplay_mode: bool,
+    top_inset_logical: f32,
+    bottom_inset_logical: f32,
+    zoom_fill: bool,
+) -> ActiveVideoPhysicalRect {
+    // Phone window: the video sits inside the bezel.
+    if phone_window_active() && !is_fullscreen && drawer_w_logical <= 0.001 {
+        let s = if scale_factor.is_finite() && scale_factor > 0.25 { scale_factor } else { 1.0 };
+        let b = (PHONE_BEZEL_LOGICAL * s).round() as u32;
+        if client_w > 2 * b + 64 && client_h > 2 * b + 64 {
+            let mut r = compute_active_video_rect_core(
+                client_w - 2 * b,
+                client_h - 2 * b,
+                scale_factor,
+                drawer_w_logical,
+                is_fullscreen,
+                is_landscape,
+                video_src_w,
+                video_src_h,
+                rotation_deg,
+                fit_mode,
+                is_airplay_mode,
+                top_inset_logical,
+                bottom_inset_logical,
+                zoom_fill,
+            );
+            r.x += b as i32;
+            r.y += b as i32;
+            r.stage_x += b as i32;
+            r.stage_y += b as i32;
+            return r;
+        }
+    }
+    compute_active_video_rect_core(
+        client_w,
+        client_h,
+        scale_factor,
+        drawer_w_logical,
+        is_fullscreen,
+        is_landscape,
+        video_src_w,
+        video_src_h,
+        rotation_deg,
+        fit_mode,
+        is_airplay_mode,
+        top_inset_logical,
+        bottom_inset_logical,
+        zoom_fill,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_active_video_rect_core(
     client_w: u32,
     client_h: u32,
     scale_factor: f32,
@@ -2094,6 +2241,9 @@ pub fn compute_top_bar_nchittest(
         return HTCLIENT;
     }
     let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+    if phone_bezel_hit(client_x, client_y, client_w, s) {
+        return HTCAPTION;
+    }
     if immersive_chrome_hidden() {
         // No top bar: only the status part of the visible top capsule drags the window;
         // everything else is video (iPhone touches) or capsule buttons (UI).
@@ -3619,6 +3769,7 @@ fn sync_dcomp_video_layout(
     if let Ok(mut g) = active_rect_shared.lock() {
         *g = rect;
     }
+    apply_phone_window_region(hwnd, phone_window_active() && !is_fullscreen && !drawer_open, cw, ch, scale);
     // Zoom to fill: the renderer covers the rect; record the share it crops per side so
     // touches land where the picture is shown.
     let zoom_cut = if zoom_fill_on() && is_landscape && tel.width > 0 && tel.height > 0 {
@@ -4081,6 +4232,26 @@ pub fn run_native_ui(
         let ui_weak = ui.as_weak();
         let st_c = state.clone();
         let wd_c = web_dir.clone();
+        {
+            let on = crate::dev_panel::load_prefs()
+                .get("phone_window")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            set_phone_window_wanted(on);
+            ui.set_phone_window(on);
+            let ui_weak = ui.as_weak();
+            ui.on_set_phone_window(move |on| {
+                let Some(u) = ui_weak.upgrade() else { return };
+                u.set_phone_window(on);
+                set_phone_window_wanted(on);
+                crate::dev_panel::save_pref("phone_window", serde_json::json!(on));
+                // The phone window is a kind of immersive mirroring.
+                if on && !u.get_immersive() {
+                    u.invoke_set_immersive(true);
+                }
+                record_ui_action("set_phone_window", &format!("enabled={on}"), None);
+            });
+        }
         ui.on_set_immersive(move |enabled| {
             if let Some(u) = ui_weak.upgrade() {
                 u.set_immersive(enabled);
@@ -8101,7 +8272,18 @@ pub fn run_native_ui(
             }
             // Zoom to fill: the landscape window snaps to 16:9 while it is on.
             let zoom_changed = sync_zoom_fill_on(stream_or_start && u.get_zoom_to_fill());
-            if chrome_changed || (zoom_changed && u.get_is_landscape()) {
+            let phone_changed = PHONE_WINDOW_DIRTY.swap(false, Ordering::SeqCst);
+            {
+                let (cw, ch) = read_live_hwnd_client_phys_size(hwnd);
+                apply_phone_window_region(
+                    hwnd,
+                    phone_window_active() && !u.get_is_fullscreen() && !u.get_drawer_open(),
+                    cw,
+                    ch,
+                    query_hwnd_scale(hwnd),
+                );
+            }
+            if chrome_changed || phone_changed || (zoom_changed && u.get_is_landscape()) {
                 if hwnd != 0 && !u.get_is_fullscreen() {
                     let (lw, lh) = compute_native_window_target_logical_size_for_profile(
                         u.get_drawer_open(),

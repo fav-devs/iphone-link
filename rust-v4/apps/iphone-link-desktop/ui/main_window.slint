@@ -983,6 +983,8 @@ export component MainWindow inherits Window {
     // Immersive mirroring: while streaming, hide the top bar and dock and let the video
     // use the whole window; the controls float over it (see IMMERSIVE MIRRORING below).
     in-out property <bool> immersive: false;
+    // Phone window: while mirroring, the window is the iPhone (bezel, rounded corners).
+    in-out property <bool> phone-window: false;
     // Zoom to fill: in landscape the video covers the window and the black side bars
     // of a 16:9 video are cropped away (Rust also snaps the landscape window to 16:9).
     in-out property <bool> zoom-to-fill: false;
@@ -1149,6 +1151,7 @@ export component MainWindow inherits Window {
     callback reset-window-size();
     callback set-auto-rotate(bool);
     callback set-immersive(bool);
+    callback set-phone-window(bool);
     callback set-zoom-to-fill(bool);
     // Tells Rust whether the floating capsules are on screen, so clicks on them
     // reach the UI instead of becoming iPhone touches.
@@ -1227,6 +1230,9 @@ export component MainWindow inherits Window {
     callback dev-open-app(string);
     callback dev-start-wda();
     callback dev-probe-audio();
+    in-out property <bool> dev-remote-mcp: false;
+    callback dev-set-remote-mcp(bool);
+    callback dev-new-remote-token();
     callback dev-copy-mcp();
     callback dev-page-shown(bool);
     callback connect-wifi-ip(string);
@@ -3301,7 +3307,10 @@ export component MainWindow inherits Window {
                                                     pill-height: 26px;
                                                     active: !root.immersive;
                                                     dark-mode: root.dark-mode;
-                                                    clicked => { root.set-immersive(false); }
+                                                    clicked => {
+                                                        root.set-immersive(false);
+                                                        if root.phone-window { root.set-phone-window(false); }
+                                                    }
                                                 }
                                                 SegPill {
                                                     label: "On";
@@ -3309,6 +3318,51 @@ export component MainWindow inherits Window {
                                                     active: root.immersive;
                                                     dark-mode: root.dark-mode;
                                                     clicked => { root.set-immersive(true); }
+                                                }
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            FluentIcon {
+                                                y: 2px;
+                                                name: "smartphone";
+                                                icon-size: 13px;
+                                                icon-color: root.text-muted;
+                                            }
+                                            Text {
+                                                text: "Phone window";
+                                                color: root.text-primary;
+                                                font-size: Theme.text-sm;
+                                                horizontal-stretch: 1;
+                                            }
+                                            Text {
+                                                text: "The window becomes the iPhone";
+                                                color: root.text-muted;
+                                                font-size: Theme.text-xs;
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            height: 32px;
+                                            border-radius: Theme.radius-md + 2px;
+                                            background: root.seg-track;
+                                            HorizontalLayout {
+                                                padding: 3px;
+                                                spacing: 3px;
+                                                SegPill {
+                                                    label: "Off";
+                                                    pill-height: 26px;
+                                                    active: !root.phone-window;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-phone-window(false); }
+                                                }
+                                                SegPill {
+                                                    label: "On";
+                                                    pill-height: 26px;
+                                                    active: root.phone-window;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-phone-window(true); }
                                                 }
                                             }
                                         }
@@ -4932,6 +4986,26 @@ export component MainWindow inherits Window {
                                                     clicked => { root.dev-start-wda(); }
                                                 }
                                             }
+                                            Row {
+                                                ActionBtn {
+                                                    label: root.dev-remote-mcp ? "Tailscale: On" : "Tailscale: Off";
+                                                    icon-name: "globe";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-set-remote-mcp(!root.dev-remote-mcp); }
+                                                }
+                                                ActionBtn {
+                                                    label: "New token";
+                                                    icon-name: "refresh";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-new-remote-token(); }
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            text: "Tailscale lets agents on your other machines use this MCP server, with a token that Copy setup includes.";
+                                            color: root.text-muted;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
                                         }
                                     }
                                 }
@@ -5201,6 +5275,34 @@ export component MainWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+    // Phone window bezel, drawn over everything. The window region cuts the
+    // corners; this ring covers the screen's rounded corners. It takes no input
+    // (Win32 hit-testing makes it drag the window).
+    if root.phone-window && root.chrome-hidden && !root.is-fullscreen && !root.drawer-open : Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        property <length> bezel: 12px;
+        border-radius: (min(self.width, self.height) - 2 * self.bezel) * 0.14 + self.bezel;
+        border-width: self.bezel;
+        border-color: #0A0A0B;
+        Rectangle {
+            border-radius: parent.border-radius;
+            border-width: 1px;
+            border-color: #FFFFFF2E;
+        }
+        Rectangle {
+            x: parent.bezel - 1px;
+            y: parent.bezel - 1px;
+            width: parent.width - 2 * (parent.bezel - 1px);
+            height: parent.height - 2 * (parent.bezel - 1px);
+            border-radius: parent.border-radius - parent.bezel + 1px;
+            border-width: 1.5px;
+            border-color: #000000;
         }
     }
 }

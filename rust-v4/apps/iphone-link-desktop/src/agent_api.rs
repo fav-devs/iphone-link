@@ -45,6 +45,112 @@ struct Element {
     y2: f64,
 }
 
+// ---------------------------------------------------------------------------
+// Remote agents over Tailscale (off by default)
+// ---------------------------------------------------------------------------
+
+static REMOTE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static REMOTE_TOKEN: Mutex<String> = Mutex::new(String::new());
+
+/// Lets agents on other Tailscale machines use `/mcp` and `/api/dev/*` with
+/// `Authorization: Bearer <token>`. Loopback access is unchanged.
+pub fn set_remote(on: bool, token: &str) {
+    if let Ok(mut t) = REMOTE_TOKEN.lock() {
+        *t = token.to_string();
+    }
+    REMOTE_ON.store(on && token.len() >= 16, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn remote_on() -> bool {
+    REMOTE_ON.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// A new random token (32 hex characters).
+pub fn new_remote_token() -> String {
+    let mut buf = [0u8; 16];
+    fill_random(&mut buf);
+    buf.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(windows)]
+fn fill_random(buf: &mut [u8]) {
+    #[link(name = "bcrypt")]
+    extern "system" {
+        fn BCryptGenRandom(alg: *mut std::ffi::c_void, buf: *mut u8, len: u32, flags: u32) -> i32;
+    }
+    // BCRYPT_USE_SYSTEM_PREFERRED_RNG = 2
+    let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32, 2) };
+    assert!(st >= 0, "BCryptGenRandom failed");
+}
+
+#[cfg(not(windows))]
+fn fill_random(buf: &mut [u8]) {
+    use std::hash::{BuildHasher, Hasher};
+    for chunk in buf.chunks_mut(8) {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        let v = h.finish().to_le_bytes();
+        chunk.copy_from_slice(&v[..chunk.len()]);
+    }
+}
+
+/// This PC's Tailscale IPv4 address, if Tailscale is up.
+pub fn tailscale_ipv4() -> Option<std::net::Ipv4Addr> {
+    // No packet is sent: connecting a UDP socket only picks the route, and
+    // Tailscale routes its own resolver address through its interface.
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("100.100.100.100:53").ok()?;
+    match sock.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) if is_tailscale_ip(std::net::IpAddr::V4(v4)) => Some(v4),
+        _ => None,
+    }
+}
+
+/// Tailscale addresses: 100.64.0.0/10 and fd7a:115c:a1e0::/48.
+pub fn is_tailscale_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            let o = v4.octets();
+            o[0] == 100 && (64..128).contains(&o[1])
+        }
+        std::net::IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_tailscale_ip(std::net::IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            s[0] == 0xfd7a && s[1] == 0x115c && s[2] == 0xa1e0
+        }
+    }
+}
+
+fn bearer_ok(req: &HttpRequest) -> bool {
+    if !remote_on() {
+        return false;
+    }
+    let Some(auth) = req
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+        .map(|(_, v)| v.trim().to_string())
+    else {
+        return false;
+    };
+    let Some(given) = auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer ")) else {
+        return false;
+    };
+    let Ok(token) = REMOTE_TOKEN.lock() else { return false };
+    let (a, b) = (given.trim().as_bytes(), token.as_bytes());
+    // Constant-time compare.
+    a.len() == b.len() && !b.is_empty() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// Whether a request from a non-loopback `peer` may reach the agent API: only
+/// from a Tailscale address, only `/mcp` and `/api/dev/*`, and only with the token.
+pub fn remote_request_allowed(peer: std::net::IpAddr, req: &HttpRequest) -> bool {
+    let path = req.path.split('?').next().unwrap_or("");
+    (path == "/mcp" || path.starts_with("/api/dev/")) && is_tailscale_ip(peer) && bearer_ok(req)
+}
+
 static GEOM: Mutex<Option<ScreenGeom>> = Mutex::new(None);
 static ELEMENTS: Mutex<Vec<Element>> = Mutex::new(Vec::new());
 
@@ -91,7 +197,10 @@ fn reject_browser_request(req: &HttpRequest) -> Option<HttpResponse> {
         }
     }
     if let Some(host) = header("host") {
-        if !local(&host) {
+        // A remote agent names this PC by its Tailscale address or name; the
+        // token (which a web page cannot send without a CORS preflight that
+        // this server never approves) stands in for the Host check.
+        if !local(&host) && !bearer_ok(req) {
             return Some(error_response(403, "Forbidden", "unexpected Host header"));
         }
     }
@@ -129,6 +238,7 @@ fn handle_rest(req: &HttpRequest, path: &str) -> HttpResponse {
             "logError": log_err,
             "webDriverAgent": iphone_link_apple::wda_agent::status_json(),
             "mcp": "http://127.0.0.1:8765/mcp",
+            "remoteMcp": remote_on().then(|| tailscale_ipv4().map(|ip| format!("http://{ip}:8765/mcp"))).flatten(),
             "tools": tool_names(),
         }));
     }
@@ -1087,6 +1197,27 @@ fn base64_encode(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tailscale_ranges() {
+        let ip = |s: &str| s.parse::<std::net::IpAddr>().unwrap();
+        assert!(is_tailscale_ip(ip("100.64.0.1")));
+        assert!(is_tailscale_ip(ip("100.127.255.254")));
+        assert!(!is_tailscale_ip(ip("100.128.0.1")));
+        assert!(!is_tailscale_ip(ip("100.63.0.1")));
+        assert!(!is_tailscale_ip(ip("192.168.1.5")));
+        assert!(is_tailscale_ip(ip("fd7a:115c:a1e0::1")));
+        assert!(!is_tailscale_ip(ip("fd7a:115c:a1e1::1")));
+        assert!(is_tailscale_ip(ip("::ffff:100.100.1.2")));
+    }
+
+    #[test]
+    fn remote_token_shape() {
+        let t = new_remote_token();
+        assert_eq!(t.len(), 32);
+        assert!(t.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(t, new_remote_token());
+    }
 
     #[test]
     fn mcp_initialize_and_tools_list() {

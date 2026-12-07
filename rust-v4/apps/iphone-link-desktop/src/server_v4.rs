@@ -15249,7 +15249,9 @@ fn handle_client_stream(mut stream: TcpStream, state: Arc<Mutex<AppState>>, web_
         if let Some(req) = HttpRequest::parse(&raw_buf) {
             let wants_close = req.headers.get("connection").map(|v| v.eq_ignore_ascii_case("close")).unwrap_or(false);
 
-            if !is_lan_request_allowed(peer_ip, &req.method, &req.path) {
+            if !is_lan_request_allowed(peer_ip, &req.method, &req.path)
+                && !crate::agent_api::remote_request_allowed(peer_ip, &req)
+            {
                 let resp = HttpResponse::forbidden_json(
                     "Forbidden: LAN access is restricted to /c?u= and /api/shortcut/push",
                 );

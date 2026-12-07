@@ -555,6 +555,7 @@ struct StageTree {
     backdrop: ComPtr,
     backdrop_transform: ComPtr,
     rect: [f32; 4],
+    fill: bool,
 }
 
 unsafe impl Send for DcompPresenter {}
@@ -838,11 +839,12 @@ impl DcompPresenter {
     /// (x, y, width, height) and a 4x4 matrix (row vectors, D3DMATRIX layout) from
     /// `crate::tilt`; `None` puts everything back flat. The matrix comes from
     /// `IDCompositionDevice::CreateMatrixTransform3D` (slot 21) and its `SetMatrix` (slot 3).
-    pub fn set_tilt(&mut self, stage: Option<([f32; 4], [f32; 16])>) -> Result<(), String> {
+    /// `fill` paints the background behind the tilted phone; without it the desktop shows.
+    pub fn set_tilt(&mut self, stage: Option<([f32; 4], [f32; 16])>, fill: bool) -> Result<(), String> {
         match stage {
             None => self.unstage()?,
             Some((rect, m)) => {
-                self.ensure_stage(rect)?;
+                self.ensure_stage(rect, fill)?;
                 if let Some(t) = self.tilt_transform.as_ref() {
                     Self::set_matrix(t, &m)?;
                 }
@@ -878,7 +880,7 @@ impl DcompPresenter {
         Ok(())
     }
 
-    fn ensure_stage(&mut self, rect: [f32; 4]) -> Result<(), String> {
+    fn ensure_stage(&mut self, rect: [f32; 4], fill: bool) -> Result<(), String> {
         if self.stage.is_none() {
             let dev = self.dcomp_device.as_ref().ok_or("DirectComposition device dropped")?;
             let root = self.root_visual.as_ref().ok_or("root_visual missing")?;
@@ -922,11 +924,12 @@ impl DcompPresenter {
                 backdrop,
                 backdrop_transform,
                 rect: [f32::NAN; 4],
+                fill: true,
             });
         }
         let ui = self.ui_visual.as_ref().ok_or("ui_visual missing")?;
         let Some(st) = self.stage.as_mut() else { return Ok(()) };
-        if st.rect != rect {
+        if st.rect != rect || st.fill != fill {
             let [x, y, w, h] = rect;
             let big = 1.0e6_f32;
             Self::visual_set_clip(ui, Some([-big, -big, big, y]))?;
@@ -937,7 +940,8 @@ impl DcompPresenter {
             // Backdrop: a 2x2 patch just inside the rect's left edge, half way down
             // (background, clear of the phone), scaled up to cover the rect.
             let (sx, sy) = ((x + 2.0).max(0.0), (y + h / 2.0).max(0.0));
-            Self::visual_set_clip(&st.backdrop, Some([sx, sy, sx + 2.0, sy + 2.0]))?;
+            let patch = if fill { [sx, sy, sx + 2.0, sy + 2.0] } else { [0.0; 4] };
+            Self::visual_set_clip(&st.backdrop, Some(patch))?;
             let (kx, ky) = (w / 2.0, h / 2.0);
             #[rustfmt::skip]
             let m = [
@@ -948,6 +952,7 @@ impl DcompPresenter {
             ];
             Self::set_matrix(&st.backdrop_transform, &m)?;
             st.rect = rect;
+            st.fill = fill;
         }
         Ok(())
     }
@@ -1633,7 +1638,7 @@ fn untilt_point(x: i32, y: i32) -> (i32, i32) {
 
 /// iphone-link: applies a 3D tilt (`Some((yaw_deg, pitch_deg))`) to the active window, or
 /// removes it. Returns an error if DirectComposition refused the transform.
-pub fn set_active_tilt(angles: Option<(f32, f32)>, rect: Option<[f32; 4]>) -> Result<(), String> {
+pub fn set_active_tilt(angles: Option<(f32, f32)>, rect: Option<[f32; 4]>, fill: bool) -> Result<(), String> {
     let Some(host) = active_host() else { return Ok(()) };
     let Ok(mut guard) = host.dcomp.try_borrow_mut() else { return Ok(()) };
     let Some(dc) = guard.as_mut() else { return Ok(()) };
@@ -1645,10 +1650,10 @@ pub fn set_active_tilt(angles: Option<(f32, f32)>, rect: Option<[f32; 4]>) -> Re
         }
         _ => None,
     };
-    let res = dc.set_tilt(stage);
+    let res = dc.set_tilt(stage, fill);
     ACTIVE_TILT.with(|t| t.set(if res.is_ok() { stage } else { None }));
     if res.is_err() {
-        let _ = dc.set_tilt(None);
+        let _ = dc.set_tilt(None, true);
     }
     res
 }
