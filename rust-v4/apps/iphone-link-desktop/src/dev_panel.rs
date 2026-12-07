@@ -26,6 +26,78 @@ thread_local! {
     static TILT: Cell<crate::tilt::TiltSmoother> = Cell::new(crate::tilt::TiltSmoother::default());
     static TILT_APPLIED: Cell<(f32, f32)> = const { Cell::new((0.0, 0.0)) };
     static MOTION_BASE: Cell<Option<(f64, f64)>> = const { Cell::new(None) };
+    static WAS_RUNNING: Cell<bool> = const { Cell::new(false) };
+}
+
+// --- Remembered Developer choices -------------------------------------------
+
+fn prefs_path() -> Option<std::path::PathBuf> {
+    iphone_link_apple::app_paths::unified_localappdata_dir().map(|d| d.join("dev_prefs.json"))
+}
+
+fn load_prefs() -> serde_json::Value {
+    prefs_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn save_pref(key: &str, value: serde_json::Value) {
+    let Some(path) = prefs_path() else { return };
+    let mut v = load_prefs();
+    if let Some(o) = v.as_object_mut() {
+        o.insert(key.to_string(), value);
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, v.to_string());
+}
+
+/// With iPhone tilt on: if the Link Motion app is not reachable, open it on the
+/// iPhone, wait for it to connect, then go back Home so it keeps running in the
+/// background (its "Keep running in background" setting).
+fn ensure_motion_app(ui: Weak<MainWindow>) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2500));
+        if iphone_link_apple::motion::status().connected {
+            return;
+        }
+        match crate::agent_api::open_app("Link Motion", false) {
+            Err(e) => {
+                set_status(&ui, format!("Link Motion app not opened: {e}"), true);
+                return;
+            }
+            Ok(_) => set_status(&ui, "Opened Link Motion on the iPhone...".into(), false),
+        }
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(250));
+            if iphone_link_apple::motion::status().connected {
+                std::thread::sleep(Duration::from_millis(600));
+                let _ = ui.upgrade_in_event_loop(|u| u.invoke_nav_home());
+                set_status(&ui, "Link Motion connected; it keeps running in the background.".into(), false);
+                return;
+            }
+        }
+        set_status(&ui, "Link Motion opened but did not connect. Is it set to Start?".into(), true);
+    });
+}
+
+/// Runs when mirroring starts: auto-dim and the motion app.
+fn on_mirroring_started(u: &MainWindow) {
+    if u.get_auto_dim() && !u.get_stealth_active() {
+        let weak = u.as_weak();
+        Timer::single_shot(Duration::from_millis(1500), move || {
+            if let Some(u) = weak.upgrade() {
+                if u.get_phase() == "running" && !u.get_stealth_active() {
+                    u.invoke_toggle_stealth();
+                }
+            }
+        });
+    }
+    if u.get_tilt_mode() == "motion" {
+        ensure_motion_app(u.as_weak());
+    }
 }
 
 /// Target tilt for this frame, in degrees (yaw, pitch).
@@ -500,13 +572,35 @@ pub fn wire(ui: &MainWindow) {
             iphone_link_apple::motion::set_enabled(mode == "motion");
             MOTION_BASE.with(|b| b.set(None));
             TILT_MODE.with(|m| *m.borrow_mut() = mode.clone());
+            save_pref("tiltMode", serde_json::Value::from(mode.as_str()));
             if let Some(u) = weak.upgrade() {
+                if mode == "motion" && u.get_phase() == "running" {
+                    ensure_motion_app(u.as_weak());
+                }
                 u.set_tilt_mode(SharedString::from(mode.as_str()));
                 u.set_motion_text(SharedString::from(motion_summary()));
             }
         }
     });
     ui.on_recenter_tilt(|| MOTION_BASE.with(|b| b.set(None)));
+    ui.on_set_auto_dim({
+        let weak = ui.as_weak();
+        move |on| {
+            save_pref("autoDim", serde_json::Value::from(on));
+            if let Some(u) = weak.upgrade() {
+                u.set_auto_dim(on);
+            }
+        }
+    });
+    {
+        let prefs = load_prefs();
+        ui.set_auto_dim(prefs.get("autoDim").and_then(|v| v.as_bool()).unwrap_or(false));
+        if let Some(mode) = prefs.get("tiltMode").and_then(|v| v.as_str()) {
+            if matches!(mode, "mouse" | "motion") {
+                ui.invoke_set_tilt_mode(SharedString::from(mode));
+            }
+        }
+    }
     ui.on_connect_wifi_ip({
         let weak = ui.as_weak();
         move |ip| {
@@ -528,6 +622,11 @@ pub fn wire(ui: &MainWindow) {
                 refresh_recording_label(&u);
             }
             poll_logs(&u);
+            let running = u.get_phase() == "running";
+            if running && !WAS_RUNNING.with(Cell::get) {
+                on_mirroring_started(&u);
+            }
+            WAS_RUNNING.with(|w| w.set(running));
             if u.get_tilt_mode() == "motion" {
                 u.set_motion_text(SharedString::from(motion_summary()));
             }

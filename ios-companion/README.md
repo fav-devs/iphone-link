@@ -31,8 +31,10 @@ cd ios-companion && xcodegen && open MotionLink.xcodeproj
 Option B, by hand: in Xcode, File → New → Project → iOS App, name it
 `MotionLink`, interface SwiftUI. Delete the generated `ContentView.swift` and
 `MotionLinkApp.swift`, drag in the three Swift files from `MotionLink/`, and add
-the two privacy keys from `MotionLink/Info.plist` (`NSMotionUsageDescription`
-and `NSLocalNetworkUsageDescription`) to the target's Info tab.
+the keys from `MotionLink/Info.plist` (`NSMotionUsageDescription`,
+`NSLocalNetworkUsageDescription`, `NSLocationWhenInUseUsageDescription`) to the
+target's Info tab, and under Signing & Capabilities add Background Modes →
+Location updates.
 
 Then:
 
@@ -48,8 +50,13 @@ again to renew it.
 
 ## Use
 
-1. Open **Link Motion** on the iPhone and keep it open (iOS pauses apps in the
-   background). The screen stays awake while it runs.
+1. Open **Link Motion** on the iPhone once. With "Keep running in background"
+   on (the default) and location allowed, it keeps serving after you leave it;
+   the status bar shows the location indicator. Location is read at the
+   coarsest accuracy and never sent. Without it, iOS pauses the app as soon as
+   it leaves the screen. (iOS 26's `BGContinuedProcessingTask` is meant for
+   finite jobs with a progress bar and can be ended at any time, so it does not
+   fit a continuous sensor stream.)
 2. On the PC, iPhone Link → Settings → Developer → 3D phone → **iPhone motion**.
 3. Over USB nothing else is needed. Over Wi-Fi or Tailscale, iPhone Link uses
    the address the Wi-Fi connection last used (or the one typed under

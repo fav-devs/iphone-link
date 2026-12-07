@@ -105,7 +105,7 @@ pub enum GlobalShortcutAction {
 }
 
 /// Maps Win32 Virtual-Key + Ctrl/Alt modifiers to global shortcuts or iOS Cmd mappings.
-pub fn resolve_global_shortcut(vk: u16, ctrl: bool, alt: bool, _shift: bool) -> Option<GlobalShortcutAction> {
+pub fn resolve_global_shortcut(vk: u16, ctrl: bool, alt: bool, shift: bool) -> Option<GlobalShortcutAction> {
     if ctrl && !alt {
         return match vk {
             0x4B => Some(GlobalShortcutAction::ToggleKeyboard),      // Ctrl+K
@@ -113,7 +113,7 @@ pub fn resolve_global_shortcut(vk: u16, ctrl: bool, alt: bool, _shift: bool) -> 
             0x56 => Some(GlobalShortcutAction::IosCmd("paste")),       // Ctrl+V -> Cmd+V
             0x41 => Some(GlobalShortcutAction::IosCmd("select-all")),  // Ctrl+A -> Cmd+A
             0x58 => Some(GlobalShortcutAction::IosCmd("cut")),         // Ctrl+X -> Cmd+X
-            0x5A => Some(GlobalShortcutAction::IosCmd("undo")),        // Ctrl+Z -> Cmd+Z
+            0x5A if !shift => Some(GlobalShortcutAction::IosCmd("undo")), // Ctrl+Z -> Cmd+Z (Ctrl+Shift+Z: redo chord)
             _ => None,
         };
     }
@@ -1176,6 +1176,44 @@ pub fn dispatch_nonchar_vk(vk: u16) -> bool {
     false
 }
 
+/// A key with modifiers to send to the iPhone as a chord: Ctrl becomes Cmd,
+/// Alt becomes Option, and Shift is kept for navigation keys (Shift+arrows
+/// select text, Shift+Tab goes back). Returns the HID modifier usages and the
+/// key. Ctrl+Alt together is AltGr on many layouts, so it is left alone.
+pub fn ios_chord_for_vk(vk: u16, ctrl: bool, alt: bool, shift: bool) -> Option<(Vec<u8>, u8)> {
+    if ctrl && alt || is_modifier_vk(vk) {
+        return None;
+    }
+    let shift_nav = shift && matches!(vk, 0x08 | 0x09 | 0x0D | 0x21..=0x28 | 0x2E);
+    if !ctrl && !alt && !shift_nav {
+        return None;
+    }
+    let key = vk_to_hid_usage(vk)?;
+    let mut mods = Vec::with_capacity(3);
+    if ctrl {
+        mods.push(0xE3); // Left GUI (Cmd)
+    }
+    if alt {
+        mods.push(0xE2); // Left Alt (Option)
+    }
+    if shift {
+        mods.push(0xE1); // Left Shift
+    }
+    Some((mods, key))
+}
+
+/// Presses the modifiers, then the key, then releases in reverse (the same
+/// latching iOS needs for its own Cmd shortcuts).
+pub fn chord_steps(mods: &[u8], key: u8) -> Vec<hid::KeyStep> {
+    let with_key: Vec<u8> = mods.iter().copied().chain(std::iter::once(key)).collect();
+    vec![
+        hid::KeyStep { keys: mods.to_vec(), duration_ms: 20 },
+        hid::KeyStep { keys: with_key, duration_ms: 40 },
+        hid::KeyStep { keys: mods.to_vec(), duration_ms: 15 },
+        hid::KeyStep { keys: vec![], duration_ms: 10 },
+    ]
+}
+
 #[inline]
 pub fn is_modifier_vk(vk: u16) -> bool {
     matches!(vk, 0x10..=0x12 | 0xA0..=0xA5 | 0x5B..=0x5C)
@@ -1342,11 +1380,16 @@ impl NativeInputRouter {
                 }
                 self.suppressed_vk.store(0, Ordering::SeqCst);
                 if !cfg.keyboard_enabled
-                    || ctrl
-                    || alt
                     || cfg.airplay_no_hid
                     || mirror::is_airplay_standalone_no_hid_active()
                 {
+                    return;
+                }
+                if let Some((mods, key)) = ios_chord_for_vk(vk, ctrl, alt, shift) {
+                    let _ = dispatch_physical_key_steps(&chord_steps(&mods, key));
+                    return;
+                }
+                if ctrl || alt {
                     return;
                 }
                 let _ = dispatch_nonchar_vk(vk);
@@ -1414,6 +1457,19 @@ mod tests {
         assert_eq!(s60.len(), 8);
         assert!(s60[6].y < s100[6].y && s100[6].y < s150[6].y);
         assert!(!s100.last().unwrap().contact);
+
+        // Ctrl/Alt/Shift chords: Ctrl -> Cmd, Alt -> Option, Shift only with navigation keys.
+        assert_eq!(ios_chord_for_vk(0x46, true, false, false), Some((vec![0xE3], 0x09))); // Ctrl+F -> Cmd+F
+        assert_eq!(ios_chord_for_vk(0x5A, true, false, true), Some((vec![0xE3, 0xE1], 0x1D))); // redo
+        assert_eq!(resolve_global_shortcut(0x5A, true, false, true), None);
+        assert_eq!(ios_chord_for_vk(0x25, false, false, true), Some((vec![0xE1], 0x50))); // Shift+Left
+        assert_eq!(ios_chord_for_vk(0x27, false, true, false), Some((vec![0xE2], 0x4F))); // Option+Right
+        assert_eq!(ios_chord_for_vk(0x41, false, false, true), None); // Shift+A is typed text
+        assert_eq!(ios_chord_for_vk(0x51, true, true, false), None); // AltGr
+        assert_eq!(ios_chord_for_vk(0x25, false, false, false), None);
+        let steps = chord_steps(&[0xE3], 0x2C);
+        assert_eq!(steps[1].keys, vec![0xE3, 0x2C]);
+        assert!(steps.last().unwrap().keys.is_empty());
 
         // VK -> USB HID usage parity
         assert_eq!(vk_to_hid_usage(0x41), Some(0x04)); // 'A'

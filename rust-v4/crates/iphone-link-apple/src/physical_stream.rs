@@ -5583,6 +5583,32 @@ pub fn compose_preserved_stream_disconnect_error(
     clean_last
 }
 
+/// Creates the Wi-Fi pairing record over the cable the first time an iPhone
+/// mirrors over USB, so Wi-Fi works later without a separate "Set up Wi-Fi"
+/// step. Runs before the stream starts (the setup cannot run while mirroring)
+/// and at most once per iPhone per run; a failure only costs this attempt.
+fn auto_setup_wifi_once(udid: &str) {
+    static TRIED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    if udid.is_empty() || crate::wifi::find_record(udid).is_some() {
+        return;
+    }
+    {
+        let Ok(mut tried) = TRIED.lock() else { return };
+        if tried.iter().any(|u| u.eq_ignore_ascii_case(udid)) {
+            return;
+        }
+        tried.push(udid.to_string());
+    }
+    crate::diag_log::record("wifi_pair", "auto_setup_over_usb");
+    match crate::wifi::prepare_wifi_over_usb(Some(udid)) {
+        Ok(_) => crate::diag_log::record("wifi_pair", "auto_setup_ok"),
+        Err(e) => crate::diag_log::record(
+            "wifi_pair",
+            &format!("auto_setup_failed: {}", crate::diag_log::sanitize_ui_no_raw_udid(&e)),
+        ),
+    }
+}
+
 pub fn spawn_physical_usb_display_worker(
     udid: String,
     session_gen: u64,
@@ -5593,6 +5619,7 @@ pub fn spawn_physical_usb_display_worker(
         .name("iphone-physical-stream".into())
         .spawn(move || {
             let _worker_guard = worker_guard;
+            auto_setup_wifi_once(&udid);
             let mut initial_err: Option<String> = None;
             let mut last_err = String::new();
             let mut had_frames_ever = false;

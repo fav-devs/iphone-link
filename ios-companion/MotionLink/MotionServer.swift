@@ -33,6 +33,10 @@ final class MotionServer: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var samplesSent = 0
     /// The user wants the server on (it is restarted when the app returns).
     private(set) var wanted = false
+    /// Keep running after the user leaves the app (background location session).
+    @Published private(set) var keepAlive = UserDefaults.standard.object(forKey: "keepAlive") as? Bool ?? true
+    @Published private(set) var backgroundNote = ""
+    private var backgroundSession: CLBackgroundActivitySession?
 
     private let motion = CMMotionManager()
     private let altimeter = CMAltimeter()
@@ -51,7 +55,58 @@ final class MotionServer: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
         UIApplication.shared.isIdleTimerDisabled = true
         addresses = Self.localAddresses()
+        updateKeepAlive()
     }
+
+    func setKeepAlive(_ on: Bool) {
+        keepAlive = on
+        UserDefaults.standard.set(on, forKey: "keepAlive")
+        updateKeepAlive()
+    }
+
+    /// iOS suspends apps soon after they leave the screen. A background
+    /// location session is the supported way for an app to keep running: the
+    /// status bar shows the location indicator, and motion updates and the
+    /// listener keep working. Location itself is read at the coarsest accuracy
+    /// and never sent anywhere.
+    private func updateKeepAlive() {
+        guard keepAlive, running else {
+            backgroundSession?.invalidate()
+            backgroundSession = nil
+            location.allowsBackgroundLocationUpdates = false
+            location.stopUpdatingLocation()
+            backgroundNote = keepAlive ? "" : "Only runs while this app is on screen."
+            return
+        }
+        location.delegate = self
+        switch location.authorizationStatus {
+        case .notDetermined:
+            location.requestWhenInUseAuthorization()
+            backgroundNote = "Allow location so the app can keep running in the background."
+            return
+        case .denied, .restricted:
+            backgroundNote = "Location is off for this app, so it stops in the background. Settings > Privacy > Location Services > Link Motion."
+            return
+        default:
+            break
+        }
+        if backgroundSession == nil { backgroundSession = CLBackgroundActivitySession() }
+        location.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        location.distanceFilter = CLLocationDistanceMax
+        location.pausesLocationUpdatesAutomatically = false
+        location.allowsBackgroundLocationUpdates = true
+        location.showsBackgroundLocationIndicator = true
+        location.startUpdatingLocation()
+        backgroundNote = "Keeps running in the background (location indicator shows)."
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated { self.updateKeepAlive() }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     func stop() {
         wanted = false
@@ -60,6 +115,7 @@ final class MotionServer: NSObject, ObservableObject, CLLocationManagerDelegate 
         altimeter.stopRelativeAltitudeUpdates()
         location.stopUpdatingHeading()
         running = false
+        updateKeepAlive()
         status = "Stopped"
         UIApplication.shared.isIdleTimerDisabled = false
     }

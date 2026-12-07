@@ -21,8 +21,13 @@ struct ContentView: View {
                     Button(server.running ? "Stop" : "Start") {
                         if server.running { server.stop() } else { server.start() }
                     }
+                    Toggle("Keep running in background", isOn: Binding(
+                        get: { server.keepAlive },
+                        set: { server.setKeepAlive($0) }
+                    ))
                 } footer: {
-                    Text("Keep this app open. On the PC, open iPhone Link → Settings → Developer → 3D phone → iPhone motion.")
+                    Text((server.backgroundNote.isEmpty ? "" : server.backgroundNote + " ")
+                        + "On the PC: iPhone Link → Settings → Developer → 3D phone → iPhone.")
                 }
 
                 Section("Tilt") {

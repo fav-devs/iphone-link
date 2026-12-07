@@ -2241,8 +2241,7 @@ unsafe extern "system" fn parent_hwnd_subclass_proc(
                 }
             }
             if !pin_editing
-                && !ctrl
-                && !alt
+                && !(ctrl && alt)
                 && st.phase_running.load(Ordering::Relaxed)
                 && st.keyboard_enabled.load(Ordering::Relaxed)
             {
@@ -2951,6 +2950,39 @@ fn detect_local_lan_ipv4() -> String {
         }
     }
     "127.0.0.1".to_string()
+}
+
+/// Every 10 s while mirroring, records how many frames per second the iPhone
+/// sent (decoded) and how many reached the screen (presented). The iPhone only
+/// sends frames when its screen changes, so a low decoded rate on a still
+/// screen is normal; presented well below decoded means the PC is dropping.
+fn perf_log_tick(running: bool, tel: &crate::native_video_pipeline::PipelineTelemetry) {
+    thread_local! {
+        static LAST: Cell<Option<(Instant, u64, u64)>> = const { Cell::new(None) };
+    }
+    if !running {
+        LAST.with(|l| l.set(None));
+        return;
+    }
+    LAST.with(|l| match l.get() {
+        None => l.set(Some((Instant::now(), tel.decoded_frames, tel.presented_frames))),
+        Some((at, dec0, pres0)) => {
+            let secs = at.elapsed().as_secs_f64();
+            if secs < 10.0 {
+                return;
+            }
+            let dec = tel.decoded_frames.saturating_sub(dec0) as f64 / secs;
+            let pres = tel.presented_frames.saturating_sub(pres0) as f64 / secs;
+            iphone_link_apple::diag_log::record(
+                "perf",
+                &format!(
+                    "decoded_fps={dec:.1} presented_fps={pres:.1} res={}x{} codec={}",
+                    tel.width, tel.height, tel.codec
+                ),
+            );
+            l.set(Some((Instant::now(), tel.decoded_frames, tel.presented_frames)));
+        }
+    });
 }
 
 fn fit_mode_to_ui_key(raw: &str) -> &'static str {
@@ -4593,8 +4625,7 @@ pub fn run_native_ui(
                         if resolve_global_shortcut(vk, ctrl, alt, shift).is_some()
                             || (sub_c.phase_running.load(Ordering::Relaxed)
                                 && sub_c.keyboard_enabled.load(Ordering::Relaxed)
-                                && !ctrl
-                                && !alt)
+                                && !(ctrl && alt))
                         {
                             router_c.handle_key_event(StageKeyEvent::KeyDown {
                                 vk,
@@ -8509,6 +8540,7 @@ pub fn run_native_ui(
                     *fps_frames_rc.borrow_mut() = tel.decoded_frames;
                     *fps_at_rc.borrow_mut() = Instant::now();
                     u.set_live_fps(if effective_phase == "running" { fps } else { 0 });
+                    perf_log_tick(effective_phase == "running", &tel);
                 }
             }
             let _ = (&st_c, &wd_c);

@@ -1224,6 +1224,8 @@ export component MainWindow inherits Window {
     in-out property <string> tilt-mode: "off";
     in-out property <string> motion-text: "";
     callback set-tilt-mode(string);
+    in-out property <bool> auto-dim: false;
+    callback set-auto-dim(bool);
     callback recenter-tilt();
 
     FocusScope {
@@ -4177,6 +4179,16 @@ export component MainWindow inherits Window {
                                             fb-label: root.fb-stealth-text;
                                             dark-mode: root.dark-mode;
                                             clicked => { root.toggle-stealth(); }
+                                        }
+
+                                        ActionBtn {
+                                            label: root.auto-dim
+                                                ? "Dim when mirroring starts: On"
+                                                : "Dim when mirroring starts: Off";
+                                            icon-name: "moon";
+                                            active: root.auto-dim;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.set-auto-dim(!root.auto-dim); }
                                         }
 
                                         Text {
