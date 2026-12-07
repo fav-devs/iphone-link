@@ -763,7 +763,7 @@ pub fn parse_github_releases_json(raw_json: &str, channel: &str) -> Result<Updat
         "stable"
     };
     let val: serde_json::Value =
-        serde_json::from_str(raw_json).map_err(|e| format!("invalid GitHub JSON: {e}"))?;
+        serde_json::from_str::<serde_json::Value>(raw_json).map_err(|e| format!("invalid GitHub JSON: {e}"))?;
     let releases: Vec<&serde_json::Value> = match val {
         serde_json::Value::Array(ref arr) => arr.iter().collect(),
         serde_json::Value::Object(_) => vec![&val],

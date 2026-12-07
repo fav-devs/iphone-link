@@ -3,6 +3,8 @@
 //! Latest-Frame-Wins `SubscriberQueue` (`24` frames), Clean Stop & Stealth Dim Auto-Restore,
 //! AAC-ELD -> `zlaac.dll` -> `JitterBuffer` -> WASAPI Audio Routing, and 32-Scenario Smart Auto-Rotate Controller.
 
+#[allow(unused_imports)]
+use idevice::{IdeviceService as _, RsdService as _};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -432,7 +434,7 @@ pub async fn stream(
     let host = link.adapter.host_ip().to_string();
     let peer = link.adapter.peer_ip().to_string();
     let call_info = CallInfoBlob::default();
-    let session = new_uuid_upper();
+    let session = uuid::Uuid::new_v4();
 
     let audio_offer = build_screen_audio_offer(&new_uuid_upper(), &call_info)
         .map_err(|e| format!("audio offer: {e:?}"))?;
@@ -444,7 +446,7 @@ pub async fn stream(
             50000,
             audio_offer,
             CLIENT_SUPPORTED_FEATURES,
-            &session,
+            session,
         ))
         .await
     {
@@ -478,7 +480,7 @@ pub async fn stream(
             video_offer,
             CLIENT_SUPPORTED_FEATURES,
             1,
-            &session,
+            session,
         ))
         .await
         .map_err(|e| match device_error(&format!("{e:?}")) {
@@ -498,64 +500,49 @@ pub async fn stream(
     }
 
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let (tx, rx) = std::sync::mpsc::channel::<MediaEvent>();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<MediaEvent>();
 
-    let v_sock = video_udp.try_clone_std().map_err(udp)?;
-    let _ = v_sock.set_nonblocking(false);
-    let _ = v_sock.set_read_timeout(Some(Duration::from_millis(200)));
+    // The UDP sockets live in the tunnel's user-space network stack, so they
+    // are read by async tasks rather than OS threads.
+    let video_udp = Arc::new(video_udp);
+    let audio_udp = Arc::new(audio_udp);
+
+    let v_sock = video_udp.clone();
     let v_stop = stop_flag.clone();
     let v_tx = tx.clone();
-    let v_thread = std::thread::Builder::new()
-        .name("mirror-video-rtp".into())
-        .spawn(move || {
-            let mut buf = vec![0u8; 65536];
-            while !v_stop.load(Ordering::Relaxed) {
-                match v_sock.recv(&mut buf) {
-                    Ok(n) if n > 0 => {
-                        let _ = v_tx.send(MediaEvent::Video(buf[..n].to_vec()));
-                    }
-                    Err(e)
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
-                        continue;
-                    }
-                    Err(e) => {
-                        let _ = v_tx.send(MediaEvent::VideoErr(format!("video: {e:?}")));
+    let v_thread = tokio::spawn(async move {
+        while !v_stop.load(Ordering::Relaxed) {
+            match tokio::time::timeout(Duration::from_millis(200), v_sock.recv()).await {
+                Ok(Ok(dg)) if !dg.data.is_empty() => {
+                    if v_tx.send(MediaEvent::Video(dg.data)).is_err() {
                         break;
                     }
-                    _ => {}
+                }
+                Ok(Ok(_)) | Err(_) => continue,
+                Ok(Err(e)) => {
+                    let _ = v_tx.send(MediaEvent::VideoErr(format!("video: {e:?}")));
+                    break;
                 }
             }
-        })
-        .map_err(|e| format!("video thread: {e}"))?;
+        }
+    });
 
-    let a_sock = audio_udp.try_clone_std().map_err(udp)?;
-    let _ = a_sock.set_nonblocking(false);
-    let _ = a_sock.set_read_timeout(Some(Duration::from_millis(200)));
+    let a_sock = audio_udp.clone();
     let a_stop = stop_flag.clone();
     let a_tx = tx;
-    let a_thread = std::thread::Builder::new()
-        .name("mirror-audio-rtp".into())
-        .spawn(move || {
-            let mut buf = vec![0u8; 16384];
-            while !a_stop.load(Ordering::Relaxed) {
-                match a_sock.recv(&mut buf) {
-                    Ok(n) if n > 0 => {
-                        let _ = a_tx.send(MediaEvent::Audio(buf[..n].to_vec()));
+    let a_thread = tokio::spawn(async move {
+        while !a_stop.load(Ordering::Relaxed) {
+            match tokio::time::timeout(Duration::from_millis(200), a_sock.recv()).await {
+                Ok(Ok(dg)) if !dg.data.is_empty() => {
+                    if a_tx.send(MediaEvent::Audio(dg.data)).is_err() {
+                        break;
                     }
-                    Err(e)
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
-                        continue;
-                    }
-                    Err(_) => break,
-                    _ => {}
                 }
+                Ok(Ok(_)) | Err(_) => continue,
+                Ok(Err(_)) => break,
             }
-        })
-        .map_err(|e| format!("audio thread: {e}"))?;
+        }
+    });
 
     let mut depack = HevcDepacketizer::new();
     let mut au = Vec::new();
@@ -569,7 +556,12 @@ pub async fn stream(
     let mut video_seq = 0u32;
 
     let result = loop {
-        match rx.recv_timeout(Duration::from_millis(50)) {
+        let next = match tokio::time::timeout(Duration::from_millis(50), rx.recv()).await {
+            Ok(Some(ev)) => Ok(ev),
+            Ok(None) => Err(std::sync::mpsc::RecvTimeoutError::Disconnected),
+            Err(_) => Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+        };
+        match next {
             Ok(MediaEvent::VideoErr(e)) => break Err(e),
             Ok(MediaEvent::Video(dg)) => {
                 video_at = Instant::now();
@@ -647,7 +639,7 @@ pub async fn stream(
                 };
                 fir_seq = fir_seq.wrapping_add(1);
                 let req = build_keyframe_request(r.ours, "iphonelink", media, &[block], fir_seq);
-                let _ = video_udp.send_to(r.port, &req).await;
+                let _ = video_udp.send_to(r.port, req).await;
             }
         }
 
@@ -658,14 +650,14 @@ pub async fn stream(
             }
             if let Some(r) = audio_rtcp {
                 let rr = build_rtcp_receiver_report_sdes(r.ours, r.theirs, audio_seq, "iphonelink");
-                let _ = audio_udp.send_to(r.port, &rr).await;
+                let _ = audio_udp.send_to(r.port, rr).await;
             }
         }
     };
 
     stop_flag.store(true, Ordering::Relaxed);
-    let _ = v_thread.join();
-    let _ = a_thread.join();
+    let _ = v_thread.await;
+    let _ = a_thread.await;
     let _ = tokio::time::timeout(Duration::from_secs(3), client.stop_media_stream()).await;
     result
 }
@@ -3924,6 +3916,7 @@ pub fn run_long_session_endurance_benchmark(frame_count: usize) -> EnduranceBenc
     const MAIN_SSRC: u32 = 0x1700_2027;
     let mut picker = SsrcPicker::new();
     let mut depack = HevcDepacketizer::new();
+    let mut depack_seq: u16 = 0;
     let mut decoder = MfHevcDecoder::new();
     let ring = SharedFrameRing::new();
     let mut auto_rotate = AutoRotateController::new();
@@ -3982,7 +3975,9 @@ pub fn run_long_session_endurance_benchmark(frame_count: usize) -> EnduranceBenc
         ap.extend_from_slice(&(nalu.len() as u16).to_be_bytes());
         ap.extend_from_slice(nalu);
     }
-    let _ = depack.push(&ap, 0, false);
+    depack.push_rtp(depack_seq, 0, &ap);
+    depack_seq = depack_seq.wrapping_add(1);
+    let _ = depack.take_output();
 
     // Prime 2 packets for MAIN_SSRC so SsrcPicker locks onto MAIN_SSRC before loop
     let idr_nal = vec![19 << 1, 0x01, 0xAF, 0x10];
@@ -4020,7 +4015,10 @@ pub fn run_long_session_endurance_benchmark(frame_count: usize) -> EnduranceBenc
             ),
         ) {
             for (_s, _t, p, m) in packets {
-                let _ = depack.push(&p, now_ms as u32, m);
+                let _ = m;
+                depack.push_rtp(depack_seq, now_ms as u32, &p);
+                depack_seq = depack_seq.wrapping_add(1);
+                let _ = depack.take_output();
             }
         }
 

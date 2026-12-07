@@ -1,3 +1,4 @@
+pub mod compat;
 pub mod airplay;
 pub mod amfi;
 pub mod app_paths;

@@ -2733,7 +2733,7 @@ pub fn execute_tahap259_hardware_key(
     if is_gesture {
         mirror::request_live_pli();
     }
-    let v: Option<serde_json::Value> = serde_json::from_str(&resp).ok();
+    let v: Option<serde_json::Value> = serde_json::from_str::<serde_json::Value>(&resp).ok();
     let ok = v
         .as_ref()
         .and_then(|x| x.get("ok"))
@@ -2755,7 +2755,7 @@ fn execute_lock_screen_action(
 ) -> (bool, bool, bool, bool, String) {
     router.cancel_active_touch();
     let resp = inprocess_api(state, web_dir, "POST", "/api/device/lock", "{}");
-    let v: Option<serde_json::Value> = serde_json::from_str(&resp).ok();
+    let v: Option<serde_json::Value> = serde_json::from_str::<serde_json::Value>(&resp).ok();
     let ok = v
         .as_ref()
         .and_then(|x| x.get("ok"))
@@ -2800,7 +2800,7 @@ fn execute_wake_unlock_action(
         format!(r#"{{"passcode":"{}"}}"#, clean_pin)
     };
     let resp = inprocess_api(state, web_dir, "POST", "/api/device/wake-unlock", &body);
-    let v: Option<serde_json::Value> = serde_json::from_str(&resp).ok();
+    let v: Option<serde_json::Value> = serde_json::from_str::<serde_json::Value>(&resp).ok();
     let ok = v
         .as_ref()
         .and_then(|x| x.get("ok"))
@@ -3299,7 +3299,7 @@ pub enum StartMirrorOutcome {
 }
 
 pub fn parse_start_mirror_outcome_v2(resp: &str) -> StartMirrorOutcome {
-    let v: serde_json::Value = match serde_json::from_str(resp) {
+    let v: serde_json::Value = match serde_json::from_str::<serde_json::Value>(resp) {
         Ok(val) => val,
         Err(_) => {
             return StartMirrorOutcome::Error("Failed to parse start-mirror response from local engine.".to_string());
@@ -3431,7 +3431,7 @@ fn resolve_udid_and_start_mirror_v2(
 
     if udid.is_empty() {
         let status_body = inprocess_api(state, web_dir, "GET", "/api/status", "");
-        if let Ok(sv) = serde_json::from_str(&status_body) {
+        if let Ok(sv) = serde_json::from_str::<serde_json::Value>(&status_body) {
             let sum = parse_launchpad_from_status(&sv);
             if !sum.selected_udid.is_empty() {
                 udid = sum.selected_udid;
@@ -3444,7 +3444,7 @@ fn resolve_udid_and_start_mirror_v2(
                 let _ = inprocess_api(state, web_dir, "GET", "/api/status/refresh?force=1", "");
             }
             let status_body2 = inprocess_api(state, web_dir, "GET", "/api/status", "");
-            if let Ok(sv2) = serde_json::from_str(&status_body2) {
+            if let Ok(sv2) = serde_json::from_str::<serde_json::Value>(&status_body2) {
                 let sum2 = parse_launchpad_from_status(&sv2);
                 udid = sum2.selected_udid;
             }
@@ -4108,7 +4108,7 @@ pub fn run_native_ui(
         }
     }
 
-    if let Ok(init_status_json) = serde_json::from_str(&inprocess_api(
+    if let Ok(init_status_json) = serde_json::from_str::<serde_json::Value>(&inprocess_api(
         &state,
         &web_dir,
         "GET",
@@ -4133,7 +4133,7 @@ pub fn run_native_ui(
             ui.set_selected_udid(SharedString::from(sum.selected_udid));
         }
     }
-    if let Ok(init_diag) = serde_json::from_str(&inprocess_api(
+    if let Ok(init_diag) = serde_json::from_str::<serde_json::Value>(&inprocess_api(
         &state,
         &web_dir,
         "GET",
@@ -4175,7 +4175,7 @@ pub fn run_native_ui(
                     std::thread::sleep(Duration::from_millis(1500));
                     let body = format!(r#"{{"channel":"{}"}}"#, escape_json(&ch_upd));
                     let resp = inprocess_api(&st_upd, &wd_upd, "POST", "/api/update/check", &body);
-                    if let Ok(v) = serde_json::from_str(&resp) {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&resp) {
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = ui_w_upd.upgrade() {
                                 let (avail, latest, rel_u, dl_u, st_txt) =
@@ -5227,7 +5227,7 @@ pub fn run_native_ui(
             let ui_w2 = ui_weak.clone();
             std::thread::spawn(move || {
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/device/select", &body);
-                if let Ok(v) = serde_json::from_str(&resp) {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
                             let (cards, sel) = parse_device_cards_from_status(&v);
@@ -5255,7 +5255,7 @@ pub fn run_native_ui(
             let ui_w2 = ui_weak.clone();
             std::thread::spawn(move || {
                 let resp = inprocess_api(&st_t, &wd_t, "GET", "/api/status/refresh?force=1", "");
-                let parsed = serde_json::from_str(&resp).ok();
+                let parsed = serde_json::from_str::<serde_json::Value>(&resp).ok();
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = ui_w2.upgrade() {
                         u.set_scanning(false);
@@ -5604,12 +5604,12 @@ pub fn run_native_ui(
                     "Optional Features opened. Install 'Media Feature Pack', then restart Windows."
                 } else {
                     let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/system/install_hevc", "{}");
-                    let installed_now = serde_json::from_str(&resp)
+                    let installed_now = serde_json::from_str::<serde_json::Value>(&resp)
                         .ok()
                         .and_then(|v| v.get("installed").and_then(|b| b.as_bool()))
                         .unwrap_or(false);
                     if !installed_now {
-                        let launched = serde_json::from_str(&resp)
+                        let launched = serde_json::from_str::<serde_json::Value>(&resp)
                             .ok()
                             .and_then(|v| v.get("launchedInstaller").and_then(|b| b.as_bool()))
                             .unwrap_or(false);
@@ -7281,7 +7281,7 @@ pub fn run_native_ui(
             std::thread::spawn(move || {
                 let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/wifi/scan", "{}");
                 let resp = inprocess_api(&st_t, &wd_t, "GET", "/api/status", "");
-                if let Ok(sv) = serde_json::from_str(&resp) {
+                if let Ok(sv) = serde_json::from_str::<serde_json::Value>(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
                             let sum = parse_launchpad_from_status(&sv);
@@ -7324,7 +7324,7 @@ pub fn run_native_ui(
                     format!(r#"{{"udid":"{}"}}"#, escape_json(selected_udid.trim()))
                 };
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/wifi/pair", &body);
-                let parsed: Result<serde_json::Value, _> = serde_json::from_str(&resp);
+                let parsed: Result<serde_json::Value, _> = serde_json::from_str::<serde_json::Value>(&resp);
                 let is_ok = parsed
                     .as_ref()
                     .ok()
@@ -7333,7 +7333,7 @@ pub fn run_native_ui(
                     .unwrap_or(false);
                 let status_val = if is_ok {
                     let sresp = inprocess_api(&st_t, &wd_t, "GET", "/api/status?refresh=1", "");
-                    serde_json::from_str(&sresp).ok()
+                    serde_json::from_str::<serde_json::Value>(&sresp).ok()
                 } else {
                     None
                 };
@@ -7383,7 +7383,7 @@ pub fn run_native_ui(
             let ui_w2 = ui_weak.clone();
             std::thread::spawn(move || {
                 let resp = inprocess_api(&st_t, &wd_t, "GET", "/api/driver/diagnostics?refresh=1", "");
-                if let Ok(dv) = serde_json::from_str(&resp) {
+                if let Ok(dv) = serde_json::from_str::<serde_json::Value>(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
                             let rows = build_diag_rows_from_json(&dv);
@@ -7430,8 +7430,8 @@ pub fn run_native_ui(
                 let body = format!(r#"{{"udid":"{}","arm_enable":true}}"#, escape_json(&udid));
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/device/unlock-developer-mode", &body);
                 let diag_resp = inprocess_api(&st_t, &wd_t, "GET", "/api/driver/diagnostics?force=1", "");
-                let parsed_amfi: Result<serde_json::Value, _> = serde_json::from_str(&resp);
-                let parsed_diag: Result<serde_json::Value, _> = serde_json::from_str(&diag_resp);
+                let parsed_amfi: Result<serde_json::Value, _> = serde_json::from_str::<serde_json::Value>(&resp);
+                let parsed_diag: Result<serde_json::Value, _> = serde_json::from_str::<serde_json::Value>(&diag_resp);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = ui_w2.upgrade() {
                         if let Ok(dv) = parsed_amfi {
@@ -7464,7 +7464,7 @@ pub fn run_native_ui(
             let ui_w2 = ui_weak.clone();
             std::thread::spawn(move || {
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/driver/repair", "{}");
-                if let Ok(dv) = serde_json::from_str(&resp) {
+                if let Ok(dv) = serde_json::from_str::<serde_json::Value>(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
                             let rows = build_diag_rows_from_json(&dv);
@@ -7582,7 +7582,7 @@ pub fn run_native_ui(
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/update/check", &body);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = ui_w2.upgrade() {
-                        if let Ok(v) = serde_json::from_str(&resp) {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&resp) {
                             let (avail, latest, rel_u, dl_u, st_txt) =
                                 format_updater_ui_state(&v);
                             u.set_update_available(avail);
@@ -7861,7 +7861,7 @@ pub fn run_native_ui(
             }
 
             let screen_json = mirror::global_screen_status_json();
-            let Ok(sv) = serde_json::from_str(&screen_json) else {
+            let Ok(sv) = serde_json::from_str::<serde_json::Value>(&screen_json) else {
                 return;
             };
             let phase = sv.get("phase").and_then(|v| v.as_str()).unwrap_or("idle");
@@ -7986,7 +7986,7 @@ pub fn run_native_ui(
                     let ui_wr = ui_weak.clone();
                     std::thread::spawn(move || {
                         let sresp = inprocess_api(&st_r, &wd_r, "GET", "/api/status?refresh=1", "");
-                        if let Ok(sv) = serde_json::from_str(&sresp) {
+                        if let Ok(sv) = serde_json::from_str::<serde_json::Value>(&sresp) {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(u2) = ui_wr.upgrade() {
                                     let sum = parse_launchpad_from_status(&sv);
@@ -8024,7 +8024,7 @@ pub fn run_native_ui(
                     let ui_wr = ui_weak.clone();
                     std::thread::spawn(move || {
                         let sresp = inprocess_api(&st_r, &wd_r, "GET", "/api/status?refresh=1", "");
-                        if let Ok(sv) = serde_json::from_str(&sresp) {
+                        if let Ok(sv) = serde_json::from_str::<serde_json::Value>(&sresp) {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(u2) = ui_wr.upgrade() {
                                     let sum = parse_launchpad_from_status(&sv);
@@ -8529,7 +8529,7 @@ pub fn run_native_ui(
                 if !streaming && last_idle_scan.elapsed() >= Duration::from_millis(2000) {
                     last_idle_scan = Instant::now();
                     let resp = inprocess_api(&poller_state, &poller_web, "GET", "/api/status", "");
-                    if let Ok(v) = serde_json::from_str(&resp) {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&resp) {
                         let ui_w = poller_ui_weak.clone();
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = ui_w.upgrade() {
@@ -10379,7 +10379,7 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && resolve_topbar_status_pill_text("running", "streaming", "usb", false) == "Mirroring · USB"
                                 && resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true) == "AirPlay Ready";
                             let trace_valid_json =
-                                serde_json::from_str(
+                                serde_json::from_str::<serde_json::Value>(
                                     &airplay::get_airplay_trace_json(),
                                 )
                                 .is_ok();
@@ -11391,7 +11391,7 @@ mod tests {
             record_ui_action("test_ev", &format!("seq={i}"), None);
         }
         let log_json = ui_action_log_json();
-        let v = serde_json::from_str(&log_json).unwrap();
+        let v = serde_json::from_str::<serde_json::Value>(&log_json).unwrap();
         let arr = v.get("entries").and_then(|x| x.as_array()).unwrap();
         assert_eq!(arr.len(), 64);
         let bad_k = ["kel", "vin"].concat();
@@ -13009,14 +13009,14 @@ mod tests {
     #[test]
     fn test_tahap285_native_ui_amfi_success_feedback_and_bilingual_updater_allowlist() {
         // 1. AMFI ok=true MUST produce bilingual feedback (NEVER silenced!)
-        let ok_passcode: serde_json::Value = serde_json::from_str(
+        let ok_passcode: serde_json::Value = serde_json::from_str::<serde_json::Value>(
             r#"{"ok":true,"statusCode":"revealed_passcode_manual","message_id":"Menu Developer Mode berhasil dimunculkan! Buka Settings -> Privacy & Security.","message_en":"Success! Developer Mode menu is now visible on your iPhone."}"#,
         )
         .unwrap();
         let (fb_ok_en, txt_en) = extract_amfi_ui_feedback(&ok_passcode);
         assert!(fb_ok_en && txt_en.contains("visible"));
 
-        let err_usb: serde_json::Value = serde_json::from_str(
+        let err_usb: serde_json::Value = serde_json::from_str::<serde_json::Value>(
             r#"{"ok":false,"statusCode":"usb_required","message_id":"Hubungkan iPhone menggunakan kabel USB (bukan Wi-Fi).","message_en":"Connect your iPhone with a USB cable (not Wi-Fi)."}"#,
         )
         .unwrap();
@@ -13028,7 +13028,7 @@ mod tests {
             r#"{{"ok":true,"updateAvailable":true,"latestVersion":"5.1.0","releaseUrl":"{repo}/releases/tag/v5.1.0","downloadUrl":"{repo}/releases/download/v5.1.0/iPhone-Link-v5.1.0-Setup.exe"}}"#,
             repo = crate::updater::PUBLIC_GITHUB_REPO_URL
         );
-        let upd_json: serde_json::Value = serde_json::from_str(&upd_raw).unwrap();
+        let upd_json: serde_json::Value = serde_json::from_str::<serde_json::Value>(&upd_raw).unwrap();
         let (avail_en, ver_en, rel_en, _, msg_u_en) = format_updater_ui_state(&upd_json);
         assert!(avail_en && ver_en == "5.1.0" && msg_u_en.contains("5.1.0"));
         assert!(validate_public_external_url(&rel_en));
@@ -14343,7 +14343,7 @@ mod tests {
     #[test]
     fn test_tahap293_device_card_badge_usb_only_when_not_wifi_paired() {
         // 1. USB-only iPhone with cached/reachable LAN IP (`wifiOnline:false, wifiPaired:false`) -> "USB" (NOT "USB + Wi-Fi")
-        let sv_usb_only: serde_json::Value = serde_json::from_str(
+        let sv_usb_only: serde_json::Value = serde_json::from_str::<serde_json::Value>(
             r#"{
                 "selectedUdid": "00008150-000000000002931",
                 "devices": [{
@@ -14365,7 +14365,7 @@ mod tests {
         assert_eq!(sum_usb.status_pill_short, "USB Ready");
 
         // 2. Same device once Wi-Fi paired & online with IP -> "USB + Wi-Fi"
-        let sv_paired: serde_json::Value = serde_json::from_str(
+        let sv_paired: serde_json::Value = serde_json::from_str::<serde_json::Value>(
             r#"{
                 "selectedUdid": "00008150-000000000002931",
                 "devices": [{
@@ -14469,7 +14469,7 @@ mod tests {
         assert_eq!(evaluate_connecting_watchdog("starting", true, "mounting_ddi", 60_000, 150_000), None);
 
         // UI card badge strictly requires wifiOnline && non-empty ip (reachable && wifiPaired alone NEVER fakes USB + Wi-Fi)
-        let sv_stale_paired: serde_json::Value = serde_json::from_str(
+        let sv_stale_paired: serde_json::Value = serde_json::from_str::<serde_json::Value>(
             r#"{
                 "selectedUdid": "00008150-000000000002951",
                 "devices": [{

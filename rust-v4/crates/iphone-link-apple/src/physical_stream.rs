@@ -4,6 +4,8 @@
 //! HTTP/2 + binary RemoteXPC `DisplayService` (`startmediastream` / `stopmediastream`)
 //! -> RFC 7798 HEVC RTP depacketizer + RTCP RCTL/RR/PLI feedback loop.
 
+#[allow(unused_imports)]
+use idevice::{IdeviceService as _, RsdService as _};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ffi::c_void;
 use std::net::{Ipv6Addr, SocketAddr};
@@ -21,7 +23,7 @@ use idevice::core_device::{
 };
 use idevice::core_device_proxy::CoreDeviceProxy;
 use idevice::lockdown::LockdownClient;
-use idevice::provider::{PairingFile, UsbmuxdProvider};
+use idevice::provider::UsbmuxdProvider;
 use idevice::usbmuxd::{Connection, UsbmuxdAddr};
 use idevice::Idevice;
 
@@ -1116,7 +1118,6 @@ impl CdTunnelRouter {
                         }
                     }
                 };
-                let _ = stream.set_stream_nonblocking(true);
                 let waker = noop_waker();
                 let mut cx = Context::from_waker(&waker);
                 let mut rx_acc: Vec<u8> = Vec::with_capacity(131072);
@@ -2049,7 +2050,7 @@ impl tokio::io::AsyncRead for CdTcpRw {
             let _ = guard.check_retransmit_or_zwp(Instant::now(), false)?;
         }
         if !guard.rx_buf.is_empty() {
-            let n = guard.rx_buf.len().min(buf.unfilled_mut().len());
+            let n = guard.rx_buf.len().min(buf.remaining());
             buf.put_slice(&guard.rx_buf[..n]);
             guard.rx_buf.drain(..n);
             return Poll::Ready(Ok(()));
@@ -2074,7 +2075,7 @@ impl tokio::io::AsyncRead for CdTcpRw {
             if let Ok(mut wslot) = guard.read_waker.lock() {
                 *wslot = None;
             }
-            let n = guard.rx_buf.len().min(buf.unfilled_mut().len());
+            let n = guard.rx_buf.len().min(buf.remaining());
             buf.put_slice(&guard.rx_buf[..n]);
             guard.rx_buf.drain(..n);
             return Poll::Ready(Ok(()));
@@ -2194,6 +2195,12 @@ struct CdTunnelRsdProvider {
     router: Arc<CdTunnelRouter>,
 }
 
+impl std::fmt::Debug for CdTunnelRsdProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CdTunnelRsdProvider")
+    }
+}
+
 impl idevice::provider::RsdProvider for CdTunnelRsdProvider {
     async fn connect_to_service_port(
         &mut self,
@@ -2203,7 +2210,7 @@ impl idevice::provider::RsdProvider for CdTunnelRsdProvider {
             .router
             .connect_tcp(port)
             .await
-            .map_err(|e| idevice::IdeviceError::Io(std::io::Error::other(e)))?;
+            .map_err(|e| idevice::IdeviceError::Socket(std::io::Error::other(e)))?;
         Ok(Box::new(CdTcpRw::new(conn)))
     }
 }
@@ -2255,6 +2262,7 @@ fn rsd_handshake_from_peer_info(peer_info: &XpcVal) -> idevice::rsd::RsdHandshak
     idevice::rsd::RsdHandshake {
         services,
         protocol_version: 7,
+        properties: std::collections::HashMap::new(),
         uuid,
     }
 }
@@ -4285,12 +4293,7 @@ async fn run_physical_usb_display_async_ex(
         .server_address
         .parse()
         .map_err(|_| format!("invalid server IPv6: {}", info.server_address))?;
-    let mut adapter = proxy
-        .create_software_tunnel()
-        .map_err(|e| format!("CDTunnel adapter failed: {e}"))?;
-    let raw_tunnel = adapter
-        .take_tunnel_stream()
-        .ok_or_else(|| "CDTunnel stream missing".to_string())?;
+    let raw_tunnel = proxy.into_tunnel().into_inner();
 
     run_physical_tunnel_display_async(
         raw_tunnel,
@@ -4326,7 +4329,7 @@ async fn run_physical_wifi_lockdown_proxy(
     crate::wifi::configure_low_latency_tokio_tcp(&stream);
 
     let mut lockdown = LockdownClient::new(Idevice::new(Box::new(stream), "iphone-link"));
-    let pairing_opt = PairingFile::load_from_lockdown_dir(udid);
+    let pairing_opt = crate::compat::load_lockdown_pairing(udid);
     if let Some(ref pf) = pairing_opt {
         lockdown
             .start_session(pf)
@@ -4381,12 +4384,7 @@ async fn run_physical_wifi_lockdown_proxy(
         .server_address
         .parse()
         .map_err(|_| format!("invalid server IPv6: {}", info.server_address))?;
-    let mut adapter = proxy
-        .create_software_tunnel()
-        .map_err(|e| format!("CDTunnel adapter Wi-Fi failed: {e}"))?;
-    let raw_tunnel = adapter
-        .take_tunnel_stream()
-        .ok_or_else(|| "CDTunnel stream Wi-Fi missing".to_string())?;
+    let raw_tunnel = proxy.into_tunnel().into_inner();
     Ok((raw_tunnel, src_ip, dst_ip, info.server_rsd_port, raw_sock))
 }
 
@@ -5577,7 +5575,7 @@ mod tests {
                 if q.is_empty() {
                     return Poll::Pending;
                 }
-                let max_take = buf.unfilled_mut().len().min(q.len());
+                let max_take = buf.remaining().min(q.len());
                 let mut tmp = Vec::with_capacity(max_take);
                 for _ in 0..max_take {
                     if let Some(b) = q.pop_front() {
@@ -5942,7 +5940,7 @@ mod tests {
                 if q.is_empty() {
                     return Poll::Pending;
                 }
-                let max_take = buf.unfilled_mut().len().min(q.len());
+                let max_take = buf.remaining().min(q.len());
                 let mut tmp = Vec::with_capacity(max_take);
                 for _ in 0..max_take {
                     if let Some(b) = q.pop_front() {
@@ -6293,7 +6291,7 @@ mod tests {
                 if q.is_empty() {
                     return Poll::Pending;
                 }
-                let take = 7usize.min(q.len()).min(buf.unfilled_mut().len());
+                let take = 7usize.min(q.len()).min(buf.remaining());
                 let mut tmp = Vec::with_capacity(take);
                 for _ in 0..take {
                     if let Some(b) = q.pop_front() {
@@ -7066,7 +7064,7 @@ mod tests {
                 if q.is_empty() {
                     return Poll::Pending;
                 }
-                let max_take = buf.unfilled_mut().len().min(q.len());
+                let max_take = buf.remaining().min(q.len());
                 let mut tmp = Vec::with_capacity(max_take);
                 for _ in 0..max_take {
                     if let Some(b) = q.pop_front() {

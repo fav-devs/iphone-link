@@ -2906,7 +2906,7 @@ mod tests {
         assert!(raw.contains(r#""dcompCommits":1"#), "{raw}");
         assert!(raw.contains(r#""tcpVideoPackets":1"#), "{raw}");
         assert!(
-            serde_json::from_str(&raw).is_ok(),
+            serde_json::from_str::<serde_json::Value>(&raw).is_ok(),
             "stall dump must be valid JSON: {raw}"
         );
         assert!(!raw.contains("192.168."), "Zero PII allowed in dump: {raw}");

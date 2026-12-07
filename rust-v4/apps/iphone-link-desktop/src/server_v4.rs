@@ -20812,7 +20812,7 @@ mod tests {
             "Offline USB start with honestGate:true MUST fail fast (< 1s), took {elapsed:?}"
         );
         let body = String::from_utf8_lossy(&resp.body).to_string();
-        let parsed = serde_json::from_str(&body).expect("valid error JSON");
+        let parsed = serde_json::from_str::<serde_json::Value>(&body).expect("valid error JSON");
         assert_eq!(parsed.get("phase").and_then(|v| v.as_str()), Some("error"));
         for field in ["error", "note", "stageDetail", "stage_detail"] {
             let txt = parsed.get(field).and_then(|v| v.as_str()).unwrap_or("");

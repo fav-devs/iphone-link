@@ -5,6 +5,8 @@
 //! SHA-512, HMAC, HKDF, CSPRNG, and AES-128-GCM, plus original pure-Rust
 //! Curve25519 (X25519 & Ed25519) and ChaCha20-Poly1305 for Apple Pair-Verify.
 
+#[allow(unused_imports)]
+use idevice::{IdeviceService as _, RsdService as _};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::pin::Pin;
@@ -1187,10 +1189,6 @@ impl<S> std::fmt::Debug for TlsPskStream<S> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for TlsPskStream<S> {
-    fn set_stream_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
-        self.inner.set_stream_nonblocking(nonblocking)
-    }
-
     fn poll_read(
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
@@ -1200,7 +1198,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for TlsPskStream<S> {
         loop {
             if this.rx_plain_pos < this.rx_plain.len() {
                 let avail = this.rx_plain.len() - this.rx_plain_pos;
-                let take = buf.unfilled_mut().len().min(avail);
+                let take = buf.remaining().min(avail);
                 if take > 0 {
                     buf.put_slice(&this.rx_plain[this.rx_plain_pos..this.rx_plain_pos + take]);
                     this.rx_plain_pos += take;
@@ -1299,12 +1297,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for TlsPskStream<S> {
 /// Non-blockingly drains incoming keepalive/event bytes from the Wi-Fi `RPPairing` control TCP
 /// socket so its kernel receive window stays open and the socket stays alive for hours.
 pub fn drain_rp_control_nonblocking(ctrl: &mut TcpStream) -> Result<usize, String> {
-    use std::io::Read;
-    let _ = ctrl.0.set_nonblocking(true);
     let mut total = 0usize;
     let mut buf = [0u8; 4096];
     for _ in 0..8 {
-        match ctrl.0.read(&mut buf) {
+        match ctrl.try_read(&mut buf) {
             Ok(0) => return Err("RPPairing control TCP peer closed (EOF)".into()),
             Ok(n) => total += n,
             Err(e)
@@ -1793,7 +1789,7 @@ async fn recv_rp_json_rw<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Value, 
         .read_exact(&mut body)
         .await
         .map_err(|e| format!("RP recv body: {e}"))?;
-    serde_json::from_slice(&body).map_err(|e| format!("RP json decode: {e}"))
+    serde_json::from_slice::<serde_json::Value>(&body).map_err(|e| format!("RP json decode: {e}"))
 }
 
 async fn send_rp_json(stream: &mut TcpStream, val: &Value) -> Result<(), String> {
@@ -3006,7 +3002,7 @@ pub async fn pair_usb_remotepairing_lockdown<S: AsyncRead + AsyncWrite + Unpin>(
                 if let Ok(cl_plain) =
                     chacha20_poly1305_decrypt(&server_main_key, &nonce0, &cl_ct, &[])
                 {
-                    if let Ok(cl_json) = serde_json::from_slice(&cl_plain) {
+                    if let Ok(cl_json) = serde_json::from_slice::<serde_json::Value>(&cl_plain) {
                         if let Some(hk) = cl_json
                             .pointer("/response/_1/createRemoteUnlockKey/hostKey")
                             .and_then(|v| v.as_str())
@@ -3040,7 +3036,7 @@ pub fn run_mock_rppairing_usb_pair_server(stream: &mut std::net::TcpStream, peer
         let len = u16::from_be_bytes([hdr[9], hdr[10]]) as usize;
         let mut body = vec![0u8; len];
         s.read_exact(&mut body).ok()?;
-        serde_json::from_slice(&body).ok()
+        serde_json::from_slice::<serde_json::Value>(&body).ok()
     }
     fn write_msg(s: &mut std::net::TcpStream, val: &Value) {
         let Ok(body) = serde_json::to_vec(val) else {
@@ -3583,7 +3579,7 @@ async fn connect_real_rp_single(
         .ok_or_else(|| format!("createListener missing streamEncrypted: {cl_resp:?}"))?;
     let cl_ct = b64_decode(cl_b64).ok_or("createListener base64 invalid")?;
     let cl_plain = chacha20_poly1305_decrypt(&server_key, &nonce0, &cl_ct, &[])?;
-    let cl_json: Value = serde_json::from_slice(&cl_plain)
+    let cl_json: Value = serde_json::from_slice::<serde_json::Value>(&cl_plain)
         .map_err(|e| format!("createListener json parse: {e}"))?;
     let data_port = cl_json
         .pointer("/response/_1/createListener/port")
@@ -3750,7 +3746,7 @@ mod tests {
                     return Poll::Pending;
                 }
                 let chunk = if self.read_step % 4 == 0 { 3 } else { 1 };
-                let take = chunk.min(self.rx_wire.len()).min(buf.unfilled_mut().len());
+                let take = chunk.min(self.rx_wire.len()).min(buf.remaining());
                 let mut tmp = Vec::with_capacity(take);
                 for _ in 0..take {
                     if let Some(b) = self.rx_wire.pop_front() {
