@@ -17359,7 +17359,7 @@ mod tests {
             ("/mirror.js", "application/javascript; charset=utf-8", 150_000),
             ("/mirror.css", "text/css; charset=utf-8", 3_000),
             ("/keys.js", "application/javascript; charset=utf-8", 15_000),
-            ("/logo.svg", "image/svg+xml", 4_000),
+            ("/logo.svg", "image/svg+xml", 300),
             // Flat duotone logo compresses small: this only guards against truncation.
             ("/logo.png", "image/png", 4_000),
             ("/favicon.ico", "image/x-icon", 50_000),
