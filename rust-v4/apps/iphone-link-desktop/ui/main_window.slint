@@ -800,6 +800,9 @@ export component MainWindow inherits Window {
     in-out property <string> fit-mode: "auto_fit";    // "auto_fit" | "edge_to_edge" | "original_ratio"
     in-out property <string> device-profile: "auto";  // "auto" | "iphone" | "ipad"
     in-out property <bool> auto-rotate: false;
+    // Immersive mirroring: while streaming, hide the top bar and dock and let the video
+    // use the whole window; the controls float over it (see IMMERSIVE MIRRORING below).
+    in-out property <bool> immersive: false;
     in-out property <string> stream-mode: "auto";     // "auto" | "airplay"
     in-out property <int> crop-top: 0;
     in-out property <int> crop-bottom: 0;
@@ -892,6 +895,14 @@ export component MainWindow inherits Window {
     property <color> sub-surface: Theme.control;
     property <bool> is-streaming-or-starting: root.phase == "running" || root.phase == "starting";
     property <bool> home-picker-open: false;
+    property <bool> chrome-hidden: root.immersive && root.is-streaming-or-starting;
+    property <bool> imm-hover: imm-top-zone.has-hover || imm-bottom-zone.has-hover
+        || imm-top-ta.has-hover || imm-bottom-ta.has-hover;
+    property <bool> imm-linger: false;
+    property <bool> imm-capsules-shown: root.chrome-hidden
+        && (root.imm-hover || root.imm-linger || !root.first-frame-ready || root.drawer-open);
+    changed imm-hover => { if (self.imm-hover) { root.imm-linger = true; } }
+    changed imm-capsules-shown => { root.immersive-capsules-changed(self.imm-capsules-shown); }
     // Settings drawer: selected page and the rail entries (index 0 = Controls)
     property <int> settings-page: 0;
     property <[{label: string, icon: string, summary: string}]> settings-pages: [
@@ -948,6 +959,10 @@ export component MainWindow inherits Window {
     callback set-device-profile(string);
     callback reset-window-size();
     callback set-auto-rotate(bool);
+    callback set-immersive(bool);
+    // Tells Rust whether the floating capsules are on screen, so clicks on them
+    // reach the UI instead of becoming iPhone touches.
+    callback immersive-capsules-changed(bool);
     callback set-stream-mode(string);
     callback set-crop-edge(string, int);
     callback reset-crop();
@@ -1022,7 +1037,8 @@ export component MainWindow inherits Window {
             // TOP BAR (38px — Non-overlapping icons, isolated drag spacer, zero emoji)
             // =========================================================================
             top-bar := Rectangle {
-                height: 38px;
+                height: root.chrome-hidden ? 0px : 38px;
+                visible: !root.chrome-hidden;
                 background: root.surface-chrome;
                 animate background { duration: Theme.slow; easing: ease-in-out; }
 
@@ -1266,7 +1282,7 @@ export component MainWindow inherits Window {
                         background: transparent;
 
                         property <length> hole-rel-x: clamp(root.video-hole-x, 0px, self.width);
-                        property <length> hole-rel-y: clamp(root.video-hole-y - 38px, 0px, self.height);
+                        property <length> hole-rel-y: clamp(root.video-hole-y - (root.chrome-hidden ? 0px : 38px), 0px, self.height);
                         property <length> hole-rel-w: min(root.video-hole-w, max(0px, self.width - self.hole-rel-x));
                         property <length> hole-rel-h: min(root.video-hole-h, max(0px, self.height - self.hole-rel-y));
                         property <bool> fs-portrait: root.is-fullscreen && !root.is-landscape;
@@ -2054,13 +2070,238 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+
+                        // =================================================================
+                        // IMMERSIVE MIRRORING: two glass capsules float over the video. They
+                        // show while the pointer is near the top or bottom edge (or on them)
+                        // and fade 1.5 s after it leaves. Sizes match NATIVE_IMMERSIVE_* in
+                        // native_ui.rs, which routes clicks inside them to the UI, and the
+                        // left part of the top capsule (status) drags the window.
+                        // =================================================================
+                        imm-top-zone := TouchArea {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: 64px;
+                            enabled: root.chrome-hidden && root.first-frame-ready;
+                        }
+                        imm-bottom-zone := TouchArea {
+                            x: 0px;
+                            y: parent.height - 72px;
+                            width: parent.width;
+                            height: 72px;
+                            enabled: root.chrome-hidden && root.first-frame-ready;
+                        }
+                        Timer {
+                            interval: 1500ms;
+                            running: root.imm-linger && !root.imm-hover;
+                            triggered => { root.imm-linger = false; }
+                        }
+
+                        // Top capsule: live status (drag handle) | mute, rotate, settings | window buttons
+                        imm-top-ta := TouchArea {
+                            x: (parent.width - self.width) / 2;
+                            y: 8px;
+                            width: min(300px, parent.width - 16px);
+                            height: 32px;
+                            enabled: root.chrome-hidden;
+                            visible: root.chrome-hidden;
+                            opacity: root.imm-capsules-shown ? 1.0 : 0.0;
+                            animate opacity { duration: Theme.normal; easing: ease-out; }
+                            Rectangle {
+                                border-radius: 16px;
+                                background: Theme.dark ? #161618D9 : #F5F5F6E6;
+                                border-width: 1px;
+                                border-color: Theme.border-strong;
+                                drop-shadow-blur: 16px;
+                                drop-shadow-offset-y: 3px;
+                                drop-shadow-color: #00000059;
+                            }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 3px;
+                                spacing: 0px;
+                                // drag handle: Rust answers HTCAPTION over the first 96 px
+                                HorizontalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+                                    Rectangle {
+                                        y: (parent.height - self.height) / 2;
+                                        width: 7px;
+                                        height: 7px;
+                                        border-radius: 3.5px;
+                                        background: root.first-frame-ready ? Theme.success : Theme.accent-text;
+                                    }
+                                    Text {
+                                        text: !root.first-frame-ready ? "Connecting"
+                                            : (root.live-fps > 0 ? root.live-fps + " fps" : "Live");
+                                        color: Theme.text-primary;
+                                        font-size: Theme.text-xs;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: (root.audio-live-state == "muted" || root.audio-live-state == "device" || root.audio-live-state == "error") ? "audio-off" : "audio-on";
+                                        accent-green: root.audio-live-active;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-audio-mute(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "rotate";
+                                        active: root.is-landscape || root.auto-rotate;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-landscape(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "settings";
+                                        active: root.drawer-open;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-drawer(); }
+                                    }
+                                Rectangle {
+                                    width: 9px;
+                                    Rectangle {
+                                        x: 4px;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 1px;
+                                        height: 14px;
+                                        background: Theme.border-strong;
+                                    }
+                                }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: root.is-fullscreen ? "fullscreen-exit" : "fullscreen";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-fullscreen(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "minimize";
+                                        caption-btn: true;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.minimize-window(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "close";
+                                        caption-btn: true;
+                                        close-btn: true;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.close-window(); }
+                                    }
+                            }
+                        }
+
+                        // Bottom capsule: swipe back, Home, Recents, swipe forward | Stop
+                        imm-bottom-ta := TouchArea {
+                            x: (parent.width - self.width) / 2;
+                            y: parent.height - 10px - self.height;
+                            width: min(244px, parent.width - 16px);
+                            height: 40px;
+                            enabled: root.chrome-hidden;
+                            visible: root.chrome-hidden;
+                            opacity: root.imm-capsules-shown ? 1.0 : 0.0;
+                            animate opacity { duration: Theme.normal; easing: ease-out; }
+                            Rectangle {
+                                border-radius: 20px;
+                                background: Theme.dark ? #161618D9 : #F5F5F6E6;
+                                border-width: 1px;
+                                border-color: Theme.border-strong;
+                                drop-shadow-blur: 16px;
+                                drop-shadow-offset-y: 3px;
+                                drop-shadow-color: #00000059;
+                            }
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 6px;
+                                spacing: 2px;
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "chevron-left";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-swipe-back(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "home-dot";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-home(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "recent";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-recent(); }
+                                    }
+                                    TopIconBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "chevron-right";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-swipe-right(); }
+                                    }
+                                Rectangle { horizontal-stretch: 1; }
+                                Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 64px;
+                                    height: 28px;
+                                    border-radius: 14px;
+                                    background: imm-stop-ta.has-hover ? Theme.danger-hover : Theme.danger;
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        spacing: 5px;
+                                        FluentIcon {
+                                            y: (parent.height - self.height) / 2;
+                                            name: "stop";
+                                            icon-size: 10px;
+                                            icon-color: #FFFFFF;
+                                        }
+                                        Text {
+                                            text: "Stop";
+                                            color: #FFFFFF;
+                                            font-size: Theme.text-sm;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    imm-stop-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.stop-mirror(); }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // BOTTOM QUICK NAV BAR (44px dock, mirroring only): iPhone nav | session controls | Stop
                     quick-nav := Rectangle {
                         // Rust sizes the video rect against this 44 px row while streaming.
-                        height: root.is-streaming-or-starting ? 44px : 0px;
-                        visible: root.is-streaming-or-starting;
+                        height: (root.is-streaming-or-starting && !root.immersive) ? 44px : 0px;
+                        visible: root.is-streaming-or-starting && !root.immersive;
                         clip: true;
                         background: root.surface-chrome;
                         animate background { duration: Theme.slow; easing: ease-in-out; }
@@ -2627,7 +2868,7 @@ export component MainWindow inherits Window {
                                                 horizontal-stretch: 1;
                                             }
                                             Text {
-                                                text: "eFootball / Genshin";
+                                                text: "Games & full-screen video";
                                                 color: root.text-muted;
                                                 font-size: Theme.text-xs;
                                             }
@@ -2653,6 +2894,51 @@ export component MainWindow inherits Window {
                                                     active: root.auto-rotate;
                                                     dark-mode: root.dark-mode;
                                                     clicked => { root.set-auto-rotate(true); }
+                                                }
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            FluentIcon {
+                                                y: 2px;
+                                                name: "fullscreen";
+                                                icon-size: 13px;
+                                                icon-color: root.text-muted;
+                                            }
+                                            Text {
+                                                text: "Immersive mirroring";
+                                                color: root.text-primary;
+                                                font-size: Theme.text-sm;
+                                                horizontal-stretch: 1;
+                                            }
+                                            Text {
+                                                text: "Controls float over the video";
+                                                color: root.text-muted;
+                                                font-size: Theme.text-xs;
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            height: 32px;
+                                            border-radius: Theme.radius-md + 2px;
+                                            background: root.seg-track;
+                                            HorizontalLayout {
+                                                padding: 3px;
+                                                spacing: 3px;
+                                                SegPill {
+                                                    label: "Off";
+                                                    pill-height: 26px;
+                                                    active: !root.immersive;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-immersive(false); }
+                                                }
+                                                SegPill {
+                                                    label: "On";
+                                                    pill-height: 26px;
+                                                    active: root.immersive;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-immersive(true); }
                                                 }
                                             }
                                         }

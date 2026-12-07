@@ -68,6 +68,107 @@ pub const NATIVE_DRAWER_WIDTH: f32 = 360.0;
 pub const NATIVE_TOP_BAR_HEIGHT: f32 = 38.0;
 pub const NATIVE_QUICK_NAV_HEIGHT: f32 = 44.0;
 
+// Immersive mirroring (optional): while streaming, the top bar and quick nav are
+// hidden, the video uses the whole client area and two floating capsules carry the
+// controls. These sizes must match `imm-top-ta` / `imm-bottom-ta` in main_window.slint.
+pub const NATIVE_IMMERSIVE_TOP_CAPSULE_W: f32 = 300.0;
+pub const NATIVE_IMMERSIVE_TOP_CAPSULE_H: f32 = 32.0;
+pub const NATIVE_IMMERSIVE_TOP_CAPSULE_Y: f32 = 8.0;
+/// Left part of the top capsule (live status) that drags the window.
+pub const NATIVE_IMMERSIVE_DRAG_ZONE_W: f32 = 96.0;
+pub const NATIVE_IMMERSIVE_BOTTOM_CAPSULE_W: f32 = 244.0;
+pub const NATIVE_IMMERSIVE_BOTTOM_CAPSULE_H: f32 = 40.0;
+pub const NATIVE_IMMERSIVE_BOTTOM_CAPSULE_MARGIN: f32 = 10.0;
+/// Capsules keep at least this much space to the stage edges (`parent.width - 16px`).
+pub const NATIVE_IMMERSIVE_CAPSULE_SIDE_GAP: f32 = 16.0;
+
+/// `true` while immersive mirroring hides the bars (setting on and streaming/starting).
+/// The geometry helpers read it; the UI tick keeps it in step with the Slint state.
+static IMMERSIVE_CHROME_HIDDEN: AtomicBool = AtomicBool::new(false);
+/// `true` while the floating capsules are on screen (clicks on them go to the UI).
+static IMMERSIVE_CAPSULES_VISIBLE: AtomicBool = AtomicBool::new(false);
+/// Stage width / client height in physical px and DPI scale x1000, refreshed by the
+/// UI tick while immersive, for the pointer and hit-test hooks that lack them.
+static IMMERSIVE_STAGE_W_PX: AtomicU32 = AtomicU32::new(0);
+static IMMERSIVE_CLIENT_H_PX: AtomicU32 = AtomicU32::new(0);
+static IMMERSIVE_SCALE_MILLI: AtomicU32 = AtomicU32::new(1000);
+
+pub fn immersive_chrome_hidden() -> bool {
+    IMMERSIVE_CHROME_HIDDEN.load(Ordering::Relaxed)
+}
+
+/// Stores the wanted immersive state; returns `true` when it changed.
+fn sync_immersive_chrome_hidden(hidden: bool) -> bool {
+    IMMERSIVE_CHROME_HIDDEN.swap(hidden, Ordering::SeqCst) != hidden
+}
+
+/// Logical `(top, bottom)` insets the bars take from the stage.
+pub fn chrome_insets_logical(chrome_hidden: bool) -> (f32, f32) {
+    if chrome_hidden {
+        (0.0, 0.0)
+    } else {
+        (NATIVE_TOP_BAR_HEIGHT, NATIVE_QUICK_NAV_HEIGHT)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImmersiveCapsuleHit {
+    None,
+    /// Live-status part of the top capsule: drags the window.
+    TopDrag,
+    /// Buttons of the top capsule.
+    TopButtons,
+    Bottom,
+}
+
+/// Which floating capsule (if any) is under client pixel `(cx, cy)`. Capsules are
+/// centred on the stage (`stage_w_px`, the client minus an open drawer).
+pub fn immersive_capsule_hit(
+    cx: i32,
+    cy: i32,
+    stage_w_px: i32,
+    client_h_px: i32,
+    scale: f32,
+) -> ImmersiveCapsuleHit {
+    let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+    let px = |v: f32| (v * s).round() as i32;
+    let span = |w: f32| {
+        let wpx = px(w).min((stage_w_px - px(NATIVE_IMMERSIVE_CAPSULE_SIDE_GAP)).max(0));
+        ((stage_w_px - wpx) / 2, wpx)
+    };
+    let (tl, tw) = span(NATIVE_IMMERSIVE_TOP_CAPSULE_W);
+    let ty = px(NATIVE_IMMERSIVE_TOP_CAPSULE_Y);
+    if cy >= ty && cy < ty + px(NATIVE_IMMERSIVE_TOP_CAPSULE_H) && cx >= tl && cx < tl + tw {
+        return if cx < tl + px(NATIVE_IMMERSIVE_DRAG_ZONE_W) {
+            ImmersiveCapsuleHit::TopDrag
+        } else {
+            ImmersiveCapsuleHit::TopButtons
+        };
+    }
+    let (bl, bw) = span(NATIVE_IMMERSIVE_BOTTOM_CAPSULE_W);
+    let by1 = client_h_px - px(NATIVE_IMMERSIVE_BOTTOM_CAPSULE_MARGIN);
+    let by0 = by1 - px(NATIVE_IMMERSIVE_BOTTOM_CAPSULE_H);
+    if cy >= by0 && cy < by1 && cx >= bl && cx < bl + bw {
+        return ImmersiveCapsuleHit::Bottom;
+    }
+    ImmersiveCapsuleHit::None
+}
+
+/// `true` when a click at client px `(cx, cy)` lands on a visible immersive capsule and
+/// must go to the UI rather than become an iPhone touch.
+fn immersive_point_on_capsule(cx: i32, cy: i32) -> bool {
+    if !immersive_chrome_hidden() || !IMMERSIVE_CAPSULES_VISIBLE.load(Ordering::Relaxed) {
+        return false;
+    }
+    let stage_w = IMMERSIVE_STAGE_W_PX.load(Ordering::Relaxed) as i32;
+    let client_h = IMMERSIVE_CLIENT_H_PX.load(Ordering::Relaxed) as i32;
+    if stage_w <= 0 || client_h <= 0 {
+        return false;
+    }
+    let scale = IMMERSIVE_SCALE_MILLI.load(Ordering::Relaxed) as f32 / 1000.0;
+    immersive_capsule_hit(cx, cy, stage_w, client_h, scale) != ImmersiveCapsuleHit::None
+}
+
 pub const SEQUOIA_BLUR_MAX_W: u32 = 120;
 pub const SEQUOIA_BLUR_MAX_H: u32 = 260;
 pub const SEQUOIA_BLUR_RADIUS: u32 = 8;
@@ -591,6 +692,23 @@ pub fn compute_native_window_target_logical_size_for_profile(
     is_landscape: bool,
     device_profile: &str,
 ) -> (f32, f32) {
+    compute_native_window_target_logical_size_with_chrome(
+        drawer_open,
+        is_landscape,
+        device_profile,
+        immersive_chrome_hidden(),
+    )
+}
+
+/// Same as [`compute_native_window_target_logical_size_for_profile`], with the bars
+/// explicit: when immersive mirroring hides them the window drops their height, so the
+/// video keeps its size and fills the window.
+pub fn compute_native_window_target_logical_size_with_chrome(
+    drawer_open: bool,
+    is_landscape: bool,
+    device_profile: &str,
+    chrome_hidden: bool,
+) -> (f32, f32) {
     let base_w = if is_landscape {
         NATIVE_LANDSCAPE_WIDTH
     } else if device_profile.trim().eq_ignore_ascii_case("ipad") {
@@ -602,6 +720,11 @@ pub fn compute_native_window_target_logical_size_for_profile(
         NATIVE_LANDSCAPE_HEIGHT
     } else {
         NATIVE_PORTRAIT_HEIGHT
+    };
+    let base_h = if chrome_hidden {
+        base_h - NATIVE_TOP_BAR_HEIGHT - NATIVE_QUICK_NAV_HEIGHT
+    } else {
+        base_h
     };
     let total_w = if drawer_open {
         base_w + NATIVE_DRAWER_WIDTH
@@ -643,8 +766,9 @@ pub fn compute_native_stage_physical_rect(
     } else {
         logical_win_w.max(16.0)
     };
-    let top_px = (NATIVE_TOP_BAR_HEIGHT * scale).round() as i32;
-    let nav_top_logical = (logical_win_h - NATIVE_QUICK_NAV_HEIGHT).max(NATIVE_TOP_BAR_HEIGHT + 16.0);
+    let (top_l, nav_l) = chrome_insets_logical(immersive_chrome_hidden());
+    let top_px = (top_l * scale).round() as i32;
+    let nav_top_logical = (logical_win_h - nav_l).max(top_l + 16.0);
     let bottom_px = (nav_top_logical * scale).round() as i32;
     let phys_w = (stage_logical_w * scale).round().max(16.0) as u32;
     let phys_h = (bottom_px - top_px).max(16) as u32;
@@ -834,6 +958,42 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
     fit_mode: FitMode,
     is_airplay_mode: bool,
 ) -> ActiveVideoPhysicalRect {
+    let (top_l, nav_l) = chrome_insets_logical(immersive_chrome_hidden());
+    compute_active_video_physical_rect_with_insets(
+        client_w,
+        client_h,
+        scale_factor,
+        drawer_w_logical,
+        is_fullscreen,
+        is_landscape,
+        video_src_w,
+        video_src_h,
+        rotation_deg,
+        fit_mode,
+        is_airplay_mode,
+        top_l,
+        nav_l,
+    )
+}
+
+/// Core of [`compute_active_video_physical_rect_with_drawer_w_and_mode`] with the bar
+/// insets explicit (`38 / 44` normally, `0 / 0` in immersive mirroring).
+#[allow(clippy::too_many_arguments)]
+pub fn compute_active_video_physical_rect_with_insets(
+    client_w: u32,
+    client_h: u32,
+    scale_factor: f32,
+    drawer_w_logical: f32,
+    is_fullscreen: bool,
+    is_landscape: bool,
+    video_src_w: u32,
+    video_src_h: u32,
+    rotation_deg: u16,
+    fit_mode: FitMode,
+    is_airplay_mode: bool,
+    top_inset_logical: f32,
+    bottom_inset_logical: f32,
+) -> ActiveVideoPhysicalRect {
     let scale = if scale_factor.is_finite() && scale_factor > 0.25 {
         scale_factor
     } else {
@@ -844,8 +1004,8 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
     let _logical_w = (cw as f32) / scale;
     let logical_h = (ch as f32) / scale;
 
-    let stage_y = (NATIVE_TOP_BAR_HEIGHT * scale).round() as i32;
-    let nav_top_logical = (logical_h - NATIVE_QUICK_NAV_HEIGHT).max(NATIVE_TOP_BAR_HEIGHT + 16.0);
+    let stage_y = (top_inset_logical * scale).round() as i32;
+    let nav_top_logical = (logical_h - bottom_inset_logical).max(top_inset_logical + 16.0);
     let stage_bottom = ((nav_top_logical * scale).round() as i32).min(ch as i32);
     let stage_h = (stage_bottom - stage_y).max(16) as u32;
     let dw = drawer_w_logical.clamp(0.0, NATIVE_DRAWER_WIDTH);
@@ -1752,6 +1912,24 @@ pub fn compute_top_bar_nchittest(
         return HTCLIENT;
     }
     let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+    if immersive_chrome_hidden() {
+        // No top bar: only the status part of the visible top capsule drags the window;
+        // everything else is video (iPhone touches) or capsule buttons (UI).
+        if !IMMERSIVE_CAPSULES_VISIBLE.load(Ordering::Relaxed) {
+            return HTCLIENT;
+        }
+        let stage_w = match IMMERSIVE_STAGE_W_PX.load(Ordering::Relaxed) as i32 {
+            w if w > 0 => w.min(client_w),
+            _ => client_w,
+        };
+        return if immersive_capsule_hit(client_x, client_y, stage_w, i32::MAX / 2, s)
+            == ImmersiveCapsuleHit::TopDrag
+        {
+            HTCAPTION
+        } else {
+            HTCLIENT
+        };
+    }
     let top_bar_px = (NATIVE_TOP_BAR_HEIGHT * s).round() as i32;
     if client_y < 0 || client_y >= top_bar_px || client_x < 0 {
         return HTCLIENT;
@@ -3637,6 +3815,27 @@ pub fn run_native_ui(
     ui.set_fit_mode(SharedString::from(init_fit.as_str()));
     ui.set_device_profile(SharedString::from(init_prof.as_str()));
     ui.set_auto_rotate(init_ar);
+    ui.set_immersive(state.lock().map(|s| s.immersive_mirroring).unwrap_or(false));
+    ui.on_immersive_capsules_changed(|shown| {
+        IMMERSIVE_CAPSULES_VISIBLE.store(shown, Ordering::SeqCst);
+    });
+    {
+        let ui_weak = ui.as_weak();
+        let st_c = state.clone();
+        let wd_c = web_dir.clone();
+        ui.on_set_immersive(move |enabled| {
+            if let Some(u) = ui_weak.upgrade() {
+                u.set_immersive(enabled);
+            }
+            record_ui_action("set_immersive", &format!("enabled={enabled}"), None);
+            let body = format!(r#"{{"immersiveMirroring":{enabled}}}"#);
+            let st_t = st_c.clone();
+            let wd_t = wd_c.clone();
+            std::thread::spawn(move || {
+                let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/settings", &body);
+            });
+        });
+    }
     ui.set_crop_top(init_crops.0);
     ui.set_crop_bottom(init_crops.1);
     ui.set_crop_left(init_crops.2);
@@ -4032,6 +4231,10 @@ pub fn run_native_ui(
                     }
                     return false;
                 }
+                // Immersive: a press on a floating capsule belongs to the UI, not the iPhone.
+                if msg == 0x0201 && !was_captured && immersive_point_on_capsule(cx, cy) {
+                    return false;
+                }
                 let rect = rect_c.lock().map(|g| *g).unwrap_or_default();
                 let rot = rot_c.load(Ordering::Relaxed);
                 let active_dims = dims_c.lock().map(|g| *g).unwrap_or((0, 0));
@@ -4098,6 +4301,9 @@ pub fn run_native_ui(
             let router_c = input_router.clone();
             Box::new(move |cx, cy, delta, is_horiz| {
                 if sub_c.pin_editing.load(Ordering::Relaxed) || !v_act.load(Ordering::Relaxed) {
+                    return false;
+                }
+                if immersive_point_on_capsule(cx, cy) {
                     return false;
                 }
                 let rect = rect_c.lock().map(|g| *g).unwrap_or_default();
@@ -7625,6 +7831,23 @@ pub fn run_native_ui(
 
             u.set_phase(SharedString::from(effective_phase));
             u.set_stage(SharedString::from(effective_stage.as_str()));
+
+            // Immersive mirroring: hide the bars while streaming and shrink the window by
+            // their height so the video still fills it; restore both when streaming stops.
+            let chrome_changed = sync_immersive_chrome_hidden(stream_or_start && u.get_immersive());
+            if chrome_changed {
+                if !immersive_chrome_hidden() {
+                    IMMERSIVE_CAPSULES_VISIBLE.store(false, Ordering::SeqCst);
+                }
+                if hwnd != 0 && !u.get_is_fullscreen() {
+                    let (lw, lh) = compute_native_window_target_logical_size_for_profile(
+                        u.get_drawer_open(),
+                        u.get_is_landscape(),
+                        u.get_device_profile().as_str(),
+                    );
+                    resize_window_preserve_origin(hwnd, lw, lh);
+                }
+            }
             if effective_phase != "starting" || stage_progress > 0 {
                 u.set_stage_progress(stage_progress);
             }
@@ -8006,6 +8229,7 @@ pub fn run_native_ui(
                 let cur_dims = (tel.width, tel.height);
                 if just_revealed
                     || airplay_oriented
+                    || chrome_changed
                     || show_video != u.get_video_layer_active()
                     || (show_video && cur_dims != synced_dims_c.get())
                 {
@@ -8022,6 +8246,19 @@ pub fn run_native_ui(
                         commit_active_dcomp();
                     }
                     synced_dims_c.set(if show_video { cur_dims } else { (0, 0) });
+                }
+                if immersive_chrome_hidden() {
+                    if let Ok(r) = rect_sh.lock() {
+                        IMMERSIVE_STAGE_W_PX.store(r.stage_width, Ordering::Relaxed);
+                        IMMERSIVE_CLIENT_H_PX.store(
+                            (r.stage_y.max(0) as u32).saturating_add(r.stage_height),
+                            Ordering::Relaxed,
+                        );
+                    }
+                    IMMERSIVE_SCALE_MILLI.store(
+                        (u.window().scale_factor() * 1000.0).round().max(250.0) as u32,
+                        Ordering::Relaxed,
+                    );
                 }
                 if tel.width > 0 && tel.height > 0 {
                     u.set_live_res(SharedString::from(format!("{}x{}", tel.width, tel.height)));
@@ -10477,6 +10714,86 @@ pub fn run_native_ui_selftest() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_immersive_insets_window_size_video_rect_and_capsule_hits() {
+        // Bars shown: unchanged. Bars hidden: no insets and the window loses their 82 px.
+        assert_eq!(
+            chrome_insets_logical(false),
+            (NATIVE_TOP_BAR_HEIGHT, NATIVE_QUICK_NAV_HEIGHT)
+        );
+        assert_eq!(chrome_insets_logical(true), (0.0, 0.0));
+        assert_eq!(
+            compute_native_window_target_logical_size_with_chrome(false, false, "iphone", false),
+            (346.0, 832.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_with_chrome(false, false, "iphone", true),
+            (346.0, 750.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_with_chrome(false, true, "iphone", true),
+            (840.0, 386.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_with_chrome(true, false, "iphone", true),
+            (706.0, 750.0)
+        );
+
+        // Immersive portrait window: the video fills the whole client area and every
+        // pixel of it maps to an iPhone touch.
+        for scale in [1.0f32, 1.25, 1.5] {
+            let cw = (346.0 * scale).round() as u32;
+            let ch = (750.0 * scale).round() as u32;
+            let r = compute_active_video_physical_rect_with_insets(
+                cw, ch, scale, 0.0, false, false, 1179, 2556, 0, FitMode::AutoFit, false, 0.0, 0.0,
+            );
+            assert_eq!((r.stage_y, r.stage_height), (0, ch));
+            assert_eq!((r.x, r.y, r.width, r.height), (0, 0, cw, ch), "scale {scale}");
+            assert!(map_client_px_to_ios_hid_from_rect(0, 0, r, 0).is_some());
+            assert!(map_client_px_to_ios_hid_from_rect(cw as i32 - 1, ch as i32 - 1, r, 0).is_some());
+        }
+
+        // Immersive full screen, landscape video: full monitor width, centred vertically,
+        // and the stage is the whole monitor (no bars).
+        let r = compute_active_video_physical_rect_with_insets(
+            1920, 1080, 1.0, 0.0, true, true, 2556, 1179, 0, FitMode::AutoFit, false, 0.0, 0.0,
+        );
+        assert_eq!((r.stage_y, r.stage_height), (0, 1080));
+        assert_eq!(r.width, 1920);
+        assert!(r.y > 0 && r.y + r.height as i32 <= 1080);
+
+        // Capsule hit areas at 346 x 750, scale 1: top capsule x 23..323 y 8..40
+        // (drag zone x < 119), bottom capsule x 51..295 y 700..740.
+        let hit = |x, y| immersive_capsule_hit(x, y, 346, 750, 1.0);
+        assert_eq!(hit(30, 20), ImmersiveCapsuleHit::TopDrag);
+        assert_eq!(hit(200, 20), ImmersiveCapsuleHit::TopButtons);
+        assert_eq!(hit(10, 20), ImmersiveCapsuleHit::None);
+        assert_eq!(hit(173, 45), ImmersiveCapsuleHit::None);
+        assert_eq!(hit(173, 720), ImmersiveCapsuleHit::Bottom);
+        assert_eq!(hit(173, 745), ImmersiveCapsuleHit::None);
+        assert_eq!(hit(40, 720), ImmersiveCapsuleHit::None);
+        assert_eq!(hit(173, 400), ImmersiveCapsuleHit::None);
+        // Scaled 1.5x: same layout in physical px.
+        assert_eq!(
+            immersive_capsule_hit(45, 30, 519, 1125, 1.5),
+            ImmersiveCapsuleHit::TopDrag
+        );
+        assert_eq!(
+            immersive_capsule_hit(260, 1080, 519, 1125, 1.5),
+            ImmersiveCapsuleHit::Bottom
+        );
+        // Narrow stage: capsules shrink to stage - 16 px and stay centred.
+        assert_eq!(immersive_capsule_hit(9, 20, 200, 750, 1.0), ImmersiveCapsuleHit::TopDrag);
+        assert_eq!(immersive_capsule_hit(7, 20, 200, 750, 1.0), ImmersiveCapsuleHit::None);
+
+        // The Slint capsules use the same numbers.
+        let slint_src = include_str!("../ui/main_window.slint");
+        assert!(slint_src.contains("width: min(300px, parent.width - 16px);"));
+        assert!(slint_src.contains("width: min(244px, parent.width - 16px);"));
+        assert!(slint_src.contains("y: parent.height - 10px - self.height;"));
+        assert!(slint_src.contains("callback immersive-capsules-changed(bool);"));
+    }
 
     #[test]
     fn test_tahap263_stage_rect_physical_geometry_portrait_landscape_drawer_fullscreen() {
