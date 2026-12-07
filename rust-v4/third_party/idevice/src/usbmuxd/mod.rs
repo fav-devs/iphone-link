@@ -247,9 +247,14 @@ impl UsbmuxdConnection {
 
         match res.get("PairRecordData") {
             Some(plist::Value::Data(d)) => PairingFile::from_bytes(d),
-            _ => Err(IdeviceError::UnexpectedResponse(
-                "missing PairRecordData in pair record response".into(),
-            )),
+            // iphone-link: report usbmuxd's result code to make failures diagnosable.
+            _ => Err(IdeviceError::UnexpectedResponse(format!(
+                "missing PairRecordData in pair record response (usbmuxd result {})",
+                res.get("Number")
+                    .and_then(|n| n.as_signed_integer())
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "none".into())
+            ))),
         }
     }
 
@@ -443,7 +448,20 @@ impl UsbmuxdConnection {
     }
 
     /// Writes a PLIST message to usbmuxd
-    async fn write_plist(&mut self, req: plist::Dictionary) -> Result<(), IdeviceError> {
+    async fn write_plist(&mut self, mut req: plist::Dictionary) -> Result<(), IdeviceError> {
+        // iphone-link: identify the client like libimobiledevice does; Apple's
+        // Windows service expects these on every request.
+        for (k, v) in [
+            ("ClientVersionString", "iphone-link-v4"),
+            ("ProgName", "iphone-link-v4"),
+        ] {
+            if !req.contains_key(k) {
+                req.insert(k.into(), v.into());
+            }
+        }
+        if !req.contains_key("kLibUSBMuxVersion") {
+            req.insert("kLibUSBMuxVersion".into(), plist::Value::Integer(3u64.into()));
+        }
         let raw = raw_packet::RawPacket::new(
             req,
             Self::XML_PLIST_VERSION,

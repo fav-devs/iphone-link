@@ -162,8 +162,20 @@ impl IdeviceProvider for UsbmuxdProvider {
         let udid = self.udid.clone();
 
         Box::pin(async move {
-            let mut usbmuxd = addr.connect(tag).await?;
-            usbmuxd.get_pair_record(&udid).await
+            let from_mux = async {
+                let mut usbmuxd = addr.connect(tag).await?;
+                usbmuxd.get_pair_record(&udid).await
+            }
+            .await;
+            match from_mux {
+                Ok(pf) => Ok(pf),
+                // iphone-link: fall back to the record file in the system
+                // lockdown folder (where Apple's Windows service stores it).
+                Err(e) => match lockdown_pair_record_path(&udid) {
+                    Some(path) => PairingFile::read_from_file(&path).map_err(|_| e),
+                    None => Err(e),
+                },
+            }
         })
     }
 }
@@ -178,4 +190,25 @@ impl RsdProvider for std::net::IpAddr {
             tokio::net::TcpStream::connect((*self, port)).await?,
         ))
     }
+}
+
+// iphone-link: path of a device's pair record in the system lockdown folder.
+#[cfg(feature = "usbmuxd")]
+fn lockdown_pair_record_path(udid: &str) -> Option<std::path::PathBuf> {
+    let udid = udid.trim();
+    if udid.is_empty() || udid.contains(['/', '\\', '.']) {
+        return None;
+    }
+    #[cfg(windows)]
+    let dir = std::env::var_os("ALLUSERSPROFILE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\ProgramData"))
+        .join("Apple")
+        .join("Lockdown");
+    #[cfg(target_os = "macos")]
+    let dir = std::path::PathBuf::from("/var/db/lockdown");
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let dir = std::path::PathBuf::from("/var/lib/lockdown");
+    let path = dir.join(format!("{udid}.plist"));
+    path.is_file().then_some(path)
 }

@@ -27,7 +27,7 @@ use idevice::provider::UsbmuxdProvider;
 use idevice::usbmuxd::{Connection, UsbmuxdAddr};
 use idevice::Idevice;
 
-use crate::link::{runtime, usbmux};
+use crate::link::usbmux;
 use crate::mirror::{extend_seq, Picker};
 
 const RECEIVER_VIDEO_PORT: u16 = 50001;
@@ -3384,7 +3384,7 @@ fn spawn_physical_hid_worker(
     let _ = std::thread::Builder::new()
         .name("iphone-physical-hid".into())
         .spawn(move || {
-            runtime().block_on(async move {
+            crate::link::block_on(async move {
                 let auth_ready_at = Instant::now() + Duration::from_millis(TOUCH_AUTH_SETTLE_MS);
                 let mut indigo_xpc: Option<XpcH2Session> = if indigo_port > 0 {
                     let mut opened = tokio::time::timeout(
@@ -5315,7 +5315,7 @@ pub fn spawn_physical_usb_display_worker(
                 {
                     return;
                 }
-                let res = runtime().block_on(run_physical_usb_display_async(
+                let res = crate::link::block_on(run_physical_usb_display_async(
                     udid.clone(),
                     session_gen,
                     stop.clone(),
@@ -5404,7 +5404,7 @@ pub fn spawn_physical_wifi_display_worker(
                 {
                     return;
                 }
-                let res = runtime().block_on(run_physical_wifi_display_async(
+                let res = crate::link::block_on(run_physical_wifi_display_async(
                     udid.clone(),
                     ip.clone(),
                     session_gen,
@@ -6788,7 +6788,7 @@ mod tests {
         });
 
         let mut buf = [0u8; 11];
-        let res = runtime().block_on(async move {
+        let res = crate::link::block_on(async move {
             tokio::time::timeout(Duration::from_secs(2), rw.read_exact(&mut buf))
                 .await
                 .expect("CdTcpRw::poll_read MUST wake within 2s (no Tokio deadlock!)")
@@ -6849,7 +6849,7 @@ mod tests {
         });
 
         let mut buf = [0u8; 16];
-        let n = runtime().block_on(async move {
+        let n = crate::link::block_on(async move {
             tokio::time::timeout(Duration::from_secs(2), rw.read(&mut buf))
                 .await
                 .expect("CdTcpRw::poll_read MUST wake cleanly on router shutdown")
@@ -6995,7 +6995,7 @@ mod tests {
         });
 
         let data = vec![0xA5u8; 1400];
-        runtime().block_on(async move {
+        crate::link::block_on(async move {
             tokio::time::timeout(Duration::from_secs(4), async {
                 rw.write_all(&data).await.expect("write across zero-window & wraparound");
                 rw.flush().await.expect("flush waits until wrapped ACK arrives after RTO retransmit");
@@ -7253,7 +7253,7 @@ mod tests {
                 .collect();
 
             let t0 = Instant::now();
-            runtime().block_on(async {
+            crate::link::block_on(async {
                 let conn = router.connect_tcp(59010).await.expect("SYN-ACK");
                 let mut rw = CdTcpRw::new(conn);
                 tokio::time::timeout(Duration::from_secs(10), async {

@@ -102,8 +102,51 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
 }
 
 /// Runs an async `idevice` future synchronously on the shared runtime.
+///
+/// Safe to call from any thread, including from inside a tokio runtime (where
+/// `Runtime::block_on` would panic): a multi-thread worker hands its tasks off
+/// with `block_in_place`; any other runtime thread drives the future with a
+/// small parking executor while the shared runtime keeps doing the I/O.
 pub fn block_on<F: std::future::Future>(f: F) -> F::Output {
-    runtime().block_on(f)
+    use tokio::runtime::{Handle, RuntimeFlavor};
+    match Handle::try_current() {
+        Err(_) => runtime().block_on(f),
+        Ok(h) if h.runtime_flavor() == RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(|| park_block_on(f))
+        }
+        Ok(_) => park_block_on(f),
+    }
+}
+
+/// Polls `f` on the current thread, parking between wake-ups. The shared
+/// runtime is entered so tokio timers and sockets created inside `f` work.
+fn park_block_on<F: std::future::Future>(f: F) -> F::Output {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    struct ThreadWaker(std::thread::Thread);
+    impl Wake for ThreadWaker {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+        fn wake_by_ref(self: &Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = Waker::from(Arc::new(ThreadWaker(std::thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    let mut f = std::pin::pin!(f);
+    loop {
+        let polled = {
+            // Entering may fail inside another runtime's context; polling
+            // still works for resources created on the shared runtime.
+            let _guard = std::panic::catch_unwind(|| runtime().enter()).ok();
+            f.as_mut().poll(&mut cx)
+        };
+        if let Poll::Ready(v) = polled {
+            return v;
+        }
+        std::thread::park_timeout(std::time::Duration::from_millis(50));
+    }
 }
 
 fn err(what: &str) -> impl Fn(idevice::IdeviceError) -> String + '_ {
