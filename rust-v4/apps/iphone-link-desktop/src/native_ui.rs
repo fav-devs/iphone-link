@@ -87,6 +87,40 @@ pub const NATIVE_IMMERSIVE_CAPSULE_SIDE_GAP: f32 = 16.0;
 static IMMERSIVE_CHROME_HIDDEN: AtomicBool = AtomicBool::new(false);
 /// `true` while the floating capsules are on screen (clicks on them go to the UI).
 static IMMERSIVE_CAPSULES_VISIBLE: AtomicBool = AtomicBool::new(false);
+/// When the capsules were last told to hide (ms since [`immersive_clock_ms`]'s origin).
+/// They fade out after `IMMERSIVE_CAPSULE_LINGER_MS` (Slint `out` transition delay), so
+/// they stay clickable that long.
+static IMMERSIVE_CAPSULES_HIDDEN_AT_MS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+/// Must match the `delay: 1500ms` (+ fade) of the capsule `out` transitions in main_window.slint.
+pub const IMMERSIVE_CAPSULE_LINGER_MS: u64 = 1500 + 160;
+
+fn immersive_clock_ms() -> u64 {
+    static ORIGIN: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    // +1 keeps 0 free to mean "never hidden".
+    ORIGIN.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// Records the capsule visibility reported by Slint.
+fn set_immersive_capsules_visible(shown: bool) {
+    let was = IMMERSIVE_CAPSULES_VISIBLE.swap(shown, Ordering::SeqCst);
+    if was && !shown {
+        IMMERSIVE_CAPSULES_HIDDEN_AT_MS.store(immersive_clock_ms(), Ordering::SeqCst);
+    }
+}
+
+/// `true` while the capsules are shown, or still fading out after the pointer left.
+fn immersive_capsules_clickable_at(shown: bool, hidden_at_ms: u64, now_ms: u64) -> bool {
+    shown || (hidden_at_ms != 0 && now_ms.saturating_sub(hidden_at_ms) < IMMERSIVE_CAPSULE_LINGER_MS)
+}
+
+fn immersive_capsules_clickable() -> bool {
+    immersive_capsules_clickable_at(
+        IMMERSIVE_CAPSULES_VISIBLE.load(Ordering::Relaxed),
+        IMMERSIVE_CAPSULES_HIDDEN_AT_MS.load(Ordering::Relaxed),
+        immersive_clock_ms(),
+    )
+}
 /// Stage width / client height in physical px and DPI scale x1000, refreshed by the
 /// UI tick while immersive, for the pointer and hit-test hooks that lack them.
 static IMMERSIVE_STAGE_W_PX: AtomicU32 = AtomicU32::new(0);
@@ -216,7 +250,7 @@ pub fn immersive_capsule_hit(
 /// `true` when a click at client px `(cx, cy)` lands on a visible immersive capsule and
 /// must go to the UI rather than become an iPhone touch.
 fn immersive_point_on_capsule(cx: i32, cy: i32) -> bool {
-    if !immersive_chrome_hidden() || !IMMERSIVE_CAPSULES_VISIBLE.load(Ordering::Relaxed) {
+    if !immersive_chrome_hidden() || !immersive_capsules_clickable() {
         return false;
     }
     let stage_w = IMMERSIVE_STAGE_W_PX.load(Ordering::Relaxed) as i32;
@@ -2063,7 +2097,7 @@ pub fn compute_top_bar_nchittest(
     if immersive_chrome_hidden() {
         // No top bar: only the status part of the visible top capsule drags the window;
         // everything else is video (iPhone touches) or capsule buttons (UI).
-        if !IMMERSIVE_CAPSULES_VISIBLE.load(Ordering::Relaxed) {
+        if !immersive_capsules_clickable() {
             return HTCLIENT;
         }
         let stage_w = match IMMERSIVE_STAGE_W_PX.load(Ordering::Relaxed) as i32 {
@@ -3985,7 +4019,7 @@ pub fn run_native_ui(
     ui.set_auto_rotate(init_ar);
     ui.set_immersive(state.lock().map(|s| s.immersive_mirroring).unwrap_or(false));
     ui.on_immersive_capsules_changed(|shown| {
-        IMMERSIVE_CAPSULES_VISIBLE.store(shown, Ordering::SeqCst);
+        set_immersive_capsules_visible(shown);
     });
     ui.set_zoom_to_fill(state.lock().map(|s| s.zoom_to_fill).unwrap_or(false));
     {
@@ -8026,6 +8060,7 @@ pub fn run_native_ui(
             let chrome_changed = sync_immersive_chrome_hidden(stream_or_start && u.get_immersive());
             if chrome_changed && !immersive_chrome_hidden() {
                 IMMERSIVE_CAPSULES_VISIBLE.store(false, Ordering::SeqCst);
+                IMMERSIVE_CAPSULES_HIDDEN_AT_MS.store(0, Ordering::SeqCst);
             }
             // Zoom to fill: the landscape window snaps to 16:9 while it is on.
             let zoom_changed = sync_zoom_fill_on(stream_or_start && u.get_zoom_to_fill());
@@ -11052,6 +11087,15 @@ mod tests {
 
         // Capsule hit areas at 346 x 750, scale 1: top capsule x 23..323 y 8..40
         // (drag zone x < 119), bottom capsule x 51..295 y 700..740.
+        // Capsules stay clickable while they fade out, then stop.
+        assert!(immersive_capsules_clickable_at(true, 0, 99_999));
+        assert!(!immersive_capsules_clickable_at(false, 0, 5_000));
+        assert!(immersive_capsules_clickable_at(false, 1_000, 2_000));
+        assert!(!immersive_capsules_clickable_at(false, 1_000, 1_000 + IMMERSIVE_CAPSULE_LINGER_MS));
+        let slint_imm = include_str!("../ui/main_window.slint");
+        assert!(slint_imm.contains("delay: 1500ms; duration: Theme.normal;"));
+        assert!(!slint_imm.contains("Timer {"));
+
         let hit = |x, y| immersive_capsule_hit(x, y, 346, 750, 1.0);
         assert_eq!(hit(30, 20), ImmersiveCapsuleHit::TopDrag);
         assert_eq!(hit(200, 20), ImmersiveCapsuleHit::TopButtons);

@@ -463,6 +463,143 @@ component DrawerAccordion inherits Rectangle {
 }
 
 // Small rounded status chip used on the home screen.
+// Connecting canvas pieces ------------------------------------------------------
+
+// Icon in a soft disc with two rings pulsing outwards (still when `animated` is off).
+component ConnectOrb inherits Rectangle {
+    in property <string> icon: "smartphone";
+    in property <bool> animated: true;
+    in property <color> fg: #FFFFFF;
+    in property <color> accent: Theme.accent;
+    // animation-tick() only while animated, so a still orb costs no repaints.
+    property <float> t: root.animated ? mod(animation-tick() / 2000ms, 1.0) : 0.0;
+    width: 112px;
+    height: 112px;
+    background: transparent;
+    for k in [0.0, 0.5] : Rectangle {
+        property <float> p: root.animated ? mod(root.t + k, 1.0) : (k == 0.0 ? 0.45 : 0.9);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 64px + 48px * self.p;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1.5px;
+        border-color: root.accent.with-alpha(0.45 * (1.0 - self.p));
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 64px;
+        height: 64px;
+        border-radius: 32px;
+        background: root.fg.with-alpha(0.08);
+        border-width: 1px;
+        border-color: root.fg.with-alpha(0.16);
+        FluentIcon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            icon-size: 26px;
+            icon-color: root.fg;
+        }
+    }
+}
+
+// One step of the connecting tracker. step-state: 0 to do, 1 now, 2 done.
+component ConnectStep inherits VerticalLayout {
+    in property <string> label;
+    in property <int> step-state: 0;
+    in property <color> fg: #FFFFFF;
+    in property <color> muted: #FFFFFFB3;
+    width: 74px;
+    spacing: 6px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: root.step-state == 2 ? Theme.success : (root.step-state == 1 ? Theme.accent : transparent);
+            border-width: root.step-state == 0 ? 1.5px : 0px;
+            border-color: root.fg.with-alpha(0.3);
+            animate background { duration: Theme.normal; }
+            if root.step-state == 2 : FluentIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                name: "check";
+                icon-size: 11px;
+                icon-color: #FFFFFF;
+            }
+            if root.step-state == 1 : Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: #FFFFFF;
+            }
+        }
+    }
+    Text {
+        text: root.label;
+        color: root.step-state == 0 ? root.muted : root.fg;
+        font-size: Theme.text-xs;
+        font-weight: root.step-state == 1 ? 600 : 500;
+        horizontal-alignment: center;
+    }
+}
+
+// Line between two tracker steps, level with the step dots.
+component ConnectStepLine inherits Rectangle {
+    in property <bool> done: false;
+    in property <color> fg: #FFFFFF;
+    width: 22px;
+    height: 18px;
+    background: transparent;
+    Rectangle {
+        y: 8px;
+        height: 2px;
+        border-radius: 1px;
+        background: root.done ? Theme.success : root.fg.with-alpha(0.2);
+    }
+}
+
+// Small glass button for the dark home phone screen.
+component PhoneGlassBtn inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    callback clicked();
+    height: 30px;
+    width: glass-row.preferred-width;
+    border-radius: 15px;
+    background: glass-ta.pressed ? #FFFFFF3D : (glass-ta.has-hover ? #FFFFFF2E : #FFFFFF1F);
+    border-width: 1px;
+    border-color: #FFFFFF26;
+    animate background { duration: Theme.fast; }
+    glass-row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 13px;
+        spacing: 6px;
+        FluentIcon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            icon-size: 12px;
+            icon-color: #FFFFFF;
+        }
+        Text {
+            text: root.label;
+            color: #FFFFFF;
+            font-size: Theme.text-sm;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    glass-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 component HomeChip inherits Rectangle {
     in property <string> label;
     in property <string> icon: "";
@@ -901,10 +1038,10 @@ export component MainWindow inherits Window {
     property <bool> chrome-hidden: root.immersive && root.is-streaming-or-starting;
     property <bool> imm-hover: imm-top-zone.has-hover || imm-bottom-zone.has-hover
         || imm-top-ta.has-hover || imm-bottom-ta.has-hover;
-    property <bool> imm-linger: false;
+    // The capsules fade out 1.5 s after the pointer leaves (a delayed state transition, no
+    // timer); Rust keeps them clickable for that long (IMMERSIVE_CAPSULE_LINGER_MS).
     property <bool> imm-capsules-shown: root.chrome-hidden
-        && (root.imm-hover || root.imm-linger || !root.first-frame-ready || root.drawer-open);
-    changed imm-hover => { if (self.imm-hover) { root.imm-linger = true; } }
+        && (root.imm-hover || !root.first-frame-ready || root.drawer-open);
     changed imm-capsules-shown => { root.immersive-capsules-changed(self.imm-capsules-shown); }
     // Settings drawer: selected page and the rail entries (index 0 = Controls)
     property <int> settings-page: 0;
@@ -919,6 +1056,9 @@ export component MainWindow inherits Window {
     ];
     property <bool> is-airplay-waiting: root.stage == "waiting_airplay";
     property <bool> is-airplay-waiting-frame: root.is-airplay-session && root.stage == "waiting_frame";
+    // Connecting step for the HEVC tracker: 1 pair, 2 prepare (Developer Disk Image), 3 start video.
+    property <int> conn-step: (root.stage == "downloading_ddi" || root.stage == "mounting_ddi") ? 2
+        : (((root.phase == "running" && !root.first-frame-ready) || root.stage == "waiting_frame") ? 3 : 1);
     property <float> eff-standby-op: root.anti-blank-visible ? 0.0
         : (root.transition-active ? clamp(root.standby-opacity, 0.0, 1.0)
             : ((root.phase != "running" && root.phase != "starting") ? 1.0 : 0.0));
@@ -1418,6 +1558,9 @@ export component MainWindow inherits Window {
                                 }
                             }
 
+                            // Connecting canvas: a pulsing orb, the device name and where the session is.
+                            // HEVC (cable / Wi-Fi) shows three steps; AirPlay shows how to start mirroring.
+                            // Stop stays in the top bar (or the immersive capsule), never in the middle.
                             if root.eff-sequoia-text-op > 0.005 : Rectangle {
                                 x: 24px;
                                 y: (parent.height - self.height) / 2;
@@ -1429,81 +1572,166 @@ export component MainWindow inherits Window {
                                 seq-text-col := VerticalLayout {
                                     property <color> seq-fg: (root.has-last-frame-blur || root.dark-mode) ? #FFFFFF : #141414;
                                     property <color> seq-kicker-fg: (root.has-last-frame-blur || root.dark-mode) ? #FFFFFFB3 : #3A3A3C;
+                                    property <bool> on-dark: root.has-last-frame-blur || root.dark-mode;
+                                    property <bool> hevc: !root.is-airplay-waiting && !root.is-airplay-waiting-frame;
 
                                     width: 100%;
-                                    spacing: (root.is-airplay-waiting || root.is-airplay-waiting-frame) ? 6px : 4px;
+                                    spacing: 0px;
                                     alignment: center;
 
-                                    if !root.is-airplay-waiting && !root.is-airplay-waiting-frame : Text {
-                                        text: "Connecting to";
-                                        color: parent.seq-kicker-fg;
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        ConnectOrb {
+                                            icon: seq-text-col.hevc ? "smartphone" : "monitor";
+                                            // AirPlay can wait for minutes: keep it still there (no constant repaint).
+                                            animated: !root.is-airplay-waiting;
+                                            fg: seq-text-col.seq-fg;
+                                            accent: root.is-airplay-waiting ? seq-text-col.seq-fg : Theme.accent;
+                                        }
+                                    }
+                                    Rectangle { height: 12px; }
+
+                                    Text {
+                                        text: seq-text-col.hevc ? "Connecting to"
+                                            : (root.is-airplay-waiting ? "Waiting for AirPlay from" : "Connected over AirPlay");
+                                        color: seq-text-col.seq-kicker-fg;
                                         font-size: 13px;
                                         font-weight: 500;
                                         horizontal-alignment: center;
                                     }
-
-                                    if !root.is-airplay-waiting && !root.is-airplay-waiting-frame : Text {
+                                    Rectangle { height: 2px; }
+                                    Text {
                                         text: root.device-model-name != "" ? root.device-model-name : "iPhone";
-                                        color: parent.seq-fg;
+                                        color: seq-text-col.seq-fg;
                                         font-size: Theme.text-2xl;
                                         font-weight: 600;
                                         horizontal-alignment: center;
                                         wrap: word-wrap;
                                     }
 
-                                    if !root.is-airplay-waiting && !root.is-airplay-waiting-frame && root.connecting-detail != "" : Text {
+                                    // HEVC: pair -> prepare -> start video
+                                    if seq-text-col.hevc : Rectangle { height: 20px; }
+                                    if seq-text-col.hevc : HorizontalLayout {
+                                        alignment: center;
+                                        ConnectStep {
+                                            label: "Pair";
+                                            step-state: root.conn-step > 1 ? 2 : 1;
+                                            fg: seq-text-col.seq-fg;
+                                            muted: seq-text-col.seq-kicker-fg;
+                                        }
+                                        ConnectStepLine { done: root.conn-step > 1; fg: seq-text-col.seq-fg; }
+                                        ConnectStep {
+                                            label: "Prepare";
+                                            step-state: root.conn-step > 2 ? 2 : (root.conn-step == 2 ? 1 : 0);
+                                            fg: seq-text-col.seq-fg;
+                                            muted: seq-text-col.seq-kicker-fg;
+                                        }
+                                        ConnectStepLine { done: root.conn-step > 2; fg: seq-text-col.seq-fg; }
+                                        ConnectStep {
+                                            label: "Start video";
+                                            step-state: root.conn-step == 3 ? 1 : 0;
+                                            fg: seq-text-col.seq-fg;
+                                            muted: seq-text-col.seq-kicker-fg;
+                                        }
+                                    }
+                                    if seq-text-col.hevc && root.connecting-detail != "" : Rectangle { height: 14px; }
+                                    if seq-text-col.hevc && root.connecting-detail != "" : Text {
                                         text: root.connecting-detail;
-                                        color: parent.seq-kicker-fg;
+                                        color: seq-text-col.seq-kicker-fg;
                                         font-size: Theme.text-sm;
                                         font-weight: 500;
                                         horizontal-alignment: center;
                                         wrap: word-wrap;
                                     }
 
-                                    if root.is-airplay-waiting : Text {
-                                        text: "Open Control Center on iPhone → Screen Mirroring → select 'iPhone Link'";
-                                        color: parent.seq-kicker-fg;
-                                        font-size: 13px;
-                                        font-weight: 500;
-                                        horizontal-alignment: center;
-                                        wrap: word-wrap;
+                                    // AirPlay: the three taps on the iPhone, as a numbered card
+                                    if root.is-airplay-waiting : Rectangle { height: 18px; }
+                                    if root.is-airplay-waiting : HorizontalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: min(seq-text-col.width, 272px);
+                                            height: ap-steps.preferred-height;
+                                            border-radius: 14px;
+                                            background: seq-text-col.on-dark ? #FFFFFF12 : #0000000A;
+                                            border-width: 1px;
+                                            border-color: seq-text-col.on-dark ? #FFFFFF1F : #00000014;
+                                            accessible-role: text;
+                                            accessible-label: "Open Control Center on iPhone → Screen Mirroring → select 'iPhone Link'";
+                                            ap-steps := VerticalLayout {
+                                                padding: 14px;
+                                                spacing: 11px;
+                                                for step[i] in ["Open Control Center on your iPhone", "Tap Screen Mirroring", "Choose iPhone Link"] : HorizontalLayout {
+                                                    spacing: 10px;
+                                                    Rectangle {
+                                                        y: (parent.height - self.height) / 2;
+                                                        width: 22px;
+                                                        height: 22px;
+                                                        border-radius: 11px;
+                                                        background: Theme.accent;
+                                                        Text {
+                                                            text: i + 1;
+                                                            color: #FFFFFF;
+                                                            font-size: 11px;
+                                                            font-weight: 700;
+                                                            horizontal-alignment: center;
+                                                            vertical-alignment: center;
+                                                        }
+                                                    }
+                                                    Text {
+                                                        horizontal-stretch: 1;
+                                                        text: step;
+                                                        color: seq-text-col.seq-fg;
+                                                        font-size: Theme.text-sm;
+                                                        font-weight: 500;
+                                                        vertical-alignment: center;
+                                                        wrap: word-wrap;
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
-
+                                    if root.is-airplay-waiting : Rectangle { height: 12px; }
                                     if root.is-airplay-waiting : Text {
-                                        text: root.device-model-name != "" ? root.device-model-name : "iPhone";
-                                        color: parent.seq-fg;
-                                        font-size: Theme.text-2xl;
-                                        font-weight: 600;
-                                        horizontal-alignment: center;
-                                        wrap: word-wrap;
-                                    }
-
-                                    if root.is-airplay-waiting : Text {
-                                        text: "View & Audio Only (No PC Control)";
-                                        color: parent.seq-kicker-fg;
+                                        text: "View and audio only. The PC can't control the iPhone over AirPlay.";
+                                        color: seq-text-col.seq-kicker-fg;
                                         font-size: Theme.text-xs;
                                         font-weight: 500;
                                         horizontal-alignment: center;
                                         wrap: word-wrap;
                                     }
 
+                                    if root.is-airplay-waiting-frame : Rectangle { height: 10px; }
                                     if root.is-airplay-waiting-frame : Text {
-                                        text: "Connected to AirPlay - Waiting for first frame...";
-                                        color: parent.seq-kicker-fg;
-                                        font-size: 13px;
+                                        text: "Waiting for the first frame...";
+                                        color: seq-text-col.seq-kicker-fg;
+                                        font-size: Theme.text-sm;
                                         font-weight: 500;
                                         horizontal-alignment: center;
                                         wrap: word-wrap;
                                     }
+                                }
+                            }
 
-                                    if root.is-airplay-waiting-frame : Text {
-                                        text: root.device-model-name != "" ? root.device-model-name : "iPhone";
-                                        color: parent.seq-fg;
-                                        font-size: Theme.text-2xl;
-                                        font-weight: 600;
-                                        horizontal-alignment: center;
-                                        wrap: word-wrap;
-                                    }
+                            // Hint pinned to the bottom of the canvas (HEVC only; needs room)
+                            if root.eff-sequoia-text-op > 0.005 && !root.is-airplay-waiting && !root.is-airplay-waiting-frame && parent.height >= 420px : HorizontalLayout {
+                                x: 0px;
+                                y: parent.height - 40px;
+                                width: parent.width;
+                                height: 20px;
+                                alignment: center;
+                                spacing: 6px;
+                                opacity: root.eff-sequoia-text-op;
+                                FluentIcon {
+                                    y: (parent.height - self.height) / 2;
+                                    name: "unlock";
+                                    icon-size: 12px;
+                                    icon-color: (root.has-last-frame-blur || root.dark-mode) ? #FFFFFF80 : #3A3A3C;
+                                }
+                                Text {
+                                    text: "Keep your iPhone unlocked";
+                                    color: (root.has-last-frame-blur || root.dark-mode) ? #FFFFFF80 : #3A3A3C;
+                                    font-size: Theme.text-xs;
+                                    vertical-alignment: center;
                                 }
                             }
                         }
@@ -1627,8 +1855,14 @@ export component MainWindow inherits Window {
                             property <length> phone-h: max(0px, min(self.dock-y - 28px, (self.width - 56px) / self.phone-aspect, 600px));
                             property <length> phone-w: self.phone-h * self.phone-aspect;
                             property <bool> phone-compact: self.phone-h < 360px;
+                            // Too narrow for text (landscape window): only the button stays.
+                            property <bool> phone-tiny: self.phone-w < 140px;
                             // Decided from the stage height alone (not the dock) to avoid a layout loop.
                             property <bool> phone-visible: self.height >= 380px && self.width >= 200px;
+                            // Error state: shown on the phone screen when it has room, else in the dock.
+                            property <bool> has-error: root.error-text != "";
+                            // From the stage size alone (like phone-visible) to keep the dock out of the loop.
+                            property <bool> error-on-phone: self.has-error && self.height >= 600px && self.width >= 240px;
 
                             // Click-away layer for the device picker
                             if root.home-picker-open : TouchArea {
@@ -1658,9 +1892,11 @@ export component MainWindow inherits Window {
                                     height: parent.height - 2 * parent.bezel;
                                     border-radius: parent.border-radius - parent.bezel;
                                     clip: true;
-                                    background: standby-stage.has-devices && root.device-ready
-                                        ? @linear-gradient(165deg, #1D3A63 0%, #13233D 45%, #2A1B3D 100%)
-                                        : @linear-gradient(165deg, #1C1C1F 0%, #141416 60%, #1B1820 100%);
+                                    background: standby-stage.has-error
+                                        ? @linear-gradient(165deg, #4A2129 0%, #2A1519 50%, #1B1820 100%)
+                                        : (standby-stage.has-devices && root.device-ready
+                                            ? @linear-gradient(165deg, #1D3A63 0%, #13233D 45%, #2A1B3D 100%)
+                                            : @linear-gradient(165deg, #1C1C1F 0%, #141416 60%, #1B1820 100%));
 
                                     VerticalLayout {
                                         padding-top: standby-stage.phone-compact ? 40px : 70px;
@@ -1670,14 +1906,15 @@ export component MainWindow inherits Window {
                                         spacing: 6px;
 
                                         if !standby-stage.phone-compact : Text {
-                                            text: !standby-stage.has-devices ? "iPhone Link"
-                                                : (root.device-ready ? "Ready to mirror" : "Not reachable");
-                                            color: #FFFFFFA6;
+                                            text: standby-stage.has-error ? "Couldn't connect"
+                                                : (!standby-stage.has-devices ? "iPhone Link"
+                                                    : (root.device-ready ? "Ready to mirror" : "Not reachable"));
+                                            color: standby-stage.has-error ? #FF9B9B : #FFFFFFA6;
                                             font-size: Theme.text-sm;
                                             font-weight: 500;
                                             horizontal-alignment: center;
                                         }
-                                        Text {
+                                        if !standby-stage.phone-tiny : Text {
                                             text: standby-stage.has-devices ? root.device-model-name : "Connect your iPhone";
                                             color: #FFFFFF;
                                             font-size: standby-stage.phone-compact ? Theme.text-lg + 1px : Theme.text-xl + 2px;
@@ -1701,9 +1938,9 @@ export component MainWindow inherits Window {
                                             drop-shadow-color: #00000080;
                                             animate background { duration: Theme.fast; easing: ease-out; }
                                             FluentIcon {
-                                                x: (parent.width - self.width) / 2 + parent.d * 0.04;
+                                                x: (parent.width - self.width) / 2 + (standby-stage.has-error ? 0px : parent.d * 0.04);
                                                 y: (parent.height - self.height) / 2;
-                                                name: "play";
+                                                name: standby-stage.has-error ? "refresh" : "play";
                                                 icon-size: parent.d * 0.34;
                                                 icon-color: #141414;
                                             }
@@ -1736,29 +1973,50 @@ export component MainWindow inherits Window {
                                         }
 
                                         Rectangle { height: standby-stage.phone-compact ? 4px : 10px; }
-                                        Text {
-                                            text: standby-stage.has-devices ? "Start mirroring"
-                                                : (root.transport-tab == "wifi" ? "Searching your network" : "Plug in a cable");
+                                        if !standby-stage.phone-tiny : Text {
+                                            text: standby-stage.has-devices && standby-stage.has-error ? "Try again"
+                                                : (standby-stage.has-devices ? "Start mirroring"
+                                                    : (root.transport-tab == "wifi" ? "Searching your network" : "Plug in a cable"));
                                             color: #FFFFFF;
                                             font-size: Theme.text-lg;
                                             font-weight: 600;
                                             horizontal-alignment: center;
                                         }
-                                        Text {
-                                            text: standby-stage.has-devices ? root.device-subtitle
-                                                : (root.transport-tab == "wifi"
-                                                    ? "Keep the iPhone unlocked and on the same Wi-Fi. Set up Wi-Fi once over USB first."
-                                                    : "Unlock the iPhone and tap Trust when it asks.");
-                                            color: #FFFFFF99;
+                                        if !standby-stage.phone-tiny : Text {
+                                            text: standby-stage.error-on-phone ? root.error-text
+                                                : (standby-stage.has-devices ? root.device-subtitle
+                                                    : (root.transport-tab == "wifi"
+                                                        ? "Keep the iPhone unlocked and on the same Wi-Fi. Set up Wi-Fi once over USB first."
+                                                        : "Unlock the iPhone and tap Trust when it asks."));
+                                            color: standby-stage.error-on-phone ? #FFFFFFC7 : #FFFFFF99;
                                             font-size: Theme.text-sm;
                                             horizontal-alignment: center;
                                             wrap: word-wrap;
+                                            overflow: elide;
+                                            max-height: standby-stage.error-on-phone ? 120px : 1000px;
                                         }
 
                                         Rectangle { vertical-stretch: 1; }
 
+                                        // Error actions: copy the log for support, or dismiss
+                                        if standby-stage.error-on-phone : HorizontalLayout {
+                                            alignment: center;
+                                            spacing: 8px;
+                                            PhoneGlassBtn {
+                                                icon: "copy";
+                                                label: root.fb-diag-copy-state != 0 && root.fb-diag-copy-text != ""
+                                                    ? root.fb-diag-copy-text : "Copy log";
+                                                clicked => { root.copy-diagnostic-log(); }
+                                            }
+                                            PhoneGlassBtn {
+                                                icon: "close";
+                                                label: "Dismiss";
+                                                clicked => { root.clear-error(); }
+                                            }
+                                        }
+
                                         // Link chips (from the "device hero" direction)
-                                        if !standby-stage.phone-compact && standby-stage.has-devices : HorizontalLayout {
+                                        if !standby-stage.phone-compact && standby-stage.has-devices && !standby-stage.error-on-phone : HorizontalLayout {
                                             alignment: center;
                                             for d in root.devices : HorizontalLayout {
                                                 spacing: 6px;
@@ -1903,8 +2161,8 @@ export component MainWindow inherits Window {
                                     padding: 10px;
                                     spacing: 8px;
 
-                                    // Error strip (no silent failures; one click copies the log)
-                                    if root.error-text != "" : Rectangle {
+                                    // Error strip when the phone is hidden or compact (no silent failures)
+                                    if standby-stage.has-error && !standby-stage.error-on-phone : Rectangle {
                                         border-radius: Theme.radius-lg;
                                         background: Theme.danger-soft;
                                         border-width: 1px;
@@ -1948,7 +2206,7 @@ export component MainWindow inherits Window {
                                             ActionBtn {
                                                 btn-height: 28px;
                                                 label-font-px: Theme.text-xs;
-                                                label: "Copy Diagnostic Log";
+                                                label: "Copy diagnostic log";
                                                 icon-name: "copy";
                                                 fb-state: root.fb-diag-copy-state;
                                                 fb-label: root.fb-diag-copy-text;
@@ -2096,11 +2354,6 @@ export component MainWindow inherits Window {
                             height: 72px;
                             enabled: root.chrome-hidden && root.first-frame-ready;
                         }
-                        Timer {
-                            interval: 1500ms;
-                            running: root.imm-linger && !root.imm-hover;
-                            triggered => { root.imm-linger = false; }
-                        }
 
                         // Top capsule: live status (drag handle) | mute, rotate, settings | window buttons
                         imm-top-ta := TouchArea {
@@ -2110,8 +2363,14 @@ export component MainWindow inherits Window {
                             height: 32px;
                             enabled: root.chrome-hidden;
                             visible: root.chrome-hidden;
-                            opacity: root.imm-capsules-shown ? 1.0 : 0.0;
-                            animate opacity { duration: Theme.normal; easing: ease-out; }
+                            opacity: 0.0;
+                            states [
+                                shown when root.imm-capsules-shown : {
+                                    opacity: 1.0;
+                                    in { animate opacity { duration: Theme.normal; easing: ease-out; } }
+                                    out { animate opacity { delay: 1500ms; duration: Theme.normal; easing: ease-in; } }
+                                }
+                            ]
                             Rectangle {
                                 border-radius: 16px;
                                 background: Theme.dark ? #161618D9 : #F5F5F6E6;
@@ -2221,8 +2480,14 @@ export component MainWindow inherits Window {
                             height: 40px;
                             enabled: root.chrome-hidden;
                             visible: root.chrome-hidden;
-                            opacity: root.imm-capsules-shown ? 1.0 : 0.0;
-                            animate opacity { duration: Theme.normal; easing: ease-out; }
+                            opacity: 0.0;
+                            states [
+                                shown when root.imm-capsules-shown : {
+                                    opacity: 1.0;
+                                    in { animate opacity { duration: Theme.normal; easing: ease-out; } }
+                                    out { animate opacity { delay: 1500ms; duration: Theme.normal; easing: ease-in; } }
+                                }
+                            ]
                             Rectangle {
                                 border-radius: 20px;
                                 background: Theme.dark ? #161618D9 : #F5F5F6E6;
