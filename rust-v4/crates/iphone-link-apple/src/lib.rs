@@ -9,6 +9,8 @@ pub mod hid;
 pub mod link;
 pub mod mirror;
 pub mod models;
+pub mod devtools;
+pub mod wda_agent;
 pub mod physical_stream;
 pub mod rp_wifi_tls;
 pub mod stream;

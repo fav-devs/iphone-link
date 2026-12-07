@@ -26,6 +26,12 @@ idevice = { version = "=0.1.68", path = "third_party/idevice", default-features 
     "house_arrest",
     "installation_proxy",
     "pair",
+    "core_device",
+    "syslog_relay",
+    "dvt",
+    "location_simulation",
+    "xctest",
+    "wda",
 ] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
 plist = { version = "1.7" }

@@ -2208,8 +2208,44 @@ impl tokio::io::AsyncWrite for CdTcpRw {
     }
 }
 
-struct CdTunnelRsdProvider {
+pub(crate) struct CdTunnelRsdProvider {
     router: Arc<CdTunnelRouter>,
+}
+
+/// RSD provider for the live mirroring session's tunnel (see `crate::devtools`).
+pub(crate) type LiveRsdProvider = CdTunnelRsdProvider;
+
+/// The live session's tunnel and RSD handshake, for the developer tools.
+static LIVE_RSD: Mutex<Option<(u64, Arc<CdTunnelRouter>, idevice::rsd::RsdHandshake)>> =
+    Mutex::new(None);
+
+/// A provider and handshake for the live mirroring session, if one is running.
+pub(crate) fn live_rsd() -> Option<(LiveRsdProvider, idevice::rsd::RsdHandshake)> {
+    let g = LIVE_RSD.lock().ok()?;
+    let (_, router, rsd) = g.as_ref()?;
+    if router.stop_pump.load(Ordering::Acquire) {
+        return None;
+    }
+    Some((
+        CdTunnelRsdProvider {
+            router: router.clone(),
+        },
+        rsd.clone(),
+    ))
+}
+
+/// Clears `LIVE_RSD` when the session that set it ends.
+struct LiveRsdGuard(u64);
+
+impl Drop for LiveRsdGuard {
+    fn drop(&mut self) {
+        if let Ok(mut g) = LIVE_RSD.lock() {
+            if g.as_ref().is_some_and(|(gen, _, _)| *gen == self.0) {
+                *g = None;
+                crate::devtools::on_session_end();
+            }
+        }
+    }
 }
 
 impl std::fmt::Debug for CdTunnelRsdProvider {
@@ -4865,6 +4901,12 @@ async fn run_physical_tunnel_display_async(
     if stop.load(Ordering::Relaxed) {
         return Ok(());
     }
+
+    // Publish the tunnel for the developer tools (apps, logs, screenshots...).
+    if let Ok(mut g) = LIVE_RSD.lock() {
+        *g = Some((session_gen, router.clone(), rsd_handshake_from_peer_info(&peer_info)));
+    }
+    let _live_rsd_guard = LiveRsdGuard(session_gen);
 
     if !gate_only {
         crate::diag_log::record(stream_diag_cat, &format!("DisplayService starting on port {disp_port}"));

@@ -258,6 +258,9 @@ pub struct OcrLineBox {
     pub min_y: f64,
     pub max_y: f64,
     pub height: f64,
+    /// Left and right edges of the line, in image pixels (0 when unknown).
+    pub min_x: f64,
+    pub max_x: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -1779,6 +1782,8 @@ mod winrt_com {
                     // Extract line bounding box via IOcrLine::get_Words (slot 6)
                     let mut min_y = f64::MAX;
                     let mut max_y = f64::MIN;
+                    let mut min_x = f64::MAX;
+                    let mut max_x = f64::MIN;
                     let mut words_vec: *mut c_void = ptr::null_mut();
                     let get_words: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
                         std::mem::transmute(*(*(ocr_line as *mut ComObj)).vtable.add(6));
@@ -1805,6 +1810,8 @@ mod winrt_com {
                                     if get_rect(word_obj, &mut rect) >= 0 && rect.height > 0.0 {
                                         min_y = min_y.min(rect.y as f64);
                                         max_y = max_y.max((rect.y + rect.height) as f64);
+                                        min_x = min_x.min(rect.x as f64);
+                                        max_x = max_x.max((rect.x + rect.width) as f64);
                                     }
                                 }
                             }
@@ -1817,11 +1824,17 @@ mod winrt_com {
                             min_y = (i as f64) * 28.0;
                             max_y = min_y + 20.0;
                         }
+                        if min_x == f64::MAX || max_x <= min_x {
+                            min_x = 0.0;
+                            max_x = 0.0;
+                        }
                         out_lines.push(OcrLineBox {
                             text: trimmed,
                             min_y,
                             max_y,
                             height: (max_y - min_y).max(1.0),
+                            min_x,
+                            max_x,
                         });
                     }
                 }
@@ -6107,11 +6120,11 @@ mod tests {
 
         // Check merge_line_lists + format_parsed_lines_to_text gap spacing
         let c1 = vec![
-            OcrLineBox { text: "diabadil<an".into(), min_y: 10.0, max_y: 30.0, height: 20.0 },
-            OcrLineBox { text: "Paragraf kedua".into(), min_y: 65.0, max_y: 85.0, height: 20.0 },
+            OcrLineBox { text: "diabadil<an".into(), min_y: 10.0, max_y: 30.0, height: 20.0, min_x: 0.0, max_x: 0.0 },
+            OcrLineBox { text: "Paragraf kedua".into(), min_y: 65.0, max_y: 85.0, height: 20.0, min_x: 0.0, max_x: 0.0 },
         ];
         let c2 = vec![
-            OcrLineBox { text: "diabadikan".into(), min_y: 10.0, max_y: 30.0, height: 20.0 },
+            OcrLineBox { text: "diabadikan".into(), min_y: 10.0, max_y: 30.0, height: 20.0, min_x: 0.0, max_x: 0.0 },
         ];
         let merged = merge_line_lists(&c1, &c2);
         let formatted = format_parsed_lines_to_text(&merged, false);

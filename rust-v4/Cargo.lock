@@ -2289,6 +2289,7 @@ dependencies = [
  "async-stream",
  "async_zip",
  "base64 0.22.1",
+ "bytes",
  "cbc",
  "chacha20poly1305",
  "chrono",
@@ -2368,7 +2369,7 @@ dependencies = [
  "byteorder-lite",
  "moxcms",
  "num-traits",
- "png",
+ "png 0.18.1",
  "zune-core",
  "zune-jpeg",
 ]
@@ -2474,6 +2475,7 @@ dependencies = [
  "iphone-link-apple",
  "iphone-link-audio",
  "iphone-link-video",
+ "png 0.17.16",
  "raw-window-handle",
  "serde_json",
  "slint",
@@ -2880,7 +2882,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
- "png",
+ "png 0.18.1",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
 ]
@@ -3672,6 +3674,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "82c39e020f2d8d361e91a434cfe26bc7c3e21ae54414379816d0110f3f7ca121"
 dependencies = [
  "plist",
+]
+
+[[package]]
+name = "png"
+version = "0.17.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82151a2fc869e011c153adc57cf2789ccb8d9906ce52c0b39a6b5697749d7526"
+dependencies = [
+ "bitflags 1.3.2",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
 ]
 
 [[package]]
@@ -4969,7 +4984,7 @@ dependencies = [
  "bytemuck",
  "cfg-if",
  "log",
- "png",
+ "png 0.18.1",
  "tiny-skia-path 0.12.0",
 ]
 

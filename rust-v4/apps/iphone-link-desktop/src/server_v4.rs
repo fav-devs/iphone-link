@@ -10262,6 +10262,11 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         .next()
         .unwrap_or("/");
 
+    // Agent harness: MCP server and /api/dev/* tools (loopback only).
+    if let Some(resp) = crate::agent_api::handle(req, req_clean_path) {
+        return resp;
+    }
+
     if (req.method == "GET" && (req_clean_path == "/c" || req_clean_path.starts_with("/c/")))
         || (req.method == "POST" && (req_clean_path == "/api/shortcut/push" || req_clean_path == "/api/clipboard/push"))
     {

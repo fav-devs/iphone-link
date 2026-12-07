@@ -21,6 +21,12 @@ idevice = { version = "=0.1.68", path = "../../third_party/idevice", default-fea
     "house_arrest",
     "installation_proxy",
     "pair",
+    "core_device",
+    "syslog_relay",
+    "dvt",
+    "location_simulation",
+    "xctest",
+    "wda",
 ] }
 iphone-link-audio = { path = "../iphone-link-audio" }
 iphone-link-video = { path = "../iphone-link-video" }
