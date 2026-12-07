@@ -26,7 +26,8 @@ pub use audio::{
     apply_live_audio_config, compute_airplay_audio_targets, get_airplay_audio_buffer_preset,
     get_airplay_audio_snapshot, get_airplay_audio_volume, is_airplay_audio_lipsync_enabled,
     is_airplay_audio_muted, mark_airplay_audio_inactive, reset_airplay_audio_stats,
-    set_airplay_audio_muted, AirPlayAudioJitterQueue, AirPlayAudioSnapshot, SmoothGainRamp,
+    coredevice_audio_to_pc, set_airplay_audio_muted, set_coredevice_audio_to_pc,
+    spawn_coredevice_audio_player, AirPlayAudioJitterQueue, AirPlayAudioSnapshot, SmoothGainRamp,
 };
 pub use identity::{AirPlayIdentity, DEFAULT_RECEIVER_NAME};
 pub use info::DEFAULT_PORT;

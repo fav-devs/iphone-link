@@ -924,6 +924,9 @@ impl AudioMirrorController {
                 _ => "pc",
             };
             self.audio_out = norm.to_string();
+            // USB / Wi-Fi mirroring asks the iPhone for its sound only when the
+            // output is this PC; Bluetooth and "iPhone" leave it on the device.
+            crate::airplay::set_coredevice_audio_to_pc(norm == "pc");
         }
         if let Some(vol) = volume {
             let clamped = vol.clamp(0, 100) as u8;

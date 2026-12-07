@@ -31,6 +31,8 @@ use crate::link::usbmux;
 use crate::mirror::{extend_seq, Picker};
 
 const RECEIVER_VIDEO_PORT: u16 = 50001;
+/// Where the iPhone sends screen audio RTP (AAC-ELD) during USB / Wi-Fi mirroring.
+const RECEIVER_AUDIO_PORT: u16 = 50003;
 const XPC_WRAPPER_MAGIC: u32 = 0x29B0_0B92;
 const XPC_PAYLOAD_MAGIC: u32 = 0x4213_3742;
 const XPC_PAYLOAD_PROTOCOL_VERSION: u32 = 5;
@@ -4171,6 +4173,91 @@ fn spawn_physical_hid_worker(
 /// Legacy default `session_id` (our SSRC) embedded inside the original Xcode offer template (`0x8D2E8101`).
 const OFFER_TEMPLATE_LOCAL_SSRC: u32 = 0x8D2E_8101;
 
+/// Asks the iPhone's DisplayService for the screen audio stream (AAC-ELD RTP to
+/// `RECEIVER_AUDIO_PORT`). Returns the RTCP target: (port, our SSRC, their SSRC).
+async fn start_coredevice_audio_stream(
+    disp_xpc: &mut XpcH2Session,
+    router: &CdTunnelRouter,
+    dev_id_str: &str,
+    sess_uuid_bytes: [u8; 16],
+) -> Result<(u16, u32, u32), String> {
+    let (_, inv_id_str) = new_random_uuid_bytes_and_str();
+    let (_, call_uuid_str) = new_random_uuid_bytes_and_str();
+    let offer = idevice::core_device::display_stream::build_screen_audio_offer(
+        &call_uuid_str,
+        &idevice::core_device::display_stream::CallInfoBlob::default(),
+    )
+    .map_err(|e| format!("audio offer: {e}"))?;
+    let req = XpcVal::Dict(vec![
+        ("CoreDevice.CoreDeviceDDIProtocolVersion".into(), XpcVal::Int64(2)),
+        (
+            "CoreDevice.coreDeviceVersion".into(),
+            XpcVal::Dict(vec![
+                (
+                    "components".into(),
+                    XpcVal::Array(vec![XpcVal::Uint64(629), XpcVal::Uint64(3)]),
+                ),
+                ("originalComponentsCount".into(), XpcVal::Int64(2)),
+                ("stringValue".into(), XpcVal::Str("629.3".into())),
+            ]),
+        ),
+        ("CoreDevice.deviceIdentifier".into(), XpcVal::Str(dev_id_str.to_string())),
+        (
+            "CoreDevice.featureIdentifier".into(),
+            XpcVal::Str("com.apple.coredevice.feature.startmediastream".into()),
+        ),
+        ("CoreDevice.action".into(), XpcVal::Dict(Vec::new())),
+        (
+            "CoreDevice.actionIdentifier".into(),
+            XpcVal::Str("com.apple.coredevice.action.mediastreamstart".into()),
+        ),
+        (
+            "CoreDevice.input".into(),
+            XpcVal::Dict(vec![
+                ("clientSupportedFeatures".into(), XpcVal::Uint64(140)),
+                ("direction".into(), XpcVal::Str("output".into())),
+                ("negotiatorOffer".into(), XpcVal::Data(offer)),
+                (
+                    "options".into(),
+                    XpcVal::Dict(vec![
+                        (
+                            "AVCMediaStreamNegotiatorAccessNetworkType".into(),
+                            XpcVal::Dict(vec![("int".into(), XpcVal::Int64(1))]),
+                        ),
+                        (
+                            "AVCMediaStreamNegotiatorTransportProtocolType".into(),
+                            XpcVal::Dict(vec![("int".into(), XpcVal::Int64(2))]),
+                        ),
+                        (
+                            "avcMediaStreamOptionClientSessionID".into(),
+                            XpcVal::Dict(vec![("uuid".into(), XpcVal::Uuid(sess_uuid_bytes))]),
+                        ),
+                    ]),
+                ),
+                ("receiverIP".into(), XpcVal::Str(router.src_str.clone())),
+                ("receiverPort".into(), XpcVal::Uint64(u64::from(RECEIVER_AUDIO_PORT))),
+                ("senderIP".into(), XpcVal::Str(router.dst_str.clone())),
+                ("timeout".into(), XpcVal::Uint64(20)),
+                ("type".into(), XpcVal::Str("audio".into())),
+            ]),
+        ),
+        ("CoreDevice.invocationIdentifier".into(), XpcVal::Str(inv_id_str)),
+    ]);
+    let ans = disp_xpc
+        .rpc_with_timeout(&req, true, Duration::from_secs(8))
+        .await?;
+    if let Some(err_obj) = ans.dict_get("CoreDevice.error") {
+        let msg = err_obj
+            .dict_get("userInfo")
+            .and_then(|u| u.dict_get("NSLocalizedDescription"))
+            .and_then(XpcVal::as_str)
+            .unwrap_or("rejected by the iPhone");
+        return Err(msg.to_string());
+    }
+    let (port, ours, theirs) = extract_rtcp_from_xpc_answer_with_default(&ans, 0);
+    Ok((port, ours, theirs))
+}
+
 fn extract_rtcp_from_xpc_answer_with_default(
     ans: &XpcVal,
     default_local_ssrc: u32,
@@ -4880,6 +4967,35 @@ async fn run_physical_tunnel_display_async(
     let (mut rtcp_port, ours_ssrc, mut theirs_ssrc) =
         extract_rtcp_from_xpc_answer_with_default(&ans, offer_session_id);
 
+    // Screen audio: a second media stream of type "audio" on the same
+    // DisplayService session. Sound is optional, so a refusal only logs.
+    let mut audio_tx: Option<mpsc::Sender<Vec<u8>>> = None;
+    let mut audio_rtcp: Option<(u16, u32, u32)> = None;
+    let audio_stop = Arc::new(AtomicBool::new(false));
+    struct AudioStopGuard(Arc<AtomicBool>);
+    impl Drop for AudioStopGuard {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+    let _audio_stop_guard = AudioStopGuard(audio_stop.clone());
+    if !gate_only && crate::airplay::coredevice_audio_to_pc() {
+        match start_coredevice_audio_stream(&mut disp_xpc, &router, &dev_id_str, sess_uuid_bytes).await {
+            Ok((port, ours, theirs)) => {
+                crate::diag_log::record(
+                    "audio",
+                    &format!("audio stream started (RTCP port {port}, ours 0x{ours:08x}, theirs 0x{theirs:08x})"),
+                );
+                audio_rtcp = Some((port, ours, theirs));
+                audio_tx = Some(crate::airplay::spawn_coredevice_audio_player(audio_stop.clone()));
+            }
+            Err(e) => crate::diag_log::record("audio", &format!("audio stream not started: {e}")),
+        }
+    }
+    let mut audio_highest_seq = 0u32;
+    let mut audio_sr: Option<(u32, Instant)> = None;
+    let mut audio_last_rr_at = Instant::now();
+
     let (hid_tx, hid_rx) = mpsc::channel::<PhysicalHidEnvelope>();
     if let Ok(mut g) = hid_tx_slot().lock() {
         *g = Some(hid_tx);
@@ -4978,6 +5094,37 @@ async fn run_physical_tunnel_display_async(
     while !stop.load(Ordering::Relaxed) && crate::mirror::current_live_session_gen() == session_gen {
         match udp_rx.recv_timeout(Duration::from_millis(80)) {
             Ok((sport, dport, data)) => {
+                if dport == RECEIVER_AUDIO_PORT {
+                    last_any_tunnel_rx_at = Instant::now();
+                    if is_rtcp(&data) {
+                        if let Some((ssrc, ntp_mid)) = parse_rtcp_sender_report(&data) {
+                            audio_sr = Some((ntp_mid, Instant::now()));
+                            if let Some(r) = audio_rtcp.as_mut() {
+                                if r.0 == 0 && sport != 0 {
+                                    r.0 = sport;
+                                }
+                                if r.2 == 0 {
+                                    r.2 = ssrc;
+                                }
+                            }
+                        }
+                    } else if let Some(pkt) = idevice::core_device::display_stream::RtpPacket::parse(&data) {
+                        audio_highest_seq = crate::mirror::extend_seq(audio_highest_seq, pkt.sequence_number);
+                        if let Some(r) = audio_rtcp.as_mut() {
+                            if r.2 == 0 {
+                                r.2 = pkt.ssrc;
+                            }
+                        }
+                        if !pkt.payload.is_empty() {
+                            if let Some(tx) = audio_tx.as_ref() {
+                                if tx.send(pkt.payload.to_vec()).is_err() {
+                                    audio_tx = None;
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if dport != RECEIVER_VIDEO_PORT {
                     continue;
                 }
@@ -5188,6 +5335,28 @@ async fn run_physical_tunnel_display_async(
             }
             if let Some(ref mut ctrl) = rp_control {
                 let _ = crate::rp_wifi_tls::drain_rp_control_nonblocking(ctrl);
+            }
+        }
+
+        // Audio keepalive: the same RR + empty-CNAME SDES every second, or
+        // AVConference ends the audio stream after its 20 s RTCP timeout.
+        if let Some((a_port, a_ours, a_theirs)) = audio_rtcp {
+            if a_port > 0 && a_theirs != 0 && audio_last_rr_at.elapsed() >= Duration::from_millis(1000) {
+                audio_last_rr_at = Instant::now();
+                let (lsr, dlsr) = audio_sr
+                    .map(|(mid, at)| (mid, (at.elapsed().as_secs_f64() * 65536.0).min(u32::MAX as f64) as u32))
+                    .unwrap_or((0, 0));
+                let block = ReportBlock {
+                    source_ssrc: a_theirs,
+                    fraction_lost: 0,
+                    cumulative_lost: 0,
+                    highest_seq: audio_highest_seq,
+                    jitter: 0,
+                    lsr,
+                    dlsr,
+                };
+                let pkt = build_rtcp_rr_sdes_remb(a_ours, block, "", 0);
+                router.send_udp(RECEIVER_AUDIO_PORT, a_port, &pkt);
             }
         }
 

@@ -1703,3 +1703,205 @@ pub fn spawn_airplay_audio_worker(
         })?;
     Ok((data_port, ctrl_port, handle))
 }
+
+// ============================================================================
+// CoreDevice screen audio (USB / Wi-Fi mirroring, iOS 27+)
+// ============================================================================
+
+/// AAC-ELD, 48 kHz stereo, 480-sample frames: the CoreDevice screen audio format.
+#[cfg(windows)]
+const ASC_AAC_ELD_48K: [u8; 4] = [0xF8, 0xE6, 0x50, 0x00];
+const COREDEVICE_AUDIO_RATE: u32 = 48_000;
+
+static COREDEVICE_AUDIO_TO_PC: AtomicBool = AtomicBool::new(true);
+
+/// Whether USB / Wi-Fi mirroring asks the iPhone for its sound (Audio output
+/// set to this PC). When off, the sound stays on the iPhone.
+pub fn set_coredevice_audio_to_pc(enabled: bool) {
+    COREDEVICE_AUDIO_TO_PC.store(enabled, Ordering::Relaxed);
+}
+
+pub fn coredevice_audio_to_pc() -> bool {
+    COREDEVICE_AUDIO_TO_PC.load(Ordering::Relaxed)
+}
+
+/// Splits an RFC 3640 (`mpeg4-generic`) payload into its access units, if the
+/// AU-header section is consistent with the payload length.
+fn split_rfc3640_access_units(payload: &[u8]) -> Option<Vec<&[u8]>> {
+    if payload.len() < 4 {
+        return None;
+    }
+    let header_bits = u16::from_be_bytes([payload[0], payload[1]]) as usize;
+    if header_bits == 0 || header_bits % 16 != 0 {
+        return None;
+    }
+    let header_bytes = header_bits / 8;
+    if 2 + header_bytes > payload.len() {
+        return None;
+    }
+    let mut data = &payload[2 + header_bytes..];
+    let mut out = Vec::new();
+    for h in payload[2..2 + header_bytes].chunks_exact(2) {
+        let size = (u16::from_be_bytes([h[0], h[1]]) >> 3) as usize;
+        if size == 0 || size > data.len() {
+            return None;
+        }
+        out.push(&data[..size]);
+        data = &data[size..];
+    }
+    if !data.is_empty() {
+        return None;
+    }
+    Some(out)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CdAudioFraming {
+    Unknown,
+    Raw,
+    Rfc3640,
+}
+
+/// Starts the player for CoreDevice screen audio. Send each RTP payload to the
+/// returned sender; the thread decodes it (AAC-ELD via `zlaac.dll`) and plays
+/// it on the default output. It ends when `stop` is set or the sender drops.
+pub fn spawn_coredevice_audio_player(stop: Arc<AtomicBool>) -> std::sync::mpsc::Sender<Vec<u8>> {
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    let _ = std::thread::Builder::new()
+        .name("coredevice-audio-play".into())
+        .spawn(move || {
+            let _timer_res = ScopedTimerResolution::new(1);
+            #[cfg(windows)]
+            let mut decoder: Option<ZlAacHandle> = None;
+            #[cfg(windows)]
+            let mut decoder_tried = false;
+            let mut player: Option<WaveOutPlayer> = None;
+            let mut framing = CdAudioFraming::Unknown;
+            let mut packets: u64 = 0;
+            let mut decoded: u64 = 0;
+            let mut errors: u64 = 0;
+            if let Ok(mut st) = audio_state().lock() {
+                st.active = true;
+                st.codec = Some("AAC-ELD 48 kHz (USB)".to_string());
+                st.sample_rate = COREDEVICE_AUDIO_RATE;
+                st.decoded_packets = 0;
+                st.played_samples = 0;
+                st.decode_errors = 0;
+            }
+            while !stop.load(Ordering::Relaxed) {
+                if let Some(ref mut p) = player {
+                    p.sync_mute();
+                    let (played, dropped, buf_ms, t_ms) = p.tick();
+                    publish_audio_playback_progress(played, dropped, buf_ms, t_ms);
+                }
+                let payload = match rx.recv_timeout(Duration::from_millis(5)) {
+                    Ok(p) => p,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                };
+                packets += 1;
+                if packets == 1 {
+                    let head: String = payload.iter().take(8).map(|b| format!("{b:02x}")).collect();
+                    crate::diag_log::record(
+                        "audio",
+                        &format!("first audio packet ({} bytes, starts {head})", payload.len()),
+                    );
+                }
+                #[cfg(windows)]
+                {
+                    if !decoder_tried {
+                        decoder_tried = true;
+                        match ZlAacHandle::open(&ASC_AAC_ELD_48K, COREDEVICE_AUDIO_RATE, COREDEVICE_AUDIO_RATE) {
+                            Ok(d) => decoder = Some(d),
+                            Err(e) => crate::diag_log::record("audio", &format!("decoder failed to open: {e}")),
+                        }
+                    }
+                    let Some(ref mut dec) = decoder else {
+                        continue;
+                    };
+                    // The first packets decide whether the payload is a bare
+                    // access unit or carries RFC 3640 AU headers.
+                    let units: Vec<&[u8]> = match framing {
+                        CdAudioFraming::Rfc3640 => {
+                            split_rfc3640_access_units(&payload).unwrap_or_else(|| vec![&payload[..]])
+                        }
+                        CdAudioFraming::Raw => vec![&payload[..]],
+                        CdAudioFraming::Unknown => match split_rfc3640_access_units(&payload) {
+                            Some(aus) => {
+                                framing = CdAudioFraming::Rfc3640;
+                                aus
+                            }
+                            None => {
+                                framing = CdAudioFraming::Raw;
+                                vec![&payload[..]]
+                            }
+                        },
+                    };
+                    if packets == 1 {
+                        crate::diag_log::record("audio", &format!("audio framing: {framing:?}"));
+                    }
+                    for au in units {
+                        match dec.decode(au) {
+                            Ok(pcm) if !pcm.is_empty() => {
+                                decoded += 1;
+                                if decoded == 1 {
+                                    crate::diag_log::record(
+                                        "audio",
+                                        &format!("first audio decoded ({} samples); playing on the PC", pcm.len()),
+                                    );
+                                }
+                                let p = player.get_or_insert_with(|| WaveOutPlayer::open(COREDEVICE_AUDIO_RATE));
+                                let (played, dropped, buf_ms, t_ms) = p.push_samples(pcm);
+                                publish_audio_playback_progress(played, dropped, buf_ms, t_ms);
+                                if let Ok(mut st) = audio_state().lock() {
+                                    st.decoded_packets = decoded;
+                                }
+                            }
+                            Ok(_) => {}
+                            Err(e) => {
+                                errors += 1;
+                                if let Ok(mut st) = audio_state().lock() {
+                                    st.decode_errors = errors;
+                                }
+                                if matches!(errors, 1 | 50 | 500) {
+                                    crate::diag_log::record(
+                                        "audio",
+                                        &format!("decode error #{errors} ({framing:?}, {} bytes): {e}", au.len()),
+                                    );
+                                }
+                                // A bare-AU guess that never decodes: try RFC 3640.
+                                if framing == CdAudioFraming::Raw && decoded == 0 && errors == 10 {
+                                    framing = CdAudioFraming::Unknown;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            drop(player);
+            mark_airplay_audio_inactive();
+            crate::diag_log::record(
+                "audio",
+                &format!("audio stopped (packets {packets}, decoded {decoded}, errors {errors})"),
+            );
+        });
+    tx
+}
+
+#[cfg(test)]
+mod coredevice_audio_tests {
+    use super::split_rfc3640_access_units;
+
+    #[test]
+    fn splits_rfc3640_payload() {
+        // 16 header bits: one AU of 3 bytes (size 3 << 3 = 0x0018).
+        let p = [0x00, 0x10, 0x00, 0x18, 1, 2, 3];
+        assert_eq!(split_rfc3640_access_units(&p), Some(vec![&[1u8, 2, 3][..]]));
+    }
+
+    #[test]
+    fn rejects_bare_access_unit() {
+        let p = [0x4a, 0x13, 0x22, 0x91, 0x10, 0x00, 0x77];
+        assert_eq!(split_rfc3640_access_units(&p), None);
+    }
+}
