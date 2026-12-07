@@ -26,12 +26,16 @@ pub const HEVC_NAL_VPS: u8 = 32;
 pub const HEVC_NAL_SPS: u8 = 33;
 pub const HEVC_NAL_PPS: u8 = 34;
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lpLibFileName: *const u16) -> *mut c_void;
     fn GetProcAddress(hModule: *mut c_void, lpProcName: *const u8) -> *const c_void;
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
 }
+
+#[cfg(not(windows))]
+use crate::non_windows::{FreeLibrary, GetProcAddress, LoadLibraryW};
 
 type FnMFStartup = unsafe extern "system" fn(u32, u32) -> i32;
 type FnMFShutdown = unsafe extern "system" fn() -> i32;
@@ -943,10 +947,14 @@ impl HevcPipelineConfig {
 // STAGE 262 — PILLAR 2: Unified Real COM LiveMfVideoDecoder (HEVC & H.264)
 // ============================================================================
 
+#[cfg(windows)]
 #[link(name = "ole32")]
 extern "system" {
     fn CoTaskMemFree(pv: *mut c_void);
 }
+
+#[cfg(not(windows))]
+use crate::non_windows::CoTaskMemFree;
 
 // Media Foundation COM IIDs & Attribute GUIDs
 const IID_IMF_TRANSFORM: Guid = Guid {

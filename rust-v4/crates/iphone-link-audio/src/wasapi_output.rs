@@ -1,10 +1,16 @@
 //! WASAPI output configuration and MMCSS Pro Audio probe for low-latency EcoQoS bypass.
 
 use std::ffi::c_void;
+#[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
+#[cfg(windows)]
 use std::path::Path;
 use crate::ZeroDoubleAudioController;
 
+#[cfg(not(windows))]
+use crate::no_win_loader::{FreeLibrary, GetProcAddress, LoadLibraryW};
+
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lpLibFileName: *const u16) -> *mut c_void;
@@ -169,12 +175,18 @@ fn format_hr(prefix: &str, hr: i32) -> String {
     format!("{}: HRESULT=0x{:08X}", prefix, hr as u32)
 }
 
+#[cfg(windows)]
 fn to_wide(s: &str) -> Vec<u16> {
     Path::new(s)
         .as_os_str()
         .encode_wide()
         .chain(std::iter::once(0))
         .collect()
+}
+
+#[cfg(not(windows))]
+fn to_wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// Result of probing WASAPI and MMCSS Pro Audio thread priority.

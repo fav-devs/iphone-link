@@ -2452,11 +2452,13 @@ dependencies = [
 name = "iphone-link-apple"
 version = "5.0.2"
 dependencies = [
+ "aes",
  "base64 0.22.1",
  "idevice",
  "iphone-link-audio",
  "iphone-link-video",
  "plist",
+ "ring",
  "serde",
  "serde_json",
  "tokio",

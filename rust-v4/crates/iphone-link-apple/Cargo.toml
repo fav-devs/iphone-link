@@ -37,3 +37,9 @@ serde_json = { version = "1.0" }
 tracing = { version = "0.1" }
 base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
+
+# Off Windows, `win_cng` (Windows CNG crypto) is replaced by `ring` + the RustCrypto
+# AES block cipher. Both are already in the lockfile through `idevice`.
+[target.'cfg(not(windows))'.dependencies]
+ring = "0.17"
+aes = "0.8"

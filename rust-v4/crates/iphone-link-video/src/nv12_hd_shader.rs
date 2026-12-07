@@ -10,12 +10,16 @@ use crate::d3d11_context::{
     D3D11_USAGE_DYNAMIC,
 };
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lpLibFileName: *const u16) -> *mut c_void;
     fn GetProcAddress(hModule: *mut c_void, lpProcName: *const u8) -> *const c_void;
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
 }
+
+#[cfg(not(windows))]
+use crate::non_windows::{FreeLibrary, GetProcAddress, LoadLibraryW};
 
 const D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST: u32 = 4;
 const D3D11_FILTER_MIN_MAG_MIP_LINEAR: u32 = 21;

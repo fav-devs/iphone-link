@@ -9,4 +9,7 @@ pub mod nv12_hd_shader;
 pub mod shader_glass;
 pub mod video_hwnd;
 
+#[cfg(not(windows))]
+mod non_windows;
+
 pub use video_hwnd::{StageKeyCallback, StageKeyEvent, StagePointerCallback, StagePointerEvent};
