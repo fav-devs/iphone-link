@@ -51,7 +51,7 @@ _UPDATE_STATE: dict[str, Any] = {
     "protectedFiles": list(PROTECTED_CONFIG_FILENAMES),
     "progress": 0,
     "status": "up_to_date",  # up_to_date | checking | update_available | downloading | extracting | ready_to_restart | failed
-    "message": "iPhone Link sudah versi terbaru.",
+    "message": "iPhone Link is up to date.",
     "error": None,
 }
 
@@ -154,7 +154,7 @@ def _build_up_to_date_response(
     error_detail: str | None = None,
 ) -> dict[str, Any]:
     """Update shared state and return a clean HTTP-200 up-to-date payload."""
-    msg = "iPhone Link sudah versi terbaru."
+    msg = "iPhone Link is up to date."
     with _STATE_LOCK:
         _UPDATE_STATE["checking"] = False
         _UPDATE_STATE["updateAvailable"] = False
@@ -223,7 +223,7 @@ def check_for_updates(
         _UPDATE_STATE["checking"] = True
         _UPDATE_STATE["channel"] = active_channel
         _UPDATE_STATE["status"] = "checking"
-        _UPDATE_STATE["message"] = "Memeriksa pembaruan..."
+        _UPDATE_STATE["message"] = "Checking for updates..."
 
     raw_releases: list[dict] = []
     if mock_releases is not None:
@@ -309,7 +309,7 @@ def check_for_updates(
         if len(release_notes) > 400:
             release_notes = release_notes[:397] + "..."
 
-        msg = f"Tersedia pembaruan: iPhone Link v{clean_version}"
+        msg = f"Update available: iPhone Link v{clean_version}"
         with _STATE_LOCK:
             _UPDATE_STATE["checking"] = False
             _UPDATE_STATE["updateAvailable"] = True
@@ -367,7 +367,7 @@ def _download_and_extract_worker(
         with _STATE_LOCK:
             _UPDATE_STATE["status"] = "downloading"
             _UPDATE_STATE["progress"] = 5
-            _UPDATE_STATE["message"] = f"Mengunduh iPhone Link v{target_version}..."
+            _UPDATE_STATE["message"] = f"Downloading iPhone Link v{target_version}..."
 
         # Download with progress tracking
         req = urllib.request.Request(
@@ -399,14 +399,14 @@ def _download_and_extract_worker(
             except OSError:
                 pass
             raise ValueError(
-                f"Verifikasi SHA-256 paket pembaruan gagal (expected={expected_sha256}, actual={actual_sha256})"
+                f"SHA-256 verification of the update package failed (expected={expected_sha256}, actual={actual_sha256})"
             )
 
         with _STATE_LOCK:
             _UPDATE_STATE["verifiedSha256"] = actual_sha256
             _UPDATE_STATE["status"] = "extracting"
             _UPDATE_STATE["progress"] = 85
-            _UPDATE_STATE["message"] = "Mengekstrak berkas pembaruan..."
+            _UPDATE_STATE["message"] = "Extracting update files..."
 
         # Extract archive
         extracted_dir = staging_dir / "extracted"
@@ -461,7 +461,7 @@ if (Test-Path $exePath) {
         with _STATE_LOCK:
             _UPDATE_STATE["status"] = "ready_to_restart"
             _UPDATE_STATE["progress"] = 100
-            _UPDATE_STATE["message"] = "Pembaruan siap dipasang. Memulai ulang aplikasi..."
+            _UPDATE_STATE["message"] = "Update ready to install. Restarting the app..."
 
         # Launch detached PowerShell updater
         if sys.platform == "win32":
@@ -483,7 +483,7 @@ if (Test-Path $exePath) {
         with _STATE_LOCK:
             _UPDATE_STATE["status"] = "failed"
             _UPDATE_STATE["error"] = str(e)
-            _UPDATE_STATE["message"] = f"Gagal mengunduh pembaruan: {e}"
+            _UPDATE_STATE["message"] = f"Failed to download update: {e}"
 
 
 def start_download_and_apply_update(
@@ -493,11 +493,11 @@ def start_download_and_apply_update(
 ) -> dict[str, Any]:
     """Initiate update download and staging in a non-blocking background thread."""
     if not download_url:
-        return {"ok": False, "message": "URL unduhan pembaruan tidak ditemukan."}
+        return {"ok": False, "message": "Update download URL not found."}
 
     with _STATE_LOCK:
         if _UPDATE_STATE.get("status") in ("downloading", "extracting"):
-            return {"ok": False, "message": "Proses unduhan sedang berjalan."}
+            return {"ok": False, "message": "A download is already in progress."}
 
     worker = threading.Thread(
         target=_download_and_extract_worker,
@@ -505,7 +505,7 @@ def start_download_and_apply_update(
         daemon=True,
     )
     worker.start()
-    return {"ok": True, "message": "Mengunduh pembaruan di latar belakang..."}
+    return {"ok": True, "message": "Downloading update in the background..."}
 
 
 def get_update_status() -> dict[str, Any]:

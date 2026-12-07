@@ -19,7 +19,7 @@ def get_app_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
-# Tahap 58: Prefer native C extensions (pylzss / lzfse .pyd) at all times.
+# Stage 58: Prefer native C extensions (pylzss / lzfse .pyd) at all times.
 # Only append pure-Python _shims at the very end of sys.path if native C import genuinely raises ImportError.
 try:
     import lzfse as _native_lzfse  # noqa: F401

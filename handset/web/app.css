@@ -1,5 +1,5 @@
 /* ======================================================================
-   Tahap 94: Compositor GPU Layer Isolation & Containment
+   Stage 94: Compositor GPU Layer Isolation & Containment
    Prevents 60fps video redraws on the left from repainting Side Drawer blurs
    ====================================================================== */
 #phone-screen,
@@ -347,7 +347,7 @@ button {
   transition: background 0.15s, transform 0.1s;
 }
 
-/* 2. Main Horizontal Flex Container (Display Kiri + Drawer Kanan) */
+/* 2. Main Horizontal Flex Container (Display Left + Drawer Right) */
 .main-body {
   display: flex;
   flex-direction: row;
@@ -401,7 +401,7 @@ button {
   box-shadow: none !important;
 }
 
-/* Tahap 71 & 73: Eliminasi Total Black Bar Bawah pada Mode Normal Auto-Fit (Terbatas di Window Normal < 1220px) */
+/* Stage 71 & 73: Eliminate Bottom Black Bar Entirely in Normal Auto-Fit Mode (Limited to Normal Window < 1220px) */
 @media (max-width: 1219px) {
   .app:not(.is-fullsize) .main-body,
   .app:not(.is-fullsize) .display-col,
@@ -423,7 +423,7 @@ button {
   }
 }
 
-/* Saat Side Drawer terbuka di jendela Portrait non-fullsize, kunci lebar kolom display pada lebar rasio aktif iPhone */
+/* When the Side Drawer is open in a non-fullsize Portrait window, lock the display column width to the active iPhone aspect width */
 .app:not(.is-landscape):not(.is-fullsize) .main-body:has(.side-drawer:not([hidden])) .display-col,
 .app:not(.is-landscape):not(.is-fullsize) .main-body:has(.side-drawer.open) .display-col,
 .app:not(.is-landscape):not(.is-fullsize).drawer-open .display-col {
@@ -667,7 +667,7 @@ iframe[hidden],
   opacity: 1;
 }
 
-/* 5. Side Drawer Settings (Sebelah Kanan, Tidak Menutupi Layar Video) */
+/* 5. Side Drawer Settings (Right Side, Does Not Cover the Video Screen) */
 .side-drawer {
   width: 360px;
   min-width: 360px;
@@ -1206,7 +1206,7 @@ iframe[hidden],
   color: #fff !important;
 }
 
-/* Tahap 96: Visual QR Bridge Row & Setup Guide Box */
+/* Stage 96: Visual QR Bridge Row & Setup Guide Box */
 .qr-bridge-row {
   display: flex;
   gap: 6px;
@@ -1730,7 +1730,7 @@ iframe[hidden],
   justify-content: center !important;
 }
 
-/* Tahap 47 - Stealth Dim Mode & Lock/Wake UI */
+/* Stage 47 - Stealth Dim Mode & Lock/Wake UI */
 .panel-screen-stealth {
   padding: 10px 12px;
   margin-bottom: 2px;
@@ -1795,7 +1795,7 @@ iframe[hidden],
 }
 
 /* ====================================================================== */
-/* Tahap 49 - Horizontal / Landscape Gaming & Viewing Mode */
+/* Stage 49 - Horizontal / Landscape Gaming & Viewing Mode */
 /* ====================================================================== */
 
 .icon-btn.active,
@@ -1867,7 +1867,7 @@ iframe[hidden],
   aspect-ratio: 19.5 / 9 !important;
 }
 
-/* 2. Mode Landscape Full Screen / Maximize Monitor (Tahap 71) */
+/* 2. Mode Landscape Full Screen / Maximize Monitor (Stage 71) */
 .app.is-landscape.is-fullsize .workspace,
 .app.is-landscape.is-fullsize .stage {
   width: 100vw !important;
@@ -1905,7 +1905,7 @@ iframe[hidden],
 }
 
 /* ====================================================================== */
-/* Tahap 49 V2 / 51: Responsive Compact Top Bar for Narrow Portrait Window */
+/* Stage 49 V2 / 51: Responsive Compact Top Bar for Narrow Portrait Window */
 /* ====================================================================== */
 .brand,
 .app-title-area {
@@ -1948,7 +1948,7 @@ iframe[hidden],
   white-space: nowrap;
 }
 
-/* Tahap 128: Saat window dalam mode Portrait sempit (default): sembunyikan brand-title & teks label Restart/Stop */
+/* Stage 128: In narrow Portrait window mode (default): hide brand-title & Restart/Stop label text */
 .app:not(.drawer-open):not(.is-landscape):not(.is-fullsize) .brand-title {
   display: none !important;
 }
@@ -2060,7 +2060,7 @@ iframe[hidden],
   box-sizing: border-box !important;
 }
 
-/* Fallback media query saat window sempit (<= 520px) */
+/* Fallback media query for narrow windows (<= 520px) */
 @media (max-width: 520px) {
   .app:not(.drawer-open) .brand-title {
     display: none !important;
@@ -2128,7 +2128,7 @@ iframe[hidden],
   }
 }
 
-/* Ketika Side Drawer terbuka, mode Landscape, atau Full Screen: tampilkan kembali dengan lega */
+/* When the Side Drawer is open, in Landscape mode, or Full Screen: show again with room to spare */
 .app.drawer-open .brand-title,
 .app.is-landscape .brand-title,
 .app.is-fullsize .brand-title,
@@ -2170,7 +2170,7 @@ iframe[hidden],
 }
 
 /* ======================================================================
-   Tahap 129: Consistent 1:1 Rotate Icon SVG Size & Anti-Shrink Enforcement
+   Stage 129: Consistent 1:1 Rotate Icon SVG Size & Anti-Shrink Enforcement
    Guarantees that #btn-rotate-landscape svg is 15x15px in both closed (346px)
    and open (706px) drawer states, matching the settings gear icon perfectly.
    ====================================================================== */
@@ -2213,7 +2213,7 @@ iframe[hidden],
 }
 
 /* ======================================================================
-   Tahap 52: Privacy PIN Wiper & Saweria Support Button
+   Stage 52: Privacy PIN Wiper & Saweria Support Button
    ====================================================================== */
 .btn-wipe-privacy {
   border: 1px solid rgba(239, 68, 68, 0.45) !important;
@@ -2265,7 +2265,7 @@ iframe[hidden],
 }
 
 /* ======================================================================
-   Tahap 52 V2: Drawer Footer Credits High-Contrast (Light & Dark Mode)
+   Stage 52 V2: Drawer Footer Credits High-Contrast (Light & Dark Mode)
    ====================================================================== */
 .drawer-footer-credits {
   border-top: 1px solid var(--line);
@@ -2354,7 +2354,7 @@ iframe[hidden],
 }
 
 /* ======================================================================
-   TAHAP 68 - TRUE REAL-TIME DESKTOP PARALLAX BLUR & 3D LIQUID GLASS
+   STAGE 68 - TRUE REAL-TIME DESKTOP PARALLAX BLUR & 3D LIQUID GLASS
    ====================================================================== */
 
 :root {
@@ -2465,7 +2465,7 @@ body {
   color: #0f172a !important;
 }
 
-/* Tahap 125: label tombol (Fluent icon + .btn-label) mewarisi warna tombol di Light Mode */
+/* Stage 125: button labels (Fluent icon + .btn-label) inherit the button color in Light Mode */
 [data-theme="light"] button .btn-label,
 .app[data-theme="light"] button .btn-label,
 [data-theme="light"] a .btn-label,
@@ -2514,7 +2514,7 @@ body {
 }
 
 /* 3. 3D Liquid Glass Cards (kotikotprojects/pyqt-liquidglass) */
-/* Tahap 94: Single-layer compositing - child cards use translucent fill without nested backdrop-filter */
+/* Stage 94: Single-layer compositing - child cards use translucent fill without nested backdrop-filter */
 .side-drawer section,
 .side-drawer .card,
 .side-drawer .control-group,
@@ -2580,7 +2580,7 @@ body {
 }
 
 
-/* Tahap 69: Strict Stop Button Visibility Guard & Rotate Mode Badge */
+/* Stage 69: Strict Stop Button Visibility Guard & Rotate Mode Badge */
 #stop-screen[hidden],
 #stop-screen.is-hidden {
   display: none !important;
@@ -2636,7 +2636,7 @@ body {
   border-color: rgba(0, 102, 204, 0.40);
 }
 
-/* Tahap 71: Media Query Pengaman Lebar Sempit (<= 500px) */
+/* Stage 71: Narrow-Width Safety Media Query (<= 500px) */
 @media (max-width: 500px) {
   .app-bar {
     padding: 0 6px !important;
@@ -2662,7 +2662,7 @@ body {
   }
 }
 
-/* Tahap 80: Completely eliminate floating toast notifications for 100% clean display */
+/* Stage 80: Completely eliminate floating toast notifications for 100% clean display */
 .toast-notification,
 .rotate-toast,
 #rotate-toast,
@@ -2673,7 +2673,7 @@ body {
   pointer-events: none !important;
 }
 
-/* === TAHAP 74: EXACT NON-CROPPED FULL-SIZE PORTRAIT & LANDSCAPE GEOMETRY === */
+/* === STAGE 74: EXACT NON-CROPPED FULL-SIZE PORTRAIT & LANDSCAPE GEOMETRY === */
 .app.is-fullsize .app-bar .brand-title,
 .app.is-fullsize #restart-screen .btn-label,
 .app.is-fullsize #stop-screen .btn-label {
@@ -2697,7 +2697,7 @@ body {
   z-index: 20 !important;
 }
 
-/* .main-body dan .display-col menampung .workspace + .quick-nav (44px), jadi tingginya WAJIB calc(100vh - 38px)! */
+/* .main-body and .display-col contain .workspace + .quick-nav (44px), so their height MUST be calc(100vh - 38px)! */
 .app.is-fullsize .main-body {
   display: flex !important;
   flex-direction: row !important;
@@ -2721,7 +2721,7 @@ body {
   overflow: hidden !important;
 }
 
-/* .workspace, .stage, dan #phone-shell berada di atas .quick-nav (44px), jadi tingginya tepat calc(100vh - 82px)! */
+/* .workspace, .stage, and #phone-shell sit above .quick-nav (44px), so their height is exactly calc(100vh - 82px)! */
 .app.is-fullsize .workspace,
 .app.is-fullsize .stage,
 .app.is-fullsize #phone-shell {
@@ -2747,7 +2747,7 @@ body {
   z-index: 20 !important;
 }
 
-/* Portrait Full Size: Pas 100% di dalam panggung calc(100vh - 82px) seperti Foto Tahap 70 tanpa memotong Dynamic Island! */
+/* Portrait Full Size: Fits 100% inside the calc(100vh - 82px) stage like the Stage 70 photo without clipping the Dynamic Island! */
 .app.is-fullsize:not(.is-landscape) #phone-screen {
   height: calc(100vh - 84px) !important;
   max-height: calc(100vh - 84px) !important;
@@ -2764,7 +2764,7 @@ body {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Landscape Full Size: Proporsional Widescreen */
+/* Landscape Full Size: Proportional Widescreen */
 .app.is-fullsize.is-landscape #phone-screen {
   height: calc(100vh - 82px) !important;
   max-height: calc(100vh - 82px) !important;
@@ -2798,7 +2798,7 @@ body {
   display: block !important;
 }
 
-/* Terapkan rumus identik pada @media (min-width: 1220px): */
+/* Apply the identical formula in @media (min-width: 1220px): */
 @media (min-width: 1220px) {
   .app:not(.has-custom-size):not(.is-ipad) .app-bar .brand-title,
   .app:not(.has-custom-size):not(.is-ipad) #restart-screen .btn-label,
@@ -2907,7 +2907,7 @@ body {
 }
 
 /* ======================================================================
-   Tahap 125: Fluent UI System Icons (SVG) di Side Drawer
+   Stage 125: Fluent UI System Icons (SVG) in Side Drawer
    ====================================================================== */
 .fluent-icon {
   flex: 0 0 auto;
@@ -2973,7 +2973,7 @@ body {
 }
 
 /* ======================================================================
-   Tahap 125: Native 8-Direction Resize Handles (Frameless Window)
+   Stage 125: Native 8-Direction Resize Handles (Frameless Window)
    ====================================================================== */
 .win-resize-handle {
   position: fixed;
@@ -2999,7 +2999,7 @@ body:has(.app.is-fullsize) .win-resize-handle {
 }
 
 /* ======================================================================
-   Tahap 125: Mode iPad (4:3 / 3:4) & Ukuran Kustom (Windowed)
+   Stage 125: iPad Mode (4:3 / 3:4) & Custom Size (Windowed)
    ====================================================================== */
 .app.is-ipad:not(.is-fullsize) .workspace,
 .app.is-ipad:not(.is-fullsize) .stage,
@@ -3039,7 +3039,7 @@ body:has(.app.is-fullsize) .win-resize-handle {
   height: 100% !important;
 }
 
-/* Tahap 125 V2 + Tahap 126: Saat Side Drawer terbuka di jendela non-fullsize, kunci .side-drawer tepat 360px dan .display-col calc(100% - 360px) */
+/* Stage 125 V2 + Stage 126: When the Side Drawer is open in a non-fullsize window, lock .side-drawer to exactly 360px and .display-col to calc(100% - 360px) */
 .app.drawer-open:not(.is-fullsize) .side-drawer,
 .app.drawer-open:not(.is-fullsize) #control-pane,
 .app.has-custom-size:not(.is-fullsize).drawer-open .side-drawer,
@@ -3063,7 +3063,7 @@ body:has(.app.is-fullsize) .win-resize-handle {
   min-width: 0 !important;
 }
 
-/* iPad Full Screen: kanvas 3:4 (Portrait) atau 4:3 (Landscape) di tengah */
+/* iPad Full Screen: 3:4 (Portrait) or 4:3 (Landscape) canvas centered */
 .app.is-ipad.is-fullsize:not(.is-landscape) #phone-screen,
 .app.is-ipad.is-fullsize:not(.is-landscape).drawer-open #phone-screen {
   height: calc(100vh - 84px) !important;
@@ -3100,7 +3100,7 @@ body:has(.app.is-fullsize) .win-resize-handle {
 }
 
 /* ======================================================================
-   Tahap 126: Single Scroll Container Drawer, Zero Inner Card Scrollbars,
+   Stage 126: Single Scroll Container Drawer, Zero Inner Card Scrollbars,
    Anti-Overlap Dual Buttons, & Anti-Black-Flash Window Expand
    ====================================================================== */
 html,
@@ -3286,8 +3286,8 @@ body[data-theme="light"],
 }
 
 /* ======================================================================
-   Tahap 127: Tata Ulang Kotak Status Wi-Fi & Tombol Scan + Set up Wi-Fi (2 Baris Rapi)
-   & Perapian Baris Dropdown di Device & Connection Details
+   Stage 127: Rearranged Wi-Fi Status Box & Scan + Set up Wi-Fi Buttons (2 Tidy Rows)
+   & Tidied Dropdown Rows in Device & Connection Details
    ====================================================================== */
 .wifi-row,
 #wifi-row {
@@ -3458,7 +3458,7 @@ body[data-theme="light"],
 }
 
 /* ======================================================================
-   Tahap 128: Final Authoritative Compact Top Bar for Portrait Mirroring
+   Stage 128: Final Authoritative Compact Top Bar for Portrait Mirroring
    Guarantees that at width ~346px, all buttons (#win-close etc) remain
    100% visible on screen without clipping or horizontal overflow.
    ====================================================================== */
@@ -3630,7 +3630,7 @@ body[data-theme="light"],
 }
 
 /* ======================================================================
-   Tahap 129: Consistent 1:1 Rotate Icon SVG Size & Anti-Shrink Enforcement
+   Stage 129: Consistent 1:1 Rotate Icon SVG Size & Anti-Shrink Enforcement
    Guarantees that #btn-rotate-landscape svg is 15x15px in both closed (346px)
    and open (706px) drawer states, matching the settings gear icon perfectly.
    ====================================================================== */
@@ -3674,7 +3674,7 @@ body[data-theme="light"],
 
 
 /* ======================================================================
-   Tahap 138: Gemini App x ZenLink Pure Canvas Launchpad (100% Box-Free)
+   Stage 138: Gemini App x ZenLink Pure Canvas Launchpad (100% Box-Free)
    ====================================================================== */
 
 #screen-empty {
@@ -3715,7 +3715,7 @@ body[data-theme="light"],
   transition: none !important;
 }
 
-/* Tahap 140: True Liquid Glass - Non-streaming transparent background rules */
+/* Stage 140: True Liquid Glass - Non-streaming transparent background rules */
 .app:not(.is-streaming) .display-col,
 .app:not(.is-streaming) .workspace,
 .app:not(.is-streaming) .stage,
@@ -3833,7 +3833,7 @@ body[data-theme="light"],
   text-shadow: none !important;
 }
 
-/* Tahap 192: 3D Spatial Liquid Glass Device Capsule (#launchpad-device-card) */
+/* Stage 192: 3D Spatial Liquid Glass Device Capsule (#launchpad-device-card) */
 .launchpad-device-card,
 #launchpad-device-card,
 :root[data-theme="dark"] .launchpad-device-card,
@@ -4039,7 +4039,7 @@ body.light-mode #launchpad-scan-btn:hover {
   transform: rotate(30deg) !important;
 }
 
-/* Tahap 192: 3D Tactile Segmented Liquid Glass Connection Switcher */
+/* Stage 192: 3D Tactile Segmented Liquid Glass Connection Switcher */
 .launchpad-transport-row,
 #launchpad-transport-row {
   display: grid !important;
@@ -4209,7 +4209,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
   flex-shrink: 0;
 }
 
-/* Tahap 192: 3D Tactile Liquid Glass Start Mirroring Button (#launchpad-start-btn) */
+/* Stage 192: 3D Tactile Liquid Glass Start Mirroring Button (#launchpad-start-btn) */
 .launchpad-start-btn,
 #launchpad-start-btn {
   width: auto !important;
@@ -4448,7 +4448,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 /* ======================================================================
-   Tahap 138: Absolute Idle vs Live Activity Exclusivity
+   Stage 138: Absolute Idle vs Live Activity Exclusivity
    ====================================================================== */
 #launchpad-idle-view[hidden],
 #launchpad-idle-view.is-hidden,
@@ -4487,7 +4487,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 /* ======================================================================
-   TAHAP 141: Consistent True Liquid Glass Launchpad (Zero Hover Shift)
+   STAGE 141: Consistent True Liquid Glass Launchpad (Zero Hover Shift)
    ====================================================================== */
 .app:not(.is-streaming) .main-body,
 .app:not(.is-streaming) .display-col,
@@ -4551,7 +4551,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 /* ==========================================================================
-   Tahap 142: Precision Symmetrical PIN Toggle Icon & Input Alignment
+   Stage 142: Precision Symmetrical PIN Toggle Icon & Input Alignment
    - Height locked at exactly 36px on both input and toggle button
    - Flex center alignment guarantees sub-pixel delta <= 1.0px
    - No emoji fallback shifts; 16x16 Fluent UI SVG icon
@@ -4617,7 +4617,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 
 
 /* ====================================================================== */
-/* Tahap 144: Card Pembaruan (OTA Auto-Updater - WinUI 3 Fluent Liquid Glass) */
+/* Stage 144: Update Card (OTA Auto-Updater - WinUI 3 Fluent Liquid Glass) */
 /* ====================================================================== */
 #card-updater {
   overflow: visible !important;
@@ -4894,7 +4894,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 
-/* TAHAP 147: Streamlined Gestures & Hardware Keys 6-SVG Grid in Side Drawer */
+/* STAGE 147: Streamlined Gestures & Hardware Keys 6-SVG Grid in Side Drawer */
 #remote-panel .hw-quick-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -4967,7 +4967,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
   color: #047857 !important;
 }
 
-/* Language Switcher in Drawer Appearance Card (Tahap 148) */
+/* Language Switcher in Drawer Appearance Card (Stage 148) */
 .lang-control-row {
   margin-top: 10px;
   padding-top: 8px;
@@ -5062,7 +5062,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
   color: #0284c7;
 }
 
-/* TAHAP 149: High-Contrast Wake/Unlock & Wipe Privacy Buttons in Light Mode */
+/* STAGE 149: High-Contrast Wake/Unlock & Wipe Privacy Buttons in Light Mode */
 [data-theme="light"] #btn-wake-unlock,
 [data-theme="light"] #btn-wake-unlock span {
   color: #0369a1 !important;
@@ -5104,7 +5104,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 /* =========================================================================
-   TAHAP 195: Apple-Grade Fluid Motion & Spring Physics UI (100% GPU Compositor)
+   STAGE 195: Apple-Grade Fluid Motion & Spring Physics UI (100% GPU Compositor)
    Zero infinite rAF loops; zero nested backdrop-filter inside .side-drawer.
    ========================================================================= */
 @keyframes appleLaunchpadReveal {
@@ -5248,7 +5248,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
 }
 
 /* =========================================================================
-   TAHAP 204: macOS Sequoia Seamless Start & Stop Mirroring Overlay & Dissolve
+   STAGE 204: macOS Sequoia Seamless Start & Stop Mirroring Overlay & Dissolve
    Full-Viewport Ambient Aurora + Dynamic Last Wallpaper Blur
    ========================================================================= */
 @keyframes sequoiaAuroraBreath {
@@ -5376,7 +5376,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
   animation: sequoiaStandbySpringIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
-/* Tahap 206: True Cross-Dissolve Stop Mirroring (0ms black flash) + Restorasi Full Screen Vertikal */
+/* Stage 206: True Cross-Dissolve Stop Mirroring (0ms black flash) + Vertical Full Screen Restore */
 @keyframes sequoiaScreenViewFadeOut {
   0% {
     opacity: 1;
@@ -5435,7 +5435,7 @@ body.light-mode .launchpad-pill[data-active="true"] {
   animation: sequoiaScreenViewFadeOut 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
-/* Tahap 208 & 209: #sequoia-connect-overlay Sequoia Mode Full Screen Kolom Vertikal Terpusat + Sudut Siku 0px Seragam */
+/* Stage 208 & 209: #sequoia-connect-overlay Sequoia Full Screen Mode Centered Vertical Column + Uniform 0px Square Corners */
 .app.is-fullsize #phone-screen,
 .app.is-fullsize:not(.is-landscape):not(.is-ipad) #phone-screen,
 .app.is-fullsize #phone-screen #screen-view,

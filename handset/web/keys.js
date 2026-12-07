@@ -245,7 +245,7 @@
           const isAlt = e.altKey;
 
           // Cross-platform shortcuts via Alt:
-          // Alt + B: Grab Link to PC Clipboard (Tahap 100 1-Click Link Grabber)
+          // Alt + B: Grab Link to PC Clipboard (Stage 100 1-Click Link Grabber)
           if (isAlt && !isCtrlOrMeta && (e.code === "KeyB" || e.key === "b" || e.key === "B")) {
             e.preventDefault();
             e.stopPropagation();
@@ -366,7 +366,7 @@
           }
 
           if (isAlt && !isCtrlOrMeta) {
-            // Alt + R: Clear copy cache (Tahap 40 / 51)
+            // Alt + R: Clear copy cache (Stage 40 / 51)
             if (e.code === "KeyR" || e.key === "r" || e.key === "R") {
               e.preventDefault();
               e.stopPropagation();
@@ -396,7 +396,7 @@
               return;
             }
 
-            // Alt + U: Wake / Unlock iPhone (Tahap 47 / Tahap 142)
+            // Alt + U: Wake / Unlock iPhone (Stage 47 / Stage 142)
             if (e.code === "KeyU") {
               e.preventDefault();
               e.stopPropagation();
@@ -415,7 +415,7 @@
               return;
             }
 
-            // Alt + L: Lock iPhone (Tahap 47 / Tahap 142)
+            // Alt + L: Lock iPhone (Stage 47 / Stage 142)
             if (e.code === "KeyL") {
               e.preventDefault();
               e.stopPropagation();
@@ -434,7 +434,7 @@
               return;
             }
 
-            // Alt + D: Toggle Stealth Dim Mode (Tahap 47 / Tahap 142)
+            // Alt + D: Toggle Stealth Dim Mode (Stage 47 / Stage 142)
             if (e.code === "KeyD") {
               e.preventDefault();
               e.stopPropagation();
@@ -453,7 +453,7 @@
               return;
             }
 
-            // Alt + H: Toggle Horizontal / Landscape Mode (Tahap 49)
+            // Alt + H: Toggle Horizontal / Landscape Mode (Stage 49)
             if (e.code === "KeyH") {
               e.preventDefault();
               e.stopPropagation();
@@ -468,7 +468,7 @@
               return;
             }
 
-            // Alt + M: Quick Mute / Unmute PC Audio (Tahap 123)
+            // Alt + M: Quick Mute / Unmute PC Audio (Stage 123)
             if (e.code === "KeyM" || e.key === "m" || e.key === "M") {
               e.preventDefault();
               e.stopPropagation();

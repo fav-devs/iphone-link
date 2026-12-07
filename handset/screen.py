@@ -63,7 +63,7 @@ _CURRENT_TASK: asyncio.Task | None = None
 _CURRENT_LOOP: asyncio.AbstractEventLoop | None = None
 _ACTIVE_SERVER = None
 
-# Tahap 110: H.265 Streaming Sharpness & Motion Keyframe Booster
+# Stage 110: H.265 Streaming Sharpness & Motion Keyframe Booster
 MAX_SUBSCRIBER_QUEUE_SIZE = 240
 _LAST_MOTION_KEYFRAME_TIME = 0.0
 MOTION_KEYFRAME_MIN_INTERVAL = 0.45
@@ -87,16 +87,16 @@ def trigger_motion_keyframe_boost() -> bool:
     return False
 
 
-# Tahap 47 (Anti-Bug Edition) - Stealth Dim Mode & Remote Lock/Wake/Unlock Control
+# Stage 47 (Anti-Bug Edition) - Stealth Dim Mode & Remote Lock/Wake/Unlock Control
 _STEALTH_DIM_ACTIVE = False
 _DEVICE_INTENTIONALLY_LOCKED = False
 _LAST_USER_INPUT_TS = time.time()
 _IS_TOUCH_DRAGGING = False
 _HID_ACTION_LOCK = threading.Lock()
 
-# Tahap 124: Zero Double Audio (iPhone physical speaker mute / restore via Consumer HID 0x00EA / 0x00E9)
+# Stage 124: Zero Double Audio (iPhone physical speaker mute / restore via Consumer HID 0x00EA / 0x00E9)
 _IPHONE_SPEAKER_MUTED_FOR_PC_AUDIO = False
-_IPHONE_AUDIO_RESTORE_STEPS = 5  # ~31% (5 bar iOS dari 16 bar penuh)
+_IPHONE_AUDIO_RESTORE_STEPS = 5  # ~31% (5 of 16 iOS volume bars)
 _SPEAKER_SEQ_LOCK = threading.Lock()
 _SPEAKER_OP_SEQ = 0
 _SPEAKER_TARGET_MUTE: bool | None = None
@@ -110,7 +110,7 @@ try:
         HID_BUTTON_STATE_DOWN,
         HID_BUTTON_STATE_UP,
     )
-    # Tahap 143: Precision 0.5s hold for power and lock matching iOS SpringBoard debounce standards
+    # Stage 143: Precision 0.5s hold for power and lock matching iOS SpringBoard debounce standards
     _NAMED_BUTTONS["power"] = (12, 0x0030, 0.5)
     _NAMED_BUTTONS["lock"] = (12, 0x0030, 0.5)
     _NAMED_BUTTONS["home"] = (12, 0x0040, 0.05)
@@ -442,7 +442,7 @@ def _ensure_airplay_server_running() -> Any:
 
 
 _WIFI_MODE: Optional[str] = None  # "coredevice" | "airplay" | None
-_AIRPLAY_NOTE = "📡 Wi-Fi AirPlay Receiver Aktif — Buka Control Center di iPhone/iPad > Ketuk 'Pencerminan Layar' (Screen Mirroring) > Pilih 'iPhone Link'"
+_AIRPLAY_NOTE = "📡 Wi-Fi AirPlay Receiver Active — Open Control Center on iPhone/iPad > Tap 'Screen Mirroring' > Choose 'iPhone Link'"
 
 
 def _stop_airplay_receiver() -> None:
@@ -537,8 +537,8 @@ def _start_coredevice_wifi(chosen: str) -> dict:
     with _LOCK:
         _WIFI_MODE = "coredevice"
         _STAGE_STEP = 1
-        _STAGE_TITLE = "Deteksi perangkat"
-        _STAGE_DETAIL = "Memastikan driver Apple Mobile Device terlihat."
+        _STAGE_TITLE = "Device detection"
+        _STAGE_DETAIL = "Checking Apple Mobile Device driver visibility."
         _STATE.update(
             phase="starting",
             udid=chosen,
@@ -568,7 +568,7 @@ def start_screen(udid: str | None, transport: str = "cable") -> dict:
         chosen = (udid or "").strip() or _only_udid(usb, wifi, transport) or (wifi[0] if wifi else "")
         if chosen:
             return _start_coredevice_wifi(chosen)
-        return _set(phase="error", udid=None, url=None, error="Tidak ada iPhone yang ter-pairing untuk Wi-Fi. Hubungkan kabel sekali lalu klik 'Set up Wi-Fi'.")
+        return _set(phase="error", udid=None, url=None, error="No iPhone is paired for Wi-Fi. Connect the cable once, then click 'Set up Wi-Fi'.")
 
     chosen = (udid or "").strip() or _only_udid(usb, wifi, transport)
     if not chosen:
@@ -583,8 +583,8 @@ def start_screen(udid: str | None, transport: str = "cable") -> dict:
         if _STATE["phase"] in {"starting", "running"} and _STATE["udid"] == chosen:
             return dict(_STATE)
         _STAGE_STEP = 1
-        _STAGE_TITLE = "Deteksi perangkat"
-        _STAGE_DETAIL = "Memastikan driver Apple Mobile Device terlihat."
+        _STAGE_TITLE = "Device detection"
+        _STAGE_DETAIL = "Checking Apple Mobile Device driver visibility."
         _STATE.update(
             phase="starting",
             udid=chosen,
@@ -686,7 +686,7 @@ async def _serve_airplay(udid: str) -> None:
             udid=udid,
             url=VIEW_URL,
             error=None,
-            note="📡 Wi-Fi AirPlay Receiver Aktif — Buka Control Center di iPhone/iPad > Ketuk 'Pencerminan Layar' (Screen Mirroring) > Pilih 'iPhone Link'",
+            note="📡 Wi-Fi AirPlay Receiver Active — Open Control Center on iPhone/iPad > Tap 'Screen Mirroring' > Choose 'iPhone Link'",
             transport="wifi",
         )
     try:
@@ -725,29 +725,29 @@ async def _serve(udid: str, transport: str):
 
     wifi_debug_log("SCREEN_SERVE", f"Starting screen session for {udid} (transport={transport})...")
 
-    # Stage 1: Deteksi perangkat
-    _set(stage_step=1, stage_title="Deteksi perangkat", stage_detail="Memastikan driver Apple Mobile Device terlihat.", note="1. Deteksi perangkat...")
-    wifi_debug_log("SCREEN_SERVE", f"[STAGE 1] Deteksi perangkat {udid} (transport={transport})")
+    # Stage 1: Device detection
+    _set(stage_step=1, stage_title="Device detection", stage_detail="Checking Apple Mobile Device driver visibility.", note="1. Detecting device...")
+    wifi_debug_log("SCREEN_SERVE", f"[STAGE 1] Detecting device {udid} (transport={transport})")
 
-    # Stage 2: Koneksi aman
-    _set(stage_step=2, stage_title="Koneksi aman", stage_detail="Membuka jalur terenkripsi CoreDevice ke perangkat.", note="2. Koneksi aman - Membuka jalur terenkripsi CoreDevice...")
-    wifi_debug_log("SCREEN_SERVE", "[STAGE 2] Membuka jalur terenkripsi CoreDevice ke perangkat...")
+    # Stage 2: Secure handshake
+    _set(stage_step=2, stage_title="Secure handshake", stage_detail="Opening encrypted CoreDevice tunnel to device.", note="2. Secure handshake - Opening encrypted CoreDevice tunnel...")
+    wifi_debug_log("SCREEN_SERVE", "[STAGE 2] Opening encrypted CoreDevice tunnel to device...")
 
     try:
         for attempt in range(2):
             try:
                 async with _open_tunnel(udid, transport) as rsd:
-                    # Stage 3: Siapkan perangkat
-                    _set(stage_step=3, stage_title="Siapkan perangkat", stage_detail="Cek Developer Mode, kunci layar, & kanal audio.", note="3. Siapkan perangkat...")
-                    wifi_debug_log("SCREEN_SERVE", "[STAGE 3] Menyiapkan perangkat...")
+                    # Stage 3: Prepare device
+                    _set(stage_step=3, stage_title="Prepare device", stage_detail="Checking Developer Mode, screen lock, & audio pipeline.", note="3. Preparing device...")
+                    wifi_debug_log("SCREEN_SERVE", "[STAGE 3] Preparing device...")
                     if DISPLAY_SERVICE not in (rsd.peer_info or {}).get("Services", {}):
                         _set(note="Mounting the developer image on the iPhone. This downloads it the first time.")
                         wifi_debug_log("SCREEN_SERVE", "[STAGE 3] auto_mount developer disk image...")
                         await auto_mount(rsd)
 
-                    # Stage 4: Mulai stream
-                    _set(stage_step=4, stage_title="Mulai stream", stage_detail="Menerima frame H.265/HEVC 60fps.", note="4. Mulai stream...")
-                    wifi_debug_log("SCREEN_SERVE", "[STAGE 4] Memulai screen stream server...")
+                    # Stage 4: Start video stream
+                    _set(stage_step=4, stage_title="Start video stream", stage_detail="Receiving 60fps H.265/HEVC frames.", note="4. Starting video stream...")
+                    wifi_debug_log("SCREEN_SERVE", "[STAGE 4] Starting screen stream server...")
                     await _stream(rsd, udid, ScreenStreamServer)
                     return
             except Exception as tunnel_err:
@@ -771,7 +771,7 @@ async def _serve(udid: str, transport: str):
                 phase="error",
                 udid=udid,
                 url=None,
-                error=f"Koneksi CoreDevice Wi-Fi gagal: {_plain(exc)}. Pastikan iPhone menyala, layar tidak terkunci, dan terhubung ke Wi-Fi yang sama dengan PC.",
+                error=f"CoreDevice Wi-Fi connection failed: {_plain(exc)}. Make sure the iPhone is on, the screen is unlocked, and it is on the same Wi-Fi as the PC.",
                 note=None,
                 transport="wifi",
             )
@@ -801,7 +801,7 @@ async def _stream(rsd, udid: str, ScreenStreamServer) -> None:
     if not hasattr(ScreenStreamServer, "request_keyframe"):
         ScreenStreamServer.request_keyframe = _screen_stream_request_keyframe
 
-    # Tahap 110: Increase subscriber queue capacity to 240 to prevent P-frame dropping & enable TCP_NODELAY
+    # Stage 110: Increase subscriber queue capacity to 240 to prevent P-frame dropping & enable TCP_NODELAY
     if not getattr(ScreenStreamServer, "_tahap110_bounded", False):
         ScreenStreamServer._tahap110_bounded = True
         orig_serve_connection = ScreenStreamServer._serve_connection
@@ -827,11 +827,11 @@ async def _stream(rsd, udid: str, ScreenStreamServer) -> None:
 
         ScreenStreamServer._serve_connection = _bounded_serve_connection
 
-    # Tahap 123: Ensure zlaac.dll CoreDevice AAC-ELD decoder patch is active for /audio.bin
+    # Stage 123: Ensure zlaac.dll CoreDevice AAC-ELD decoder patch is active for /audio.bin
     install_coredevice_aac_decoder()
 
     if not _ensure_local_stream_port_free(8766, timeout=2.5):
-        raise RuntimeError("Port 127.0.0.1:8766 masih digunakan oleh proses lain.")
+        raise RuntimeError("Port 127.0.0.1:8766 is still in use by another process.")
 
     server = ScreenStreamServer(
         rsd,
@@ -854,7 +854,7 @@ async def _stream(rsd, udid: str, ScreenStreamServer) -> None:
                 "eager video start failed (will retry on /codec)",
                 exc_info=True,
             )
-        # Tahap 142: Asynchronously pre-warm HID & keyboard so lock/unlock/buttons execute instantly
+        # Stage 142: Asynchronously pre-warm HID & keyboard so lock/unlock/buttons execute instantly
         async def _prewarm_hid():
             try:
                 await server._ensure_hid()
@@ -1080,8 +1080,8 @@ async def _serve_lockdown_wifi_stream(udid: str, ip: str) -> None:
         worker_task.cancel()
         server_task.cancel()
         raise RuntimeError(
-            f"Gagal mengambil frame layar via Wi-Fi ({ip}): Developer Disk Image belum terpasang atau iPhone terkunci. "
-            "Pastikan layar iPhone menyala dan colok kabel USB 1x."
+            f"Failed to capture screen frames over Wi-Fi ({ip}): Developer Disk Image is not mounted or the iPhone is locked. "
+            "Make sure the iPhone screen is on and plug in the USB cable once."
         )
 
     try:
@@ -1279,7 +1279,7 @@ def send_touch_direct(touch_type: str, x: int, y: int, timeout: float = 0.5) -> 
 
 
 def _send_single_brightness_step(direction: str) -> None:
-    """Send HID brightness increment/decrement (Tahap 61: Single-channel Consumer Page 0x0C)."""
+    """Send HID brightness increment/decrement (Stage 61: Single-channel Consumer Page 0x0C)."""
     if direction == "down":
         # 1. Consumer Page: 0x0C, Usage 0x0070 (Display Brightness Decrement)
         send_button_direct("brightness-down")
@@ -1565,10 +1565,10 @@ def trigger_ios_shortcut(action: str) -> bool:
 def spotlight_paste_clipboard_on_iphone() -> dict:
     """Trigger Spotlight Search (Cmd + Space) and paste iPhone clipboard (Cmd + V) cleanly.
     
-    Tahap 112: sends Right Arrow (0x4F) 120ms after Cmd + V so the selection block, lollipop handles
+    Stage 112: sends Right Arrow (0x4F) 120ms after Cmd + V so the selection block, lollipop handles
     and "Share Results" balloon vanish before the frame is captured.
 
-    Tahap 111 Precision:
+    Stage 111 Precision:
     - In iOS Spotlight (iPhone 11 Pro Max & iPhone 17 Pro), opening Spotlight via Cmd + Space
       automatically selects any previous search query text.
     - Sending Backspace (0x2A) once clears any residual text cleanly WITHOUT triggering selection handles.
@@ -1593,14 +1593,14 @@ def spotlight_paste_clipboard_on_iphone() -> dict:
         send_keys_direct([0xE3])
         time.sleep(0.02)
         send_keys_direct([])
-        # 3) Wait 820ms for Spotlight animation and native cursor readiness across heavy apps like Threads (Tahap 201 Pilar 4)
+        # 3) Wait 820ms for Spotlight animation and native cursor readiness across heavy apps like Threads (Stage 201 Pillar 4)
         time.sleep(0.82)
-        # 4) Tahap 195 Pure Backspace Clear (NO Cmd+A so iOS 27 never activates persistent lollipop handles or Show Results balloon)
+        # 4) Stage 195 Pure Backspace Clear (NO Cmd+A so iOS 27 never activates persistent lollipop handles or Show Results balloon)
         send_keys_direct([0x2A])  # Backspace
         time.sleep(0.045)
         send_keys_direct([])
         time.sleep(0.065)
-        # 5) Tahap 198 Pilar 3: 4-Step Command Latching for Cmd + V without 0x4F Right Arrow or Cmd+A
+        # 5) Stage 198 Pillar 3: 4-Step Command Latching for Cmd + V without 0x4F Right Arrow or Cmd+A
         # Prevents iOS HID simultaneous-packet Cmd+V drops (which caused partial/previous Spotlight URLs).
         send_keys_direct([0xE3])        # Step 1: Latch Left GUI (Cmd) first
         time.sleep(0.025)
@@ -1621,7 +1621,7 @@ def spotlight_paste_clipboard_on_iphone() -> dict:
 def spotlight_move_cursor_to_start_on_iphone() -> dict:
     """Move cursor in single-line Spotlight input to beginning (index 0) to display head fragment.
     
-    Tahap 103 Strict Guarantee:
+    Stage 103 Strict Guarantee:
     - Sends Up Arrow (0x52) + Cmd + Left Arrow ([0xE3, 0x50]).
     - Strictly WITHOUT select-all (Cmd+A), preventing selection handles and popup balloons.
     """
@@ -1657,7 +1657,7 @@ def spotlight_move_cursor_to_start_on_iphone() -> dict:
 def spotlight_cleanup_and_close_on_iphone() -> dict:
     """Clear search query text in Spotlight and close Spotlight (Cmd + Space toggle ONLY, NO Escape) to restore clean screen.
     
-    Tahap 202 Precision:
+    Stage 202 Precision:
     - Strictly WITHOUT Cmd+A and WITHOUT Backspace, preventing iOS 27 white lollipop handles (|• / •|) and 'Show Results' balloons.
     - Releases modifiers and toggles Cmd + Space once to close Spotlight cleanly.
     """
@@ -1668,7 +1668,7 @@ def spotlight_cleanup_and_close_on_iphone() -> dict:
             if _STATE.get("phase") != "running":
                 return {"ok": False, "error": "Screen mirror is not active"}
     with _HID_ACTION_LOCK:
-        # 1) Tahap 202: Release modifier keys only (NO Cmd+A / Backspace so iOS 27 never enters white lollipop selection or "Show Results" mode).
+        # 1) Stage 202: Release modifier keys only (NO Cmd+A / Backspace so iOS 27 never enters white lollipop selection or "Show Results" mode).
         send_keys_direct([])
         time.sleep(0.025)
         # 2) Close Spotlight Search via ONE single toggle Cmd + Space without Escape toggle
@@ -1808,7 +1808,7 @@ def save_typed_history() -> None:
 
 
 def _is_valid_typed_history_entry(line: str) -> bool:
-    """Validate typed history entries: forbid long paste blocks (>= 35 chars) or news headlines (Tahap 38)."""
+    """Validate typed history entries: forbid long paste blocks (>= 35 chars) or news headlines (Stage 38)."""
     if line == "":
         return True  # Keep explicit blank line marker for Double Enter
     if not line:
@@ -2001,7 +2001,7 @@ def get_typed_candidates() -> list[str]:
 
 
 def _sync_candidate_case_to_ocr(ocr_text: str, candidate_text: str) -> str:
-    """Tahap 194: Synchronize candidate casing with iPhone screen OCR casing when Caps Lock caused an all-caps vs all-lowercase mismatch."""
+    """Stage 194: Synchronize candidate casing with iPhone screen OCR casing when Caps Lock caused an all-caps vs all-lowercase mismatch."""
     if not ocr_text or not candidate_text:
         return candidate_text
     alpha_ocr = "".join(c for c in ocr_text if c.isalpha())
@@ -2087,7 +2087,7 @@ def auto_correct_ocr_text(ocr_text: str) -> str:
             if c_lower == full_ocr_lower:
                 return _sync_candidate_case_to_ocr(full_ocr, c_strip)
 
-            # Tahap 193: First letter handle corruption guard (multi-word lines with shared words tolerate >= 0.72)
+            # Stage 193: First letter handle corruption guard (multi-word lines with shared words tolerate >= 0.72)
             if c_lower[0] != full_ocr_lower[0]:
                 ocr_words_list = full_ocr_lower.split()
                 cand_words_list = c_lower.split()
@@ -2128,7 +2128,7 @@ def auto_correct_ocr_text(ocr_text: str) -> str:
             return _sync_candidate_case_to_ocr(full_ocr, best_cand)
 
     # --- Priority 3: Line-by-line correction strictly preserving empty lines ---
-    # Tahap 35 Perbaikan 4: Check if other lines in raw_lines match typed buffer
+    # Stage 35 Fix 4: Check if other lines in raw_lines match typed buffer
     other_lines_matching_buffer = 0
     for l in raw_lines:
         if not l.strip():
@@ -2158,7 +2158,7 @@ def auto_correct_ocr_text(ocr_text: str) -> str:
             continue
         l_lower = c_line.lower()
 
-        # Contextual Prefix Recovery for short text (Tahap 35 Perbaikan 4):
+        # Contextual Prefix Recovery for short text (Stage 35 Fix 4):
         # E.g. "the" is a word prefix of "the beatles" in _TYPED_LINES_BUFFER,
         # and other lines match buffer ("pamungkas kenangan manis", "barasuara", "hindia")
         prefix_cand = None
@@ -2187,7 +2187,7 @@ def auto_correct_ocr_text(ocr_text: str) -> str:
             c_lower = c_strip.lower()
             c_words = c_lower.split()
 
-            # Dynamic threshold (Tahap 35): 0.72 for words with same first and last letter and abs len diff <= 2
+            # Dynamic threshold (Stage 35): 0.72 for words with same first and last letter and abs len diff <= 2
             is_same_endpoints = (
                 len(c_lower) >= 4 and len(l_lower) >= 4
                 and c_lower[0] == l_lower[0] and c_lower[-1] == l_lower[-1]
@@ -2198,7 +2198,7 @@ def auto_correct_ocr_text(ocr_text: str) -> str:
             if len(c_line) >= 5 and not _is_length_comparable(c_strip, c_line) and not is_same_endpoints:
                 continue
 
-            # First letter mismatch safety guard (Tahap 193):
+            # First letter mismatch safety guard (Stage 193):
             # When the upper-left lollipop handle corrupts the first letter of a multi-word line
             # (e.g. "tarhutla aman..." vs "karhutla aman..."), allow >= 0.72 if other words match.
             if c_lower[0] != l_lower[0]:
@@ -2267,7 +2267,7 @@ _LAST_SELECTION_COLOR: str | None = None
 
 
 def clear_recent_long_ocr_chunks() -> None:
-    """Clear session OCR chunk memory, selection color, and temporary typed line buffers (Tahap 32/40/51)."""
+    """Clear session OCR chunk memory, selection color, and temporary typed line buffers (Stage 32/40/51)."""
     global _RECENT_LONG_OCR_CHUNKS, _LAST_SELECTION_COLOR, _CURRENT_TYPED_LINE, _TYPED_LINES_BUFFER
     with _CHUNKS_LOCK:
         _RECENT_LONG_OCR_CHUNKS.clear()
@@ -2277,7 +2277,7 @@ def clear_recent_long_ocr_chunks() -> None:
 
 
 def wipe_all_privacy_data() -> dict:
-    """Wipe all sensitive in-memory buffers and delete sensitive local cache/history files on disk (Tahap 52)."""
+    """Wipe all sensitive in-memory buffers and delete sensitive local cache/history files on disk (Stage 52)."""
     global _RECENT_LONG_OCR_CHUNKS, _LAST_SELECTION_COLOR, _CURRENT_TYPED_LINE, _TYPED_LINES_BUFFER
     with _CHUNKS_LOCK:
         _RECENT_LONG_OCR_CHUNKS.clear()
@@ -2324,7 +2324,7 @@ def wipe_all_privacy_data() -> dict:
 
 def _is_notes_folder_list_frame(lines: list[str] | str) -> bool:
     r"""
-    Detect whether a frame belongs to the iOS Notes Folder List view (halaman Daftar Folder Notes).
+    Detect whether a frame belongs to the iOS Notes Folder List view (the Notes folder list page).
     Contains headers like: ^Today$, ^Yesterday$, ^Previous \d+ Days$, ^iCloud$, ^Notes$, ^\d+ Notes$,
     months (September, March, etc.), or note preview timestamp lines (e.g. '07.42 prabowo gibran').
     """
@@ -2365,12 +2365,12 @@ def _is_notes_folder_list_frame(lines: list[str] | str) -> bool:
 
 def _strip_typed_buffer_contamination_from_top(lines: list[str]) -> list[str]:
     """
-    LAPIS 3 (Tahap 33 & Tahap 38): For long text (>= 6 lines), strip contaminated top lines
+    LAYER 3 (Stage 33 & Stage 38): For long text (>= 6 lines), strip contaminated top lines
     (e.g. old short note titles like 'banten feeds test 17 pro' or 'banten feeds iphone 17 pro')
     that match entries in the user's typed history buffer or Notes list preview items.
-    STRICT SAFETY RULE: DILARANG KERAS menghapus baris pertama lines[0] jika lines[0] adalah
-    kalimat pembuka berita yang bersambung ke lines[1] (len(lines[0]) >= 30, tanpa titik, dan lines[1] diawali huruf kecil).
-    Sebuah baris HANYA boleh dianggap kontaminasi jika panjangnya < 32 karakter!
+    STRICT SAFETY RULE: NEVER strip the first line lines[0] if lines[0] is
+    a news opening sentence that continues into lines[1] (len(lines[0]) >= 30, no period, and lines[1] starts lowercase).
+    A line may ONLY be treated as contamination if it is shorter than 32 characters!
     """
     non_empty = [l for l in lines if l and l.strip()]
     if not lines or len(non_empty) < 6:
@@ -2396,7 +2396,7 @@ def _strip_typed_buffer_contamination_from_top(lines: list[str]) -> list[str]:
         if top_line.startswith("#") or re.search(r'(\.|\)\.|\]\.|\"\.|\'\.|\?|!)$', top_line):
             break
 
-        # Tahap 38: Check if lines[0] connects to lines[1] (continuation of sentence)
+        # Stage 38: Check if lines[0] connects to lines[1] (continuation of sentence)
         if len(non_empty_res) >= 2:
             next_line = non_empty_res[1].strip()
             # If top line is long (>= 30) and next line starts with lowercase letter, it is a flowing paragraph!
@@ -2430,7 +2430,7 @@ def _strip_typed_buffer_contamination_from_top(lines: list[str]) -> list[str]:
                 is_contamination = True
 
         if is_contamination:
-            print(f"[Tahap 38] Stripped top contaminated line: '{result[0]}'", flush=True)
+            print(f"[Stage 38] Stripped top contaminated line: '{result[0]}'", flush=True)
             result.pop(0)
         else:
             break
@@ -2441,7 +2441,7 @@ def _strip_typed_buffer_contamination_from_top(lines: list[str]) -> list[str]:
 def _strip_top_unselected_debris(lines: list[str]) -> list[str]:
     """
     Strip unselected separator lines (---) and hashtag lines that appear BEFORE
-    the first main news body paragraph (Tahap 35 Perbaikan 2).
+    the first main news body paragraph (Stage 35 Fix 2).
     E.g. #toltangerangmerak #infotangerang followed by --- above 'Unggahan bertajuk...'.
     """
     if not lines or len(lines) < 2:
@@ -2524,15 +2524,15 @@ def _is_garbage_ocr_line(text: str) -> bool:
     if len(tokens) <= 3 and any(p == t_low for p in ["cat aku", "kamu aku", "kamu aku ya"]):
         return True
 
-    # iOS popup callout border phantom characters (Tahap 34: e.g. "1Q0 1O0O", "100 1000", "1Q0", "1O0O")
+    # iOS popup callout border phantom characters (Stage 34: e.g. "1Q0 1O0O", "100 1000", "1Q0", "1O0O")
     if re.match(r'^[0-9OQIl\s]{3,15}$', t):
         return True
 
-    # iOS popup callout border edge fragments (Tahap 38: e.g. "r I", "I I", "r l", "| I", "r |", "r")
+    # iOS popup callout border edge fragments (Stage 38: e.g. "r I", "I I", "r l", "| I", "r |", "r")
     if re.match(r'^[rIl1|/\[\]\(\)\-]{1,2}(\s+[rIl1|/\[\]\(\)\-]{1,2})*$', t):
         return True
 
-    # Debris lines with bullet/middle-dot symbols (Tahap 40: e.g. "•a•y", "• y", "·a")
+    # Debris lines with bullet/middle-dot symbols (Stage 40: e.g. "•a•y", "• y", "·a")
     if len(t) < 8 and ('•' in t or '·' in t):
         return True
 
@@ -2563,16 +2563,16 @@ def _clean_ocr_line(line: str) -> str:
     # Strip trailing orphan single digit after uppercase acronym (e.g. "KMP 4" -> "KMP")
     t = re.sub(r'\b([A-Z]{2,})\s+[0-9]$', r'\1', t)
 
-    # Auto-correct edge-truncated words due to AssistiveTouch (Tahap 29)
+    # Auto-correct edge-truncated words due to AssistiveTouch (Stage 29)
     t = re.sub(r'\btali evakua$', 'tali evakuasi', t)
     t = re.sub(r'\bmemperlih$', 'memperlihatkan', t)
 
-    # Fix selection handle occlusion & OCR typos (Tahap 30 & Tahap 34)
+    # Fix selection handle occlusion & OCR typos (Stage 30 & Stage 34)
     t = re.sub(r'(?:^|\b)tik-detik\b', 'detik-detik', t)
     t = re.sub(r'\b(?:i1wa|j1wa|ilwa|jiw4)\b', 'jiwa', t)
     t = re.sub(r'\bmemaksa(?:opng|\s+pa)\b', 'memaksa para penumpang', t, flags=re.IGNORECASE)
 
-    # --- Optical OCR Artifacts Normalization (Tahap 31 & Tahap 34) ---
+    # --- Optical OCR Artifacts Normalization (Stage 31 & Stage 34) ---
     # a. Restoration of letter "k" from "l<" / "I<" / "1<" / "|<"
     loop_count = 0
     while loop_count < 10 and re.search(r'(?<=[A-Za-z0-9_@])[lI1|]<|[lI1|]<(?=[A-Za-z0-9_.,!?\s]|$)', t):
@@ -2597,7 +2597,7 @@ def _clean_ocr_line(line: str) -> str:
     t = re.sub(r'#kmpbaturnandi\b', '#kmpbatumandi', t, flags=re.IGNORECASE)
     t = re.sub(r'#baturnandi\b', '#batumandi', t, flags=re.IGNORECASE)
 
-    # e. Restoration of optical defect "hincfia" -> "hindia" (Tahap 35)
+    # e. Restoration of optical defect "hincfia" -> "hindia" (Stage 35)
     t = re.sub(r'\bhincfia\b', 'hindia', t, flags=re.IGNORECASE)
 
     # f. Strip stray trailing < or | or ! on handles if any
@@ -2606,40 +2606,40 @@ def _clean_ocr_line(line: str) -> str:
     # g. Restoration of en-dash in route names (e.g. "Merak–Jakarta") from mojibake/quotes
     t = re.sub(r'\bMerak\S+?Jakarta\b', 'Merak–Jakarta', t)
 
-    # h. Strip stray trailing selection handle brackets/pipes on hashtags (Tahap 38: e.g. #cilegon] -> #cilegon, #infotangerang| -> #infotangerang)
+    # h. Strip stray trailing selection handle brackets/pipes on hashtags (Stage 38: e.g. #cilegon] -> #cilegon, #infotangerang| -> #infotangerang)
     t = re.sub(r'(#[A-Za-z0-9_]+)[\]\[\|><\)\}!]+(?=\s|$)', r'\1', t)
 
-    # i. Restoration of "(AI Generated Content)" from OCR typo "(Al Generated Content)" (Tahap 38)
+    # i. Restoration of "(AI Generated Content)" from OCR typo "(Al Generated Content)" (Stage 38)
     t = re.sub(r'\(\s*Al\s+Generated\s+Content\s*\)', '(AI Generated Content)', t)
     t = re.sub(r'\bAl\s+Generated\b', 'AI Generated', t)
 
-    # j. Direct optical restoration of "Dapua" -> "papua" (Tahap 38)
+    # j. Direct optical restoration of "Dapua" -> "papua" (Stage 38)
     t = re.sub(r'\b[Dd]apua\b', 'papua', t)
 
-    # k. Optical restoration of "Iambung" -> "lambung" & capital "I" mistranscriptions of lowercase "l" at word start (Tahap 39)
+    # k. Optical restoration of "Iambung" -> "lambung" & capital "I" mistranscriptions of lowercase "l" at word start (Stage 39)
     t = re.sub(r'\bI(?=(?:ambung|angkah|angsung|agi|ain|alu|ebih|intas|aut|epas|uka|oket|okasi|aporan|embar|ingkungan|uar)\b)', 'l', t)
     t = re.sub(r'\bIambung\b', 'lambung', t)
 
-    # l. Capital 'I' mistranscription of lowercase 'l' at end of lowercase word (Tahap 40: e.g. "awak KapaI" -> "awak kapal")
+    # l. Capital 'I' mistranscription of lowercase 'l' at end of lowercase word (Stage 40: e.g. "awak KapaI" -> "awak kapal")
     t = re.sub(r'(?<=[a-z])I\b', 'l', t)
     t = re.sub(r'\bawak\s+Kapa[Il]\b', 'awak kapal', t, flags=re.IGNORECASE)
 
-    # m. Restore @wisnutry017 -> @wisnutryo17 (Tahap 40)
+    # m. Restore @wisnutry017 -> @wisnutryo17 (Stage 40)
     t = re.sub(r'@wisnutry017\b', '@wisnutryo17', t)
 
-    # n. Restore clipped descender hashtags (Tahap 40: #iakartarunninafestival -> #jakartarunningfestival, #irf2026 -> #jrf2026)
+    # n. Restore clipped descender hashtags (Stage 40: #iakartarunninafestival -> #jakartarunningfestival, #irf2026 -> #jrf2026)
     t = re.sub(r'#iakartarunninafestival\b', '#jakartarunningfestival', t, flags=re.IGNORECASE)
     t = re.sub(r'#irf2026\b', '#jrf2026', t, flags=re.IGNORECASE)
     t = re.sub(r'#iakarta\b', '#jakarta', t, flags=re.IGNORECASE)
     t = re.sub(r'#irf\b', '#jrf', t, flags=re.IGNORECASE)
 
-    # o. Optical restoration of "!olom" -> "kolom" (Tahap 40: e.g. "di !olom komentar" -> "di kolom komentar")
+    # o. Optical restoration of "!olom" -> "kolom" (Stage 40: e.g. "di !olom komentar" -> "di kolom komentar")
     t = re.sub(r'(?<=\s)!olom\b|^!olom\b', 'kolom', t, flags=re.IGNORECASE)
 
-    # p. Strip stray noise underscores on ordinary words (Tahap 48 V2: e.g. "aksi _heroik" -> "aksi heroik")
+    # p. Strip stray noise underscores on ordinary words (Stage 48 V2: e.g. "aksi _heroik" -> "aksi heroik")
     t = re.sub(r'(?<![@#A-Za-z0-9])_+(?=[A-Za-z])|(?<=[A-Za-z])_+(?![A-Za-z0-9])', '', t)
 
-    # q. Tahap 193: Lollipop selection handle optical recovery (works even without typed shadow buffer):
+    # q. Stage 193: Lollipop selection handle optical recovery (works even without typed shadow buffer):
     #    - Merged space from vertical handle stem/pipe between words: "enggalnih" / "engga1nih" -> "engga nih"
     #    - Trailing '?' at end of conversational question misread as I / 1 / l / | next to right handle
     #    - First/last-char handle stem occlusion in tested Indonesian phrases
@@ -2680,7 +2680,7 @@ def _line_optical_defect_penalty(line: str) -> int:
         penalty += 5
     if re.search(r'(?<=[a-z])[O0](?=[a-z]|\b)', line):
         penalty += 5
-    # Penalize stray noise underscore outside @mention or #hashtag (Tahap 48 V2)
+    # Penalize stray noise underscore outside @mention or #hashtag (Stage 48 V2)
     clean_no_tags = re.sub(r'[@#][A-Za-z0-9_.]+', '', line)
     if '_' in clean_no_tags:
         penalty += 25
@@ -2692,7 +2692,7 @@ def _pick_cleaner_line(line1: str, line2: str) -> str:
     l1_clean = _clean_ocr_line(line1)
     l2_clean = _clean_ocr_line(line2)
 
-    # Prioritize line without stray noise underscores (Tahap 48 V2)
+    # Prioritize line without stray noise underscores (Stage 48 V2)
     has_u1 = bool(re.search(r'(?<![@#A-Za-z0-9])_+(?=[A-Za-z])|(?<=[A-Za-z])_+(?![A-Za-z0-9])', line1))
     has_u2 = bool(re.search(r'(?<![@#A-Za-z0-9])_+(?=[A-Za-z])|(?<=[A-Za-z])_+(?![A-Za-z0-9])', line2))
     if has_u2 and not has_u1:
@@ -2700,7 +2700,7 @@ def _pick_cleaner_line(line1: str, line2: str) -> str:
     if has_u1 and not has_u2:
         return l2_clean
 
-    # Prioritize line with fewer optical defects (Tahap 31)
+    # Prioritize line with fewer optical defects (Stage 31)
     p1 = _line_optical_defect_penalty(line1)
     p2 = _line_optical_defect_penalty(line2)
     if p1 < p2:
@@ -2708,13 +2708,13 @@ def _pick_cleaner_line(line1: str, line2: str) -> str:
     if p2 < p1:
         return l2_clean
 
-    # Prioritize complete "detik-detik" over truncated "tik-detik" (Tahap 30)
+    # Prioritize complete "detik-detik" over truncated "tik-detik" (Stage 30)
     if "detik-detik" in l1_clean and "detik-detik" not in l2_clean:
         return l1_clean
     if "detik-detik" in l2_clean and "detik-detik" not in l1_clean:
         return l2_clean
 
-    # Prioritize clean "jiwa" over OCR typo "i1wa" (Tahap 30)
+    # Prioritize clean "jiwa" over OCR typo "i1wa" (Stage 30)
     if "jiwa" in l1_clean and "jiwa" not in l2_clean:
         return l1_clean
     if "jiwa" in l2_clean and "jiwa" not in l1_clean:
@@ -2726,7 +2726,7 @@ def _pick_cleaner_line(line1: str, line2: str) -> str:
         return l1_clean
 
     # If one line ends with a truncated word of the other line (e.g. "evakua" vs "evakuasi"),
-    # WAJIB pick the line with the complete/longer word (Tahap 29)!
+    # MUST pick the line with the complete/longer word (Stage 29)!
     w1 = l1_clean.split()
     w2 = l2_clean.split()
     if w1 and w2:
@@ -2743,7 +2743,7 @@ def _pick_cleaner_line(line1: str, line2: str) -> str:
 
 def _unsplit_broken_lines(lines: list[str]) -> list[str]:
     """
-    Broken Word Un-splitter (Tahap 29):
+    Broken Word Un-splitter (Stage 29):
     If a line is followed by a short line containing only 1 small word fragment
     (1-6 lowercase letters like 'atkan', 'si', 'nya', 'kan'), merge it back onto the previous line.
     E.g. '... yang memperlih' + 'atkan' -> '... yang memperlihatkan'.
@@ -2790,7 +2790,7 @@ def _unsplit_broken_lines(lines: list[str]) -> list[str]:
 
 def _is_generic_template_line(line: str) -> bool:
     """
-    Check if a line is a generic social media template line (Tahap 34).
+    Check if a line is a generic social media template line (Stage 34).
     These template lines are forbidden from serving as the sole anchor connecting two different notes/apps.
     """
     if not line:
@@ -2809,7 +2809,7 @@ def _is_generic_template_line(line: str) -> bool:
 
 def _score_gap_quality(gap_lines: list[str]) -> int:
     """
-    Score OCR gap quality between anchors (Tahap 34).
+    Score OCR gap quality between anchors (Stage 34).
     Heavy penalty for balloon border phantom digits/letters ("1Q0 1O0O"),
     broken words ("memaksaopng", "memaksa pa"), and optical defects ("l<").
     """
@@ -2838,7 +2838,7 @@ def _score_gap_quality(gap_lines: list[str]) -> int:
 
 def _complete_usernames(text: str) -> str:
     """
-    Self-Consistent @Username Completion (Tahap 34 & Tahap 35):
+    Self-Consistent @Username Completion (Stage 34 & Stage 35):
     If the document has a full mention like '@erikkristian' or '@andribotox' in Paragraph 2,
     and another line (e.g. Source line) has a truncated mention or handle occluded by selection handle
     (e.g. '@andriboto<', '@andriboto|', '@erikkrist', '@eril<l<rist', '@erikkri'),
@@ -2858,7 +2858,7 @@ def _complete_usernames(text: str) -> str:
 
     result = norm_text
 
-    # 1. First, catch mentions with trailing defect characters like <, |, ! (Tahap 35: @andriboto< -> @andribotox)
+    # 1. First, catch mentions with trailing defect characters like <, |, ! (Stage 35: @andriboto< -> @andribotox)
     defect_mentions = set(re.findall(r'@[A-Za-z0-9_.]+[<|!]+', result))
     for raw_m in defect_mentions:
         clean_pfx = re.sub(r'[<|!]+$', '', raw_m)
@@ -2898,7 +2898,7 @@ def _is_body_sentence_line(line: str) -> bool:
 
 
 def has_overlapping_body_line(lines_a: list[str], lines_b: list[str]) -> bool:
-    """Check if lines_a and lines_b share at least 1 non-generic body sentence (Tahap 37 Anti-Leak Rule)."""
+    """Check if lines_a and lines_b share at least 1 non-generic body sentence (Stage 37 Anti-Leak Rule)."""
     if not lines_a or not lines_b:
         return False
     body_a = [l.strip() for l in lines_a if _is_body_sentence_line(l)]
@@ -2917,7 +2917,7 @@ def has_overlapping_body_line(lines_a: list[str], lines_b: list[str]) -> bool:
 
 def merge_two_overlapping_blocks(linesA: list[str], linesB: list[str]) -> list[str] | None:
     """
-    Gap-Filling Segment Stitcher (Tahap 28 & Tahap 34):
+    Gap-Filling Segment Stitcher (Stage 28 & Stage 34):
     Identifies matching anchor pairs, detects alignment direction, fills in occluded
     gaps between anchors with quality scoring (e.g. restoring lines covered by iOS Cut/Copy/Paste balloon),
     cleans orphan digits, and clamps tail to clean content.
@@ -2958,8 +2958,8 @@ def merge_two_overlapping_blocks(linesA: list[str], linesB: list[str]) -> list[s
     if not matches:
         return None
 
-    # Tahap 34: Validate that matching pairs contain at least ONE specific body line match
-    # DILARANG menyambungkan linesA dan linesB jika anchor yang cocok HANYA baris template umum!
+    # Stage 34: Validate that matching pairs contain at least ONE specific body line match
+    # NEVER join linesA and linesB if the matching anchor is ONLY a generic template line!
     has_specific_body_anchor = False
     for i, j, sm_ratio, _ in matches:
         la = cleanA[i]
@@ -3053,7 +3053,7 @@ def merge_two_overlapping_blocks(linesA: list[str], linesB: list[str]) -> list[s
     tailA = cleanA[last_i + 1 :]
     tailB = cleanB[last_j + 1 :]
 
-    # Tahap 35 Perbaikan 3B: If one block contains #hashtags and the other does not,
+    # Stage 35 Fix 3B: If one block contains #hashtags and the other does not,
     # the tail MUST preserve the hashtag-bearing tail (e.g. bottom frame tail continuing below top frame)!
     has_hashtag_A = any(l.strip().startswith("#") for l in cleanA)
     has_hashtag_B = any(l.strip().startswith("#") for l in cleanB)
@@ -3155,7 +3155,7 @@ def stitch_two_ocr_texts(text1: str, text2: str) -> str:
         if best_match and best_score >= 0.90:
             break
 
-    # Tahap 34: HAPUS fallback non-overlapping lines1 + lines2!
+    # Stage 34: REMOVED the non-overlapping lines1 + lines2 fallback!
     # If no valid overlapping body match is found, DO NOT concatenate different notes/apps! Return current frame t2_clean.
     if not best_match:
         return t2_clean
@@ -3170,12 +3170,12 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
     """
     Stitch multiple chronologically ordered OCR frames into a seamless single multi-paragraph text
     with preserved paragraph spacing (\\r\\n\\r\\n).
-    Rejects Notes Folder List frames, locks DOC_START below date header, and prevents contamination (Tahap 32).
+    Rejects Notes Folder List frames, locks DOC_START below date header, and prevents contamination (Stage 32).
     """
     if not texts:
         return ""
 
-    # Detect if any frame is a Notes folder list frame (Tahap 32 Bug 1)
+    # Detect if any frame is a Notes folder list frame (Stage 32 Bug 1)
     has_folder_list = any(_is_notes_folder_list_frame(t) for t in texts)
     if has_folder_list:
         clear_recent_long_ocr_chunks()
@@ -3221,12 +3221,12 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
     curr_raw = _strip_top_unselected_debris(curr_raw)
     curr_lines = _unsplit_broken_lines(curr_raw)
 
-    # ATURAN EMAS 1 (Tahap 36): Short text (<= 5 non-empty lines, total chars < 200) -> NEVER stitch with history!
+    # ATURAN EMAS 1 (Stage 36): Short text (<= 5 non-empty lines, total chars < 200) -> NEVER stitch with history!
     is_short_snippet = (len(curr_lines) <= 5 and all(len(l) < 55 for l in curr_lines) and sum(len(l) for l in curr_lines) < 200)
     if is_short_snippet:
         return curr_frame
 
-    # Middle paragraph opener regex (Tahap 35 Perbaikan 3A)
+    # Middle paragraph opener regex (Stage 35 Fix 3A)
     # These phrases can NEVER qualify as the opening of the document!
     middle_para_opener_re = re.compile(
         r'^(momen\s+menegangkan|situasi\s+darurat|dalam\s+unggahan|konten\s+tersebut|fenomena\s+ini|seluruh\s+\d+|bagaimana\s+(perasaan|tanggapan|menurut)|source\s*:|sumber\s*:)',
@@ -3235,7 +3235,7 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
     first_line_clean = curr_lines[0] if curr_lines else ""
     is_middle_para = bool(middle_para_opener_re.match(first_line_clean))
 
-    # Check if current frame already contains a complete single-screen text (Tahap 36 Golden Rule 2)
+    # Check if current frame already contains a complete single-screen text (Stage 36 Golden Rule 2)
     has_closing = any(l.startswith("#") for l in curr_lines[-2:]) if len(curr_lines) >= 2 else False
     if doc_start_norm:
         has_body_start = (_normalize_line_for_match(first_line_clean) == doc_start_norm)
@@ -3262,7 +3262,7 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
             continue
         merged = merge_two_overlapping_blocks(prev_lines, current_lines)
         if not merged:
-            # Bidirectional fallback (Tahap 39): if user scrolled up to note top after viewing note bottom
+            # Bidirectional fallback (Stage 39): if user scrolled up to note top after viewing note bottom
             merged = merge_two_overlapping_blocks(current_lines, prev_lines)
         if merged:
             current_lines = merged
@@ -3286,9 +3286,9 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
                     current_lines = current_lines[idx:]
                 break
 
-    # LAPIS 3 (Tahap 33): Strip typed buffer contamination from top of long text
+    # LAYER 3 (Stage 33): Strip typed buffer contamination from top of long text
     current_lines = _strip_typed_buffer_contamination_from_top(current_lines)
-    # Tahap 35 Perbaikan 2: Strip unselected top hashtags/separators
+    # Stage 35 Fix 2: Strip unselected top hashtags/separators
     current_lines = _strip_top_unselected_debris(current_lines)
 
     # If long note (>= 4 lines), check and merge with session chunk memory (_RECENT_LONG_OCR_CHUNKS)
@@ -3298,14 +3298,14 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
             _RECENT_LONG_OCR_CHUNKS[:] = [c for c in _RECENT_LONG_OCR_CHUNKS if (now - c["ts"]) <= 90.0]
 
             for past in reversed(_RECENT_LONG_OCR_CHUNKS):
-                # Tahap 37 Anti-Leak: MUST share at least 1 genuine body sentence with current frame!
+                # Stage 37 Anti-Leak: MUST share at least 1 genuine body sentence with current frame!
                 if not has_overlapping_body_line(past["lines"], current_lines):
                     continue
                 hist_merged = merge_two_overlapping_blocks(past["lines"], current_lines)
                 if not hist_merged:
                     hist_merged = merge_two_overlapping_blocks(current_lines, past["lines"])
                 if hist_merged and len(hist_merged) >= len(current_lines):
-                    # Top-of-Note Lock on merged history: DILARANG KERAS menambahkan baris di atas DOC_START!
+                    # Top-of-Note Lock on merged history: NEVER add lines above DOC_START!
                     if doc_start_norm:
                         for idx, l in enumerate(hist_merged):
                             if _normalize_line_for_match(l) == doc_start_norm:
@@ -3342,7 +3342,7 @@ def stitch_multiline_ocr_frames(texts: list[str]) -> str:
 
 def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = None) -> str:
     """
-    Final Paragraph Formatter (Tahap 32 & Tahap 33):
+    Final Paragraph Formatter (Stage 32 & Stage 33):
     Called AS THE VERY LAST STEP before sending to Windows Clipboard.
     Guarantees clean double newlines (\\r\\n\\r\\n) between paragraphs and single newlines (\\r\\n) within paragraphs and hashtags.
     Strictly forbids fake double newlines (\\r\\n\\r\\n) mid-sentence for long text!
@@ -3352,7 +3352,7 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
         return ""
 
     raw_lines = [l.strip() for l in text.splitlines()]
-    # Tahap 35: Strip top unselected debris and typed buffer contamination BEFORE indexing has_blank_after!
+    # Stage 35: Strip top unselected debris and typed buffer contamination BEFORE indexing has_blank_after!
     raw_lines = _strip_top_unselected_debris(raw_lines)
     raw_lines = _strip_typed_buffer_contamination_from_top(raw_lines)
 
@@ -3461,11 +3461,11 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
             is_para_end = False
 
             if is_short_text:
-                # Tahap 33 & Tahap 38: For short text (<= 6 non-empty lines), 100% preserve all blank lines!
+                # Stage 33 & Stage 38: For short text (<= 6 non-empty lines), 100% preserve all blank lines!
                 if i in has_blank_after or (raw_para_breaks and (norm_curr in raw_para_breaks or any(norm_curr in b or b in norm_curr for b in raw_para_breaks))):
                     is_para_end = True
             else:
-                # Long text rules (Tahap 32 & Tahap 34 & Tahap 40)
+                # Long text rules (Stage 32 & Stage 34 & Stage 40)
                 # Rule 4: Between consecutive hashtag lines, STRICTLY FORBIDDEN to insert blank line!
                 if is_curr_hashtag and is_next_hashtag:
                     is_para_end = False
@@ -3475,7 +3475,7 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
                 elif is_next_hashtag and not is_curr_hashtag:
                     is_para_end = True
                 else:
-                    # Rule 1: Syarat Wajib Kalimat Selesai: line MUST end with terminal punct or be Source
+                    # Rule 1: Mandatory Complete Sentence: line MUST end with terminal punct or be Source
                     has_sentence_end = bool(terminal_punct_re.search(line)) or is_curr_source
                     is_next_capital = bool(re.match(r'^[A-Z"“\'#]', nxt))
                     has_blank = (
@@ -3484,7 +3484,7 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
                     )
 
                     if has_sentence_end:
-                        # Rule 2A (Tahap 34 & Tahap 40): If sentence has terminal punct AND OCR has blank line AND next starts with capital
+                        # Rule 2A (Stage 34 & Stage 40): If sentence has terminal punct AND OCR has blank line AND next starts with capital
                         if has_blank and is_next_capital:
                             is_para_end = True
                         # Rule 2B: Known section openers
@@ -3501,7 +3501,7 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
                         ):
                             is_para_end = True
 
-                    # Rule 4: Di antara dua baris yang belum berakhir titik, DILARANG KERAS menyisipkan \r\n\r\n!
+                    # Rule 4: NEVER insert \r\n\r\n between two lines that do not yet end with a period!
                     if not is_curr_source and not terminal_punct_re.search(line) and not is_next_source and not (is_next_hashtag and not is_curr_hashtag):
                         is_para_end = False
 
@@ -3509,9 +3509,9 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
                 output_lines.append("")
 
     joined = "\r\n".join(output_lines)
-    # Self-Consistent @Username Completion (Tahap 34)
+    # Self-Consistent @Username Completion (Stage 34)
     joined = _complete_usernames(joined)
-    # Multi-line / cross-line OCR optical restoration (Tahap 38)
+    # Multi-line / cross-line OCR optical restoration (Stage 38)
     joined = re.sub(r'\(\s*Al\s+Generated\s+Content\s*\)', '(AI Generated Content)', joined, flags=re.IGNORECASE)
     joined = re.sub(r'\bAl\s+Generated\b', 'AI Generated', joined)
     # Normalize Windows CRLF line endings
@@ -3523,7 +3523,7 @@ def ensure_paragraph_formatting(text: str, raw_para_breaks: set[str] | None = No
 
 def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False) -> str | None | tuple[str | None, bool]:
     """
-    Centralized OCR Batch Post-Processing Pipeline (Tahap 39 & Tahap 40).
+    Centralized OCR Batch Post-Processing Pipeline (Stage 39 & Stage 40).
     Called directly by handset/server.py and test suites to guarantee 100% identical execution.
     - Handles short snippets (<= 6 lines, total chars < 220) preserving double Enter (\\r\\n\\r\\n).
     - Checks 1-screen complete caption (requiring #hashtag at end) to prevent premature truncation.
@@ -3534,12 +3534,12 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
     if not batch_texts:
         return (None, False) if return_meta else None
 
-    # Detect if any frame is a Notes folder list frame (Tahap 32 & Tahap 33)
+    # Detect if any frame is a Notes folder list frame (Stage 32 & Stage 33)
     has_folder_list = any(_is_notes_folder_list_frame(t) or "<<<NOTES_LIST_VIEW>>>" in t for t in batch_texts)
     if has_folder_list:
         clear_recent_long_ocr_chunks()
 
-    # Track selection color and flush cache if switching apps/notes with different highlight color (Tahap 40)
+    # Track selection color and flush cache if switching apps/notes with different highlight color (Stage 40)
     global _LAST_SELECTION_COLOR
     current_color = "none"
     for bt in reversed(batch_texts):
@@ -3556,7 +3556,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
     if current_color in ("yellow", "blue"):
         _LAST_SELECTION_COLOR = current_color
 
-    # Extract raw paragraph break markers before stripping blank lines (Tahap 40 Bug 3)
+    # Extract raw paragraph break markers before stripping blank lines (Stage 40 Bug 3)
     raw_para_breaks: set[str] = set()
     for bt in batch_texts:
         if not bt or not bt.strip():
@@ -3570,13 +3570,13 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
                 if norm_l:
                     raw_para_breaks.add(norm_l)
 
-    # ANTI-LEAK RULE 1 (Tahap 37): Current frame is ALWAYS the primary source!
+    # ANTI-LEAK RULE 1 (Stage 37): Current frame is ALWAYS the primary source!
     current_frame_raw = batch_texts[-1].strip()
     if not current_frame_raw or _is_notes_folder_list_frame(current_frame_raw) or current_frame_raw == "<<<NOTES_LIST_VIEW>>>":
         if current_color in ("yellow", "blue"):
             fb = get_recent_typed_single_line_fallback(max_age_sec=30.0)
             if fb:
-                print(f"[Tahap 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
+                print(f"[Stage 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
                 return (fb, False) if return_meta else fb
         return (None, False) if return_meta else None
 
@@ -3587,7 +3587,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
         if current_color in ("yellow", "blue"):
             fb = get_recent_typed_single_line_fallback(max_age_sec=30.0)
             if fb:
-                print(f"[Tahap 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
+                print(f"[Stage 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
                 return (fb, False) if return_meta else fb
         return (None, False) if return_meta else None
 
@@ -3597,11 +3597,11 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
         if current_color in ("yellow", "blue"):
             fb = get_recent_typed_single_line_fallback(max_age_sec=30.0)
             if fb:
-                print(f"[Tahap 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
+                print(f"[Stage 48 V2] Recovered 1-line selection from recent typing buffer: '{fb}'", flush=True)
                 return (fb, False) if return_meta else fb
         return (None, False) if return_meta else None
 
-    # Discard partially clipped/damaged bottom line at toolbar edge (Tahap 40 Bug 4 - only if >= 4 lines)
+    # Discard partially clipped/damaged bottom line at toolbar edge (Stage 40 Bug 4 - only if >= 4 lines)
     if len(c_lines) >= 4:
         last_l = c_lines[-1]
         if not last_l.startswith("#") and re.search(r'\b(ccrta|dilanorkan|hcrhacil|kcrhacil)\b', last_l, re.IGNORECASE):
@@ -3609,7 +3609,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
             if raw_frame_lines and raw_frame_lines[-1] == last_l:
                 raw_frame_lines.pop()
 
-    # ATURAN EMAS 1 (Tahap 36/37/38/39/40/48 V2): Short text & Single-line fast-path
+    # ATURAN EMAS 1 (Stage 36/37/38/39/40/48 V2): Short text & Single-line fast-path
     if len(c_lines) == 1:
         cleaned_1line = _clean_ocr_line(c_lines[0]).strip()
         if cleaned_1line:
@@ -3619,7 +3619,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
     total_chars = sum(len(l) for l in c_lines)
     is_short_snippet = (len(c_lines) <= 6 and all(len(l) < 55 for l in c_lines) and total_chars < 220)
     if is_short_snippet:
-        # WAJIB PERTAHANKAN baris kosong "" di antara baris-baris pendek
+        # MUST KEEP the empty "" lines between short lines
         cleaned_snippet_lines = [_clean_ocr_line(l) if l else "" for l in raw_frame_lines]
         while cleaned_snippet_lines and not cleaned_snippet_lines[0]:
             cleaned_snippet_lines.pop(0)
@@ -3645,7 +3645,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
     )
     is_complete_single_screen = (has_hashtag_end and has_body_start and len(c_lines) >= 6)
 
-    # Session Chunk Continuity (Tahap 40 Bug 4):
+    # Session Chunk Continuity (Stage 40 Bug 4):
     # If user copied Top of note earlier (< 75s ago, same color), and now copied Bottom of note, connect them!
     now = time.time()
     with _CHUNKS_LOCK:
@@ -3687,7 +3687,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
     if len(batch_texts) <= 1 or (is_complete_single_screen and _score_gap_quality(c_lines) >= 0):
         final_text = auto_correct_ocr_text(current_frame_text)
     else:
-        # ANTI-LEAK RULE 2 (Tahap 37): Filter history frames!
+        # ANTI-LEAK RULE 2 (Stage 37): Filter history frames!
         valid_history = []
         for ht in batch_texts[:-1]:
             if not ht or not ht.strip() or _is_notes_folder_list_frame(ht) or "<<<NOTES_LIST_VIEW>>>" in ht:
@@ -3708,7 +3708,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
 
     final_text = ensure_paragraph_formatting(final_text, raw_para_breaks=raw_para_breaks)
 
-    # Smart Auto-Clear (Tahap 40 Feature 5):
+    # Smart Auto-Clear (Stage 40 Feature 5):
     # Once complete caption (>= 5 lines, body start, ending with #hashtag) is obtained,
     # flush _RECENT_LONG_OCR_CHUNKS so the next copy starts clean!
     final_non_empty = [l for l in final_text.splitlines() if l.strip()]
@@ -3731,7 +3731,7 @@ def process_ocr_batch_results(batch_texts: list[str], return_meta: bool = False)
 
 def get_recent_typed_single_line_fallback(max_age_sec: float = 30.0) -> str | None:
     """
-    Fallback for 1-line selection (Tahap 48 V2):
+    Fallback for 1-line selection (Stage 48 V2):
     If user typed a line within < max_age_sec (e.g. 30s) and highlighted it,
     return that line if OCR returned empty despite selection color.
     """
@@ -3797,7 +3797,7 @@ def type_text_to_iphone(text: str) -> int:
                 else:
                     continue
 
-            # Multi-Step Shift Latching (Tahap 53): prevents iOS race condition where '?' typed as '/'
+            # Multi-Step Shift Latching (Stage 53): prevents iOS race condition where '?' typed as '/'
             needs_shift = len(usages) >= 2 and usages[0] == 0xE1
             keycode = usages[-1]
 
@@ -3871,8 +3871,8 @@ def _set(**values) -> dict:
             _STAGE_DETAIL = ""
         elif new_phase_val == "running":
             _STAGE_STEP = 4
-            _STAGE_TITLE = "Mulai stream"
-            _STAGE_DETAIL = "Menerima frame H.265/HEVC 60fps."
+            _STAGE_TITLE = "Start video stream"
+            _STAGE_DETAIL = "Receiving 60fps H.265/HEVC frames."
         values["stage_step"] = _STAGE_STEP
         values["stage_title"] = _STAGE_TITLE
         values["stage_detail"] = _STAGE_DETAIL

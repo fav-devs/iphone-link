@@ -1,6 +1,6 @@
-// Tahap 66: Sticky Hysteresis Latch Anti-Ping-Pong & Landscape Game Detection
-// Tahap 77: Precision Landscape Lock on Messi & Yamal and Main Menu eFootball 2027
-// Tahap 78: Instant Home Screen & Folder Portrait Return
+// Stage 66: Sticky Hysteresis Latch Anti-Ping-Pong & Landscape Game Detection
+// Stage 77: Precision Landscape Lock on Messi & Yamal and Main Menu eFootball 2027
+// Stage 78: Instant Home Screen & Folder Portrait Return
 let autoRotateGameEnabled = false;
 try {
   autoRotateGameEnabled = localStorage.getItem("pane-auto-rotate") === "true";
@@ -95,7 +95,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   pCtx.drawImage(sourceFrame, 0, 0, 120, 260);
 
   const imgData = pCtx.getImageData(0, 0, 120, 260).data;
-  // Tahap 94: Zero-heap allocation reusable ring-buffer for getPixel
+  // Stage 94: Zero-heap allocation reusable ring-buffer for getPixel
   const _pxPool = [
     { r: 0, g: 0, b: 0, luma: 0 },
     { r: 0, g: 0, b: 0, luma: 0 },
@@ -132,7 +132,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     return (imgData[idx] * 299 + imgData[idx + 1] * 587 + imgData[idx + 2] * 114) / 1000;
   };
 
-  // Tahap 89 & 90: Landscape playback status
+  // Stage 89 & 90: Landscape playback status
   const isCurrentlyInLandscape = (typeof optRotation !== "undefined") ?
     Boolean(optRotation === 90 || optRotation === 270) :
     Boolean(
@@ -141,7 +141,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
       (typeof _autoRotatedToLandscape !== "undefined" && _autoRotatedToLandscape === true)
     );
 
-  // Tahap 109 Pilar 1: iOS Home Screen Bottom Dock Detector (y=218..246, x=6..114)
+  // Stage 109 Pillar 1: iOS Home Screen Bottom Dock Detector (y=218..246, x=6..114)
   // Check eFootball pitch green early to prevent false positives in football matches
   let pitchGreenCount = 0;
   for (let y = 45; y <= 195; y += 4) {
@@ -249,7 +249,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   );
 
   // Preliminary left edge check to ensure splash screen & portrait layouts don't conflict with landscape game side bar
-  // Tahap 108 & 109 Pilar 3: Stringent Home Indicator check with top/bot cap isolation & thin width
+  // Stage 108 & 109 Pillar 3: Stringent Home Indicator check with top/bot cap isolation & thin width
   let innerColLumaSum98_162 = 0, innerColLumaCnt98_162 = 0;
   for (let y = 98; y <= 162; y += 2) {
     for (let x = 8; x <= 13; x++) {
@@ -365,7 +365,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const minFlankLuma = Math.min(leftFlankAvgLuma, rightFlankAvgLuma);
   const maxFlankLuma = Math.max(leftFlankAvgLuma, rightFlankAvgLuma);
 
-  // Tahap 80 Pilar 1 & Tahap 93 Pilar 1: Flank Saturation & Vivid Graphics Check
+  // Stage 80 Pillar 1 & Stage 93 Pillar 1: Flank Saturation & Vivid Graphics Check
   let flankSatSum = 0;
   let flankPixelCnt = 0;
   let leftFlankSatSum = 0, leftFlankSatCnt = 0;
@@ -400,7 +400,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const leftFlankAvgSat = leftFlankSatCnt > 0 ? (leftFlankSatSum / leftFlankSatCnt) : 0;
   const rightFlankAvgSat = rightFlankSatCnt > 0 ? (rightFlankSatSum / rightFlankSatCnt) : 0;
 
-  // Tahap 93 Pilar 1: Top Flank Electric Cyan/Blue/Magenta Neon Pixels (x=6..42 & x=78..114, y=2..12)
+  // Stage 93 Pillar 1: Top Flank Electric Cyan/Blue/Magenta Neon Pixels (x=6..42 & x=78..114, y=2..12)
   let topFlankElectricBlueMagentaPixels = 0;
   for (let y = 2; y <= 12; y++) {
     for (let x = 6; x <= 42; x++) {
@@ -419,7 +419,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Blue "< Kembali" / Back button detector for eFootball & sub-menus (sampled on y=11..26 below status bar)
+  // Blue "< Back" button detector for eFootball & sub-menus (sampled on y=11..26 below status bar)
   let blueBackBtnCount = 0;
   for (let y = 11; y <= 26; y += 2) {
     for (let x = 3; x <= 28; x += 2) {
@@ -450,7 +450,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   }
   const bgLumaRight = bgRightCount > 0 ? (bgLumaRightSum / bgRightCount) : 0;
 
-  // 3. Status Bar Flanks & Chromatic Analysis (Tahap 84: Extended x=4..35 left clock & x=80..116 right status for Notch & Island)
+  // 3. Status Bar Flanks & Chromatic Analysis (Stage 84: Extended x=4..35 left clock & x=80..116 right status for Notch & Island)
   let edgeCountLeft = 0;
   let minLumaLeft = 255, maxLumaLeft = 0;
   let leftClockMinLuma = 255, leftClockMaxLuma = 0;
@@ -473,7 +473,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
         neonLeftCount++;
       }
 
-      // Tahap 84 Pilar 1: Clock rows y=2..9 on x=4..35 with dark background tolerance (iPhone 11 Pro Max Notch & iPhone 17 Pro Island)
+      // Stage 84 Pillar 1: Clock rows y=2..9 on x=4..35 with dark background tolerance (iPhone 11 Pro Max Notch & iPhone 17 Pro Island)
       if (y >= 2 && y <= 9 && x >= 4 && x <= 35) {
         let isGlyph = false;
         if (bgLumaLeft < 65) {
@@ -564,7 +564,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Tahap 88 Pilar 1 & Tahap 92 Pilar 1: iOS Notch Colored Clock Pill (Blue, Green, Red) on iPhone 11 Pro Max (x=4..30, y=2..10)
+  // Stage 88 Pillar 1 & Stage 92 Pillar 1: iOS Notch Colored Clock Pill (Blue, Green, Red) on iPhone 11 Pro Max (x=4..30, y=2..10)
   let clockPillColorPixels = 0;
   let clockPillWhiteDigitPixels = 0;
   for (let y = 2; y <= 10; y++) {
@@ -603,7 +603,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     bgLumaRight <= 60
   );
 
-  // Tahap 84 Pilar 1: True iOS Portrait Status Bar (iPhone 11 Pro Max Notch & iPhone 17 Pro Dynamic Island)
+  // Stage 84 Pillar 1: True iOS Portrait Status Bar (iPhone 11 Pro Max Notch & iPhone 17 Pro Dynamic Island)
   const hasNotchOrIslandStatusBar = Boolean(
     (bgLumaLeft >= 145 && bgLumaRight >= 145) ||
     (islandAvgLuma < 32 && islandMaxLuma < 52)
@@ -616,7 +616,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (rightStatusMaxLuma - rightStatusMinLuma) >= 18
   );
 
-  // Tahap 90 Pilar 3 & Tahap 109 Pilar 2: YouTube Landscape OSD vertical red scrub progress bar detector (only thin vertical red line <= 3px on 1 column x)
+  // Stage 90 Pillar 3 & Stage 109 Pillar 2: YouTube Landscape OSD vertical red scrub progress bar detector (only thin vertical red line <= 3px on 1 column x)
   let maxThinRedColRows = 0;
   if (!hasIosHomeScreenDock) {
     for (let x_col = 18; x_col <= 34; x_col++) {
@@ -644,7 +644,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     !hasNotchColoredClockPillStatusBar
   );
 
-  // Tahap 93 Pilar 2: Universal Calm-Flank Status Bar (White clock "15.16" on mid-bright mist wallpaper bgLumaLeft = 60..195)
+  // Stage 93 Pillar 2: Universal Calm-Flank Status Bar (White clock "15.16" on mid-bright mist wallpaper bgLumaLeft = 60..195)
   const isCalmFlankStatus = Boolean(
     !hasYouTubeLandscapeOsd &&
     leftFlankAvgSat <= 32 &&
@@ -656,7 +656,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     edgeCountRight >= 3
   );
 
-  // Tahap 108 Pilar 1 & Tahap 109 Pilar 4: Status Bar Color & Plain White Clock Detector (y=3..9, iPhone 11 Pro Max & iPhone 17 Pro)
+  // Stage 108 Pillar 1 & Stage 109 Pillar 4: Status Bar Color & Plain White Clock Detector (y=3..9, iPhone 11 Pro Max & iPhone 17 Pro)
   let colorfulStatusRowCount = 0;
   for (let y = 3; y <= 9; y++) {
     let rowColorful = false;
@@ -745,7 +745,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   );
   const hasPortraitStatusBar = hasTruePortraitStatusBar;
 
-  // Tahap 86 Pilar 1: Top Bright Pixels in y=2..20 (for TikTok / Translate header detection)
+  // Stage 86 Pillar 1: Top Bright Pixels in y=2..20 (for TikTok / Translate header detection)
   let topBrightPixels_2_20 = 0;
   for (let y = 2; y <= 20; y++) {
     for (let x = 4; x <= 116; x++) {
@@ -753,13 +753,13 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Tahap 87 Pilar 1: 6-Block Segment Horizontal Pillarbox Method (x=6..113 -> 6 blocks @ 18px)
+  // Stage 87 Pillar 1: 6-Block Segment Horizontal Pillarbox Method (x=6..113 -> 6 blocks @ 18px)
   // Block 0: x=6..23, Block 1: x=24..41, Block 2: x=42..59, Block 3: x=60..77, Block 4: x=78..95, Block 5: x=96..113
   const pillarBlocks = [
     [6, 23], [24, 41], [42, 59], [60, 77], [78, 95], [96, 113]
   ];
 
-  // Top Pillarbox: y = 2..8 (Tahap 89 Pilar 1: Precision narrow row avoiding 18:9 widescreen video and OSD)
+  // Top Pillarbox: y = 2..8 (Stage 89 Pillar 1: Precision narrow row avoiding 18:9 widescreen video and OSD)
   let topBlackPixels = 0, topTotalPixels = 0;
   let topPureBlackBlocks = 0;
   let topBlock0IsPure = false, topBlock5IsPure = false;
@@ -804,7 +804,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
       }
     }
     const bSatAvg = bCnt > 0 ? (bSatSum / bCnt) : 0;
-    // Tahap 90 Pilar 2: Hitam Pekat ATAU Ambient Glow Halus
+    // Stage 90 Pillar 2: Solid Black OR Soft Ambient Glow
     const isValid = (bAvg <= 18 && bMax <= 32) || (bAvg <= 34 && bMax <= 44 && (bMax - bMin) <= 18 && bSatAvg <= 25);
     if (isValid) {
       topPureBlackBlocks++;
@@ -820,7 +820,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     !hasNotchColoredClockPillStatusBar
   );
 
-  // Tahap 90 Pilar 4 & Tahap 109: When top pillarbox or YouTube landscape OSD with top pillarbox is confirmed, hasTruePortraitStatusBar must be false
+  // Stage 90 Pillar 4 & Stage 109: When top pillarbox or YouTube landscape OSD with top pillarbox is confirmed, hasTruePortraitStatusBar must be false
   if (topPillarIsBlack || (hasYouTubeLandscapeOsd && topPillarIsBlack)) {
     hasTruePortraitStatusBar = false;
   }
@@ -830,7 +830,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const topRightAvgLuma = topRightPillarCnt > 0 ? (topRightPillarSum / topRightPillarCnt) : 100;
   const topPillarAvgLuma = (topLeftAvgLuma + topCenterAvgLuma + topRightAvgLuma) / 3;
 
-  // Tahap 89 Pilar 2: Bottom Pillarbox Dual Clean Corridors on y=244..252
+  // Stage 89 Pillar 2: Bottom Pillarbox Dual Clean Corridors on y=244..252
   // Corridor Left: x=24..43 (between watermark "R" x=4..21 and AssistiveTouch x=45..74)
   let botLeftCorrSum = 0, botLeftCorrCnt = 0, botLeftCorrMax = 0, botLeftCorrBlack = 0;
   for (let y = 244; y <= 252; y++) {
@@ -884,7 +884,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   }
   const botRightCorrSatAvg = botRightCorrCnt > 0 ? (botRightCorrSatSum / botRightCorrCnt) : 0;
 
-  // Tahap 90 Pilar 2: Koridor Pillarbox Valid (Hitam Pekat ATAU Ambient Glow Halus)
+  // Stage 90 Pillar 2: Valid Pillarbox Corridor (Solid Black OR Soft Ambient Glow)
   const isLeftCorrValid = Boolean(
     (botLeftCorrAvg <= 16 && botLeftCorrMax <= 30 && botLeftCorrBlackRatio >= 0.84) ||
     (botLeftCorrAvg <= 32 && (botLeftCorrMax - botLeftCorrMin) <= 20 && botLeftCorrSatAvg <= 25)
@@ -895,7 +895,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   );
   const hasCleanBlackBottomCorridors = Boolean(isLeftCorrValid && isRightCorrValid);
 
-  // Bottom Pillarbox: y = 238..250 (Tahap 88 Pilar 4, 89 & 90)
+  // Bottom Pillarbox: y = 238..250 (Stage 88 Pillar 4, 89 & 90)
   let botBlackPixels = 0, botTotalPixels = 0;
   let botPureBlackBlocks = 0;
   let botLeftPillarSum = 0, botLeftPillarCnt = 0, botLeftMaxLuma = 0;
@@ -942,7 +942,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const botRightAvgLuma = botRightPillarCnt > 0 ? (botRightPillarSum / botRightPillarCnt) : 100;
   const botPillarAvgLuma = (botLeftAvgLuma + botRightAvgLuma) / 2;
 
-  // Tahap 83 Pilar 2: Instagram Reels Header Row ("Reels Friends" / song title at x=12..72, y=12..22)
+  // Stage 83 Pillar 2: Instagram Reels Header Row ("Reels Friends" / song title at x=12..72, y=12..22)
   let reelsHeaderMinLuma = 255, reelsHeaderMaxLuma = 0;
   let reelsHeaderBrightPixels = 0;
   for (let y = 12; y <= 22; y += 2) {
@@ -955,7 +955,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Tahap 83 Pilar 2: Instagram Reels Dark Bottom Navigation Icons (x=14..106, y=233..246)
+  // Stage 83 Pillar 2: Instagram Reels Dark Bottom Navigation Icons (x=14..106, y=233..246)
   let botNavDarkBgMinLuma = 255, botNavIconMaxLuma = 0;
   let botNavBrightIconPixels = 0;
   for (let y = 233; y <= 246; y += 2) {
@@ -983,7 +983,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     )
   );
 
-  // Tahap 108 Pilar 2: Instagram / Threads Dark Mode Chrome Detector (Feed & Reels on dark background)
+  // Stage 108 Pillar 2: Instagram / Threads Dark Mode Chrome Detector (Feed & Reels on dark background)
   let botNavSum = 0, botNavSatSum = 0, botNavPixelCnt = 0;
   for (let y = 232; y <= 255; y += 2) {
     for (let x = 6; x <= 114; x += 4) {
@@ -1026,7 +1026,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Tahap 82 Pilar 1: Bottom Navigation Bar Probes (TikTok [+] button & White Navigation Bar)
+  // Stage 82 Pillar 1: Bottom Navigation Bar Probes (TikTok [+] button & White Navigation Bar)
   let leftTabLumaSum = 0, leftTabCnt = 0;
   for (let y = 234; y <= 246; y += 2) {
     for (let x = 14; x <= 40; x += 4) {
@@ -1045,7 +1045,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   }
   const rightTabAvgLuma = rightTabCnt > 0 ? (rightTabLumaSum / rightTabCnt) : 100;
 
-  // (Tahap 86: centerPlus & hasTikTokCenterPlusButton moved below hasDualBlackPillarbox)
+  // (Stage 86: centerPlus & hasTikTokCenterPlusButton moved below hasDualBlackPillarbox)
 
   let botNavLeftSum = 0, botNavLeftSatSum = 0, botNavLeftCnt = 0;
   let botNavCenterSum = 0, botNavCenterSatSum = 0, botNavCenterCnt = 0;
@@ -1097,7 +1097,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   }
   const activeVideoAvgLuma = centerVideoCnt > 0 ? (centerVideoLumaSum / centerVideoCnt) : centerVideoAvgLuma;
 
-  // Tahap 89 Pilar 3: Fullscreen Active Video Body Probes (immune to AssistiveTouch at x=94..114)
+  // Stage 89 Pillar 3: Fullscreen Active Video Body Probes (immune to AssistiveTouch at x=94..114)
   function checkZoneActive(yStart, yEnd) {
     let brightPix = 0, zSum = 0, zCnt = 0;
     let zMax = 0, zMin = 255;
@@ -1191,7 +1191,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const hasThreeZoneVideoContent = hasActiveFullscreenVideoBody;
   const hasBothVideoHalvesActive = hasActiveFullscreenVideoBody;
 
-  // Tahap 88 Pilar 3: YouTube Portrait Player Layout Detection
+  // Stage 88 Pillar 3: YouTube Portrait Player Layout Detection
   let topPlayerSum = 0, topPlayerCnt = 0, topPlayerVividPixels = 0;
   for (let y = 16; y <= 80; y += 4) {
     for (let x = 8; x <= 112; x += 4) {
@@ -1270,7 +1270,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     )
   );
 
-  // Tahap 88 Pilar 3: App Launch Splash Screen Detector (immune to dark studio presenter in YouTube Fullscreen)
+  // Stage 88 Pillar 3: App Launch Splash Screen Detector (immune to dark studio presenter in YouTube Fullscreen)
   let upperSplashSum = 0, upperSplashCnt = 0;
   let upperSplashBrightPixels = 0;
   for (let y = 18; y <= 70; y += 4) {
@@ -1306,7 +1306,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     midCenterWarmWoodOrSkinPixels <= 6
   );
 
-  // Tahap 88 Pilar 2: Pure Black Wings Probes on y=12..46 (Below Status Bar y=2..10 & Above Caption y=52)
+  // Stage 88 Pillar 2: Pure Black Wings Probes on y=12..46 (Below Status Bar y=2..10 & Above Caption y=52)
   let leftWing12_46Sum = 0, leftWing12_46Cnt = 0, leftWing12_46Max = 0, leftWing12_46Black = 0;
   let rightWing12_46Sum = 0, rightWing12_46Cnt = 0, rightWing12_46Max = 0, rightWing12_46Black = 0;
   let centerThumb12_46Max = 0;
@@ -1344,7 +1344,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     rightWing12_46BlackRatio >= 0.90
   );
 
-  // Caption & Header row (y=48..78, x=6..114): caption text on left, "komentar" header center, "X" button right
+  // Caption & Header row (y=48..78, x=6..114): caption text on left, "comments" header center, "X" button right
   let header48_78_MaxLuma = 0, header48_78_BrightPixels = 0;
   for (let y = 48; y <= 78; y += 2) {
     for (let x = 6; x <= 114; x += 2) {
@@ -1388,7 +1388,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // Tahap 108 Pilar 4: Precision TikTok Comment Sheet OLED dark background check (x=12..100, y=90..225)
+  // Stage 108 Pillar 4: Precision TikTok Comment Sheet OLED dark background check (x=12..100, y=90..225)
   let commentAreaDarkCount = 0, commentAreaWarmCount = 0, commentAreaTotal = 0;
   for (let y = 90; y <= 225; y += 3) {
     for (let x = 12; x <= 100; x += 3) {
@@ -1420,7 +1420,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   );
   const hasTopMiniVideoThumbnail = isPortraitCommentSheetScreen;
 
-  // Tahap 88 Pilar 3, Tahap 89, & Tahap 108: YouTube Portrait Dark Mode with Lower White Ad Card
+  // Stage 88 Pillar 3, Stage 89, & Stage 108: YouTube Portrait Dark Mode with Lower White Ad Card
   let lowerCardSum = 0, lowerCardSatSum = 0, lowerCardCnt = 0;
   let lowerCardWhitePixels = 0;
   for (let y = 138; y <= 215; y += 4) {
@@ -1452,7 +1452,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   const midDividerBandAvgLuma = midDividerBandCnt > 0 ? (midDividerBandSum / midDividerBandCnt) : 100;
   const midDividerBandDarkRatio = midDividerBandCnt > 0 ? (midDividerBandDark / midDividerBandCnt) : 0;
 
-  // Tahap 108 Pilar 3: 4-Layer YouTube Portrait Watch Page Layout
+  // Stage 108 Pillar 3: 4-Layer YouTube Portrait Watch Page Layout
   const hasYt4LayerPortraitWatchLayout = Boolean(
     !hasPreliminarySideBar &&
     topPlayerAvgLuma >= 38 &&
@@ -1480,7 +1480,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     )
   );
 
-  // Tahap 89 Pilar 4: 6-Block Pillarbox + Dual Corridors YouTube Fullscreen Detection
+  // Stage 89 Pillar 4: 6-Block Pillarbox + Dual Corridors YouTube Fullscreen Detection
   const hasDualBlackPillarbox = Boolean(
     topPillarIsBlack &&
     botPillarIsBlack &&
@@ -1519,7 +1519,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     centerPlusBrightCount >= 4
   );
 
-  // Tahap 86 Pilar 4: Google Translate Dark Mode Layout (Watermark & AssistiveTouch immune)
+  // Stage 86 Pillar 4: Google Translate Dark Mode Layout (Watermark & AssistiveTouch immune)
   let translateInputBgCount = 0, midBoxSum = 0, midBoxSatSum = 0, midBoxCnt = 0;
   let midBoxWarmColorPixels = 0;
   for (let y = 46; y <= 152; y += 6) {
@@ -1573,11 +1573,11 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     isPortraitCommentSheetScreen
   );
 
-  // (Tahap 88: lowerCard & hasYouTubeDarkLowerWhiteCard defined above before hasDualBlackPillarbox)
+  // (Stage 88: lowerCard & hasYouTubeDarkLowerWhiteCard defined above before hasDualBlackPillarbox)
 
-  // (Tahap 86: hasDualBlackPillarbox defined above before hasTikTokCenterPlusButton & isGoogleTranslateDarkLayout)
+  // (Stage 86: hasDualBlackPillarbox defined above before hasTikTokCenterPlusButton & isGoogleTranslateDarkLayout)
 
-  // 4. Portrait Bottom Home Bar (Tahap 84: Regular Bright Home Bar + Dimmed Dark-Mode Home Bar y: 245..256)
+  // 4. Portrait Bottom Home Bar (Stage 84: Regular Bright Home Bar + Dimmed Dark-Mode Home Bar y: 245..256)
   let maxBottomRun = 0;
   for (let y = 248; y <= 256; y++) {
     let curRun = 0;
@@ -1651,7 +1651,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     }
   }
 
-  // AssistiveTouch in center bottom pillarbox discrimination (Tahap 89 Pilar 3)
+  // AssistiveTouch in center bottom pillarbox discrimination (Stage 89 Pillar 3)
   if (topPillarIsBlack && (hasCleanBlackBottomCorridors || botPillarIsBlack)) {
     hasDimmedDarkHomeBar = false;
   }
@@ -1660,7 +1660,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (maxBottomRun >= 22 || hasDimmedDarkHomeBar)
   );
 
-  // 5. Tahap 83 & 109: Landscape Side Home Bar Detection on Left Edge ONLY (x=1..4, y=88..172)
+  // 5. Stage 83 & 109: Landscape Side Home Bar Detection on Left Edge ONLY (x=1..4, y=88..172)
   let leftEdgeStrict = false;
   if (!hasIosHomeScreenDock && !hasBottomWhiteNavBar && !hasTikTokCenterPlusButton && !hasInstagramReelsDarkChrome && !(botNavAvgLuma <= 45 && botNavAvgSat <= 18 && botNavIconClusters >= 3)) {
     let innerColSum = 0, innerColCnt = 0;
@@ -1709,7 +1709,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
       const barMidLuma = midSum / 71;
       const barAvgSat = satSum / 71;
 
-      // Tahap 108 & 109 Pilar 3: Inner Wall Isolation on x=8..13, y=98..162 (Thin Home Bar vs wide wall)
+      // Stage 108 & 109 Pillar 3: Inner Wall Isolation on x=8..13, y=98..162 (Thin Home Bar vs wide wall)
       if ((barMidLuma - innerColAvgLuma98_162) < 32) continue;
       if ((barMidLuma - topCapEdgeLuma) < 24) continue;
       if ((barMidLuma - botCapEdgeLuma) < 24) continue;
@@ -1777,7 +1777,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (hasTruePortraitStatusBar || headerLogoWhiteGlyphs >= 8 || reelsHeaderBrightPixels >= 6)
   );
 
-  // 6. Tahap 93 Pilar 3: Anti-False-Positive Guard for Home Screen "Social" / "Musik" Folder & Overlays
+  // 6. Stage 93 Pillar 3: Anti-False-Positive Guard for Home Screen "Social" / "Musik" Folder & Overlays
   let topBlurSum = 0, topBlurSatSum = 0, topBlurCnt = 0;
   let topBlurOuterVivid = 0;
   for (let y = 14; y <= 48; y += 4) {
@@ -1822,7 +1822,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
 
   // (minFlankLuma, maxFlankLuma, avgFlankSat computed earlier at top)
 
-  // Tahap 84: Light portrait app chrome (Instagram, Threads, Safari, YouTube Portrait Dark Mode with Lower White Card)
+  // Stage 84: Light portrait app chrome (Instagram, Threads, Safari, YouTube Portrait Dark Mode with Lower White Card)
   const hasTopWhiteChrome = Boolean(
     (bgLumaLeft >= 160 && bgLumaRight >= 160 && Math.abs(bgLumaLeft - bgLumaRight) <= 30 && avgFlankSat <= 35) ||
     (topWhitePixelCount >= 35 && avgFlankSat <= 35)
@@ -1933,7 +1933,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
   }
   const centerBodyAvgLuma = centerBodyCnt > 0 ? (centerBodySum / centerBodyCnt) : 0;
 
-  // (Tahap 88 & 109: pitchGreenCount computed early above for hasIosHomeScreenDock)
+  // (Stage 88 & 109: pitchGreenCount computed early above for hasIosHomeScreenDock)
 
   // (blueBackBtnCount computed earlier at top)
 
@@ -1959,7 +1959,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     rightEdgeStripAvgLuma <= 38
   );
 
-  // Tahap 92 Pilar 2: White portrait bar detection (placed early for isEfootballNeonPosterScreen)
+  // Stage 92 Pillar 2: White portrait bar detection (placed early for isEfootballNeonPosterScreen)
   const hasWhitePortraitTopBar = Boolean(
     bgLumaLeft >= 170 &&
     bgLumaRight >= 170 &&
@@ -1975,7 +1975,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     botNavRightAvgLuma >= 170
   );
 
-  // Tahap 93 Pilar 1: eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen (01:04 - 01:14)
+  // Stage 93 Pillar 1: eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen (01:04 - 01:14)
   let upperPosterNeonPixels = 0;
   for (let y = 4; y <= 88; y += 2) {
     for (let x = 8; x <= 112; x += 2) {
@@ -2038,7 +2038,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     navyBeltRatio >= 0.28
   );
 
-  // Tahap 93 Pilar 3: Definition of isPortraitOverlayOrFolder (iOS Frosted Blur Folder e.g. "Social")
+  // Stage 93 Pillar 3: Definition of isPortraitOverlayOrFolder (iOS Frosted Blur Folder e.g. "Social")
   const isPortraitOverlayOrFolder = Boolean(
     !hasLandscapeSideBar &&
     !hasDualBlackPillarbox &&
@@ -2064,7 +2064,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
 
   const hasCcModules = Boolean(hasCcSliders || hasCcToggles || hasCcExpandedPlatter);
 
-  // Tahap 81 Pilar 2: Control Center View (Used strictly as entry-blocker, NOT exit-trigger!)
+  // Stage 81 Pillar 2: Control Center View (Used strictly as entry-blocker, NOT exit-trigger!)
   const isControlCenterView = Boolean(
     !hasLandscapeSideBar &&
     !hasDualBlackPillarbox &&
@@ -2082,10 +2082,10 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     )
   );
 
-  // Tahap 84: Combined portrait bottom bar and definite portrait app screen
+  // Stage 84: Combined portrait bottom bar and definite portrait app screen
   let hasTikTokOrPortraitBottomBar = Boolean(hasPortraitBottomBar || hasTikTokCenterPlusButton || hasInstagramReelsDarkChrome);
 
-  // Tahap 90 Pilar 1: Dark heuristic entry blockers strictly active when in portrait (to prevent false entry to landscape)
+  // Stage 90 Pillar 1: Dark heuristic entry blockers strictly active when in portrait (to prevent false entry to landscape)
   const isDarkHeuristicEntryBlocker = Boolean(
     isGoogleTranslateDarkLayout ||
     isPortraitCommentSheetScreen ||
@@ -2143,7 +2143,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (rightEdgeStripAvgLuma <= 34 || isEfootballNeonPosterScreen || isEfootballFormationScreen)
   );
 
-  // Tahap 93 Pilar 2: Dynamic Island must have vivid game graphics saturation to trigger hasNakedDynamicIsland
+  // Stage 93 Pillar 2: Dynamic Island must have vivid game graphics saturation to trigger hasNakedDynamicIsland
   const hasGameFlankSaturation = Boolean(
     leftFlankAvgSat >= 38 &&
     (avgFlankSat >= 48 || vividFlankPixelCount >= 16) &&
@@ -2166,13 +2166,13 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (overallAvgLuma > 16 || maxFlankLuma > 25)
   );
 
-  // Tahap 108 & 109: When opened iOS Folder, Instagram Dark Mode, YouTube Portrait Watch Page, or iOS Home Screen Dock is confirmed, cancel landscape menu
+  // Stage 108 & 109: When opened iOS Folder, Instagram Dark Mode, YouTube Portrait Watch Page, or iOS Home Screen Dock is confirmed, cancel landscape menu
   if (isPortraitOverlayOrFolder || hasInstagramDarkModeChrome || hasYt4LayerPortraitWatchLayout || hasYouTubeDarkLowerWhiteCard || hasIosHomeScreenDock) {
     isLandscapeMenuLayout = false;
     hasNakedDynamicIsland = false;
   }
 
-  // Tahap 92 Pilar 2: Absolute Priority of isEfootballNeonPosterScreen & hasNakedDynamicIsland
+  // Stage 92 Pillar 2: Absolute Priority of isEfootballNeonPosterScreen & hasNakedDynamicIsland
   if (isEfootballNeonPosterScreen || hasNakedDynamicIsland) {
     hasNotchColoredClockPillStatusBar = false;
     hasTruePortraitStatusBar = false;
@@ -2184,7 +2184,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     isLandscapeMenuLayout = true;
   }
 
-  // Tahap 81 Pilar 1 & Tahap 90 Pilar 3: YouTube Fullscreen Landscape video detection
+  // Stage 81 Pillar 1 & Stage 90 Pillar 3: YouTube Fullscreen Landscape video detection
   let isYouTubeFullscreenLandscape = Boolean(
     (
       (hasDualBlackPillarbox && hasActiveCenterVideo) ||
@@ -2197,7 +2197,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     !isDefinitePortraitAppScreen
   );
 
-  // Tahap 89 & 90: Sticky Fullscreen Pillarbox Lock during active landscape playback
+  // Stage 89 & 90: Sticky Fullscreen Pillarbox Lock during active landscape playback
   const hasStickyFullscreenPillarboxLock = Boolean(
     isCurrentlyInLandscape &&
     topPillarIsBlack &&
@@ -2207,7 +2207,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     !isPortraitCommentSheetScreen
   );
 
-  // Tahap 87, 89 & 90: Absolute Priority of hasDualBlackPillarbox, Sticky Lock, & YouTube Landscape OSD
+  // Stage 87, 89 & 90: Absolute Priority of hasDualBlackPillarbox, Sticky Lock, & YouTube Landscape OSD
   if (hasDualBlackPillarbox || hasStickyFullscreenPillarboxLock || hasYouTubeLandscapeOsd) {
     hasLightPortraitAppChrome = false;
     hasDarkPortraitAppChrome = false;
@@ -2220,8 +2220,8 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     _portraitVoteCount = 0;
   }
 
-  // Tahap 90 Pilar 1 & Tahap 92 Pilar 3: The 4 Explicit Portrait Exit Proofs (strictPortraitExitProof)
-  // Bukti Eksplisit 1: exitByLightPortraitChrome
+  // Stage 90 Pillar 1 & Stage 92 Pillar 3: The 4 Explicit Portrait Exit Proofs (strictPortraitExitProof)
+  // Explicit Evidence 1: exitByLightPortraitChrome
   const exitByLightPortraitChrome = Boolean(
     !hasLandscapeSideBar &&
     !hasYouTubeLandscapeOsd &&
@@ -2229,7 +2229,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     (hasWhitePortraitTopBar || hasWhitePortraitBottomBar)
   );
 
-  // Bukti Eksplisit 2: exitByYouTubePortraitWatchPage (Minimized from fullscreen to portrait watch page)
+  // Explicit Evidence 2: exitByYouTubePortraitWatchPage (Minimized from fullscreen to portrait watch page)
   let ytWatchDividerLeftSum = 0, ytWatchDividerLeftCnt = 0, ytWatchDividerLeftDark = 0;
   for (let y = 86; y <= 126; y += 2) {
     for (let x = 8; x <= 54; x += 2) {
@@ -2298,7 +2298,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     ytWatchLowerCardAvg >= 25
   );
 
-  // Bukti Eksplisit 3: exitByHomeScreenPortrait (Swipe up to Home Screen with colorful dock icons)
+  // Explicit Evidence 3: exitByHomeScreenPortrait (Swipe up to Home Screen with colorful dock icons)
   let homeDockColorfulPixels = 0;
   let botDockZoneSum = 0, botDockZoneCnt = 0;
   for (let y = 175; y <= 248; y += 2) {
@@ -2331,7 +2331,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     )
   );
 
-  // Bukti Eksplisit 4: exitByIosFolderPortrait (Tahap 93 Pilar 3: Opened iOS Folder e.g. "Social")
+  // Explicit Evidence 4: exitByIosFolderPortrait (Stage 93 Pillar 3: Opened iOS Folder e.g. "Social")
   const exitByIosFolderPortrait = Boolean(
     !hasLandscapeSideBar &&
     !hasYouTubeLandscapeOsd &&
@@ -2340,7 +2340,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     !botPillarIsBlack
   );
 
-  // Bukti Eksplisit 5: exitByInstagramDarkMode (Tahap 108 Pilar 2: Instagram / Threads Dark Mode)
+  // Explicit Evidence 5: exitByInstagramDarkMode (Stage 108 Pillar 2: Instagram / Threads Dark Mode)
   const exitByInstagramDarkMode = Boolean(
     !hasLandscapeSideBar &&
     !hasYouTubeLandscapeOsd &&
@@ -2355,14 +2355,14 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     exitByInstagramDarkMode
   );
 
-  // Tahap 92 Pilar 3 & Tahap 108: Absolute Hard Horizontal Lock for Landscape Game & Menu
+  // Stage 92 Pillar 3 & Stage 108: Absolute Hard Horizontal Lock for Landscape Game & Menu
   if (isCurrentlyInLandscape && (hasNakedDynamicIsland || isEfootballNeonPosterScreen || isEfootballFormationScreen || isLandscapeMenuLayout)) {
     if (!exitByIosFolderPortrait && !exitByHomeScreenPortrait && !exitByInstagramDarkMode) {
       strictPortraitExitProof = false;
     }
   }
 
-  // Tahap 82, 89 & 90: Absolute Portrait Override (Never kill landscape if dual black pillarbox, sticky lock, or landscape session active)
+  // Stage 82, 89 & 90: Absolute Portrait Override (Never kill landscape if dual black pillarbox, sticky lock, or landscape session active)
   if (isDefinitePortraitAppScreen && !hasDualBlackPillarbox && !hasStickyFullscreenPillarboxLock && !hasYouTubeLandscapeOsd && (!isCurrentlyInLandscape || strictPortraitExitProof)) {
     hasLandscapeSideBar = false;
     hasNakedDynamicIsland = false;
@@ -2370,7 +2370,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
     isYouTubeFullscreenLandscape = false;
   }
 
-  // Tahap 109: Absolute Override when hasIosHomeScreenDock is true
+  // Stage 109: Absolute Override when hasIosHomeScreenDock is true
   if (hasIosHomeScreenDock) {
     hasPreliminarySideBar = false;
     hasLandscapeSideBar = false;
@@ -2417,7 +2417,7 @@ function analyzeFrameOrientation(sourceFrame, optRotation) {
 
   const hasSymmetricPortraitBottomZone = Boolean(Math.abs(botLeftMarginLuma - botRightMarginLuma) <= 28);
 
-  // Tahap 85, 89, 90 & 92: Hard Horizontal Lock with Asymmetric Exit Gate
+  // Stage 85, 89, 90 & 92: Hard Horizontal Lock with Asymmetric Exit Gate
   const isLandscapeActive = Boolean(
     !isCurrentlyInLandscape ? (
       !isDefinitePortraitAppScreen &&
@@ -2536,18 +2536,18 @@ window.analyzeFrameOrientation = analyzeFrameOrientation;
 
 function checkAutoRotateOrientation(sourceFrame, rawW, rawH) {
   if (!autoRotateGameEnabled) return;
-  // Tahap 125: heuristik Dynamic Island iPhone tidak berlaku di stream iPad (4:3 / 3:2)
+  // Stage 125: the iPhone Dynamic Island heuristic does not apply to iPad streams (4:3 / 3:2)
   if (typeof isEffectiveIpad === "function" && isEffectiveIpad(rawW, rawH)) return;
   const now = performance.now();
   if (now - _lastAutoRotateSampleTs < 1000) return;
   _lastAutoRotateSampleTs = now;
 
-  // Tahap 77 Pilar 3: User Manual Rotate Cooldown (30s)
+  // Stage 77 Pillar 3: User Manual Rotate Cooldown (30s)
   if (Date.now() < manualRotateCooldownUntil) {
     return;
   }
 
-  // Tahap 78 Pilar 1: If user recently exited to Home via Home button, block re-entering landscape for 2.8s
+  // Stage 78 Pillar 1: If user recently exited to Home via Home button, block re-entering landscape for 2.8s
   if (Date.now() < _homeExitGraceUntil) {
     _landscapeVoteCount = 0;
     return;
@@ -2581,7 +2581,7 @@ function checkAutoRotateOrientation(sourceFrame, rawW, rawH) {
       }
     } else {
       // IN LANDSCAPE: Return to portrait if canPassiveExitToPortrait
-      // Tahap 90 Asymmetric Landscape Lock & Ambient Pillarbox
+      // Stage 90 Asymmetric Landscape Lock & Ambient Pillarbox
       if (
         info.hasStickyFullscreenPillarboxLock ||
         info.hasDualBlackPillarbox ||
@@ -2599,7 +2599,7 @@ function checkAutoRotateOrientation(sourceFrame, rawW, rawH) {
       const hasRecentNav = (Date.now() - _lastHomeOrRecentNavTs < 5000);
       _portraitVoteCount++;
       _landscapeVoteCount = 0;
-      // Tahap 90: Require 3 consecutive samples (~1.8s) for passive exit, or 1 if user just clicked Home/Recent
+      // Stage 90: Require 3 consecutive samples (~1.8s) for passive exit, or 1 if user just clicked Home/Recent
       const exitThreshold = hasRecentNav ? 1 : 3;
       if (_portraitVoteCount >= exitThreshold) {
         _autoRotatedToLandscape = false;
@@ -2631,7 +2631,7 @@ function setRotation(deg) {
   const isRotated = isLandscape;
   _autoRotatedToLandscape = isLandscape;
 
-  // Tahap 125: gunakan dimensi mentah stream (bukan min/max) agar iPad native landscape benar
+  // Stage 125: use the raw stream dimensions (not min/max) so iPad native landscape is correct
   let rawW = _lastRawW;
   let rawH = _lastRawH;
   if (lastFrame) {
@@ -2683,7 +2683,7 @@ function toggleLandscapeMode() {
   }
 }
 window.setRotation = setRotation;
-// touchCoords adalah deklarasi fungsi global (window.touchCoords) untuk pengujian langsung
+// touchCoords is a global function declaration (window.touchCoords) for direct testing
 window.toggleLandscapeMode = toggleLandscapeMode;
 window.setFitMode = function(m) {
   fitMode = (m === "contain" || m === "fill") ? m : "autofit";
@@ -2691,7 +2691,7 @@ window.setFitMode = function(m) {
   fitCanvas();
 };
 
-// Tahap 125: Mode iPad (4:3 / 3:2) - deteksi efektif dari profil, family backend, atau rasio stream
+// Stage 125: iPad Mode (4:3 / 3:2) - effective detection from profile, backend family, or stream ratio
 let _deviceProfile = "auto";
 let _deviceFamily = "iphone";
 let _lastRawW = 1216;
@@ -2843,7 +2843,7 @@ function _triggerSequoiaFirstFrameHandshake(sourceFrame, rawW, rawH) {
 
 function setStatus(text, tone) {
   if (!statusEl) return;
-  // Tahap 204/205: Selama intentional stop / pesan transient jaringan / non-warn, bungkam mutlak pill status
+  // Stage 204/205: During intentional stop / transient network messages / non-warn, fully silence the status pill
   if (isIntentionalStop || !text || tone !== "warn" || _isSuppressedStreamMessage(text)) {
     statusEl.textContent = "";
     statusEl.hidden = true;
@@ -2851,10 +2851,10 @@ function setStatus(text, tone) {
     statusEl.style.display = "none";
     return;
   }
-  // Sembunyikan pill jika device dalam mode Standby / Locked
+  // Hide the pill if the device is in Standby / Locked mode
   try {
     const parentNote = window.parent?.document?.getElementById("screen-note");
-    if (parentNote && (parentNote.classList.contains("calm-standby") || (parentNote.textContent && parentNote.textContent.includes("Terkunci")))) {
+    if (parentNote && (parentNote.classList.contains("calm-standby") || (parentNote.textContent && parentNote.textContent.includes("Locked")))) {
       statusEl.textContent = "";
       statusEl.style.display = "none";
       statusEl.hidden = true;
@@ -2868,7 +2868,7 @@ function setStatus(text, tone) {
     }
   } catch (_) {}
 
-  // Jangan pernah memunculkan 'Waiting for video…' atau 'Connecting to stream…' jika canvas sudah menampilkan frame
+  // Never show 'Waiting for video…' or 'Connecting to stream…' once the canvas is already showing a frame
   if (hasRenderedFirstFrame && (text.includes("Waiting") || text.includes("Connecting"))) {
     statusEl.textContent = "";
     statusEl.style.display = "none";
@@ -2932,7 +2932,7 @@ function fitCanvas() {
   canvas.style.top = "";
   canvas.style.left = "";
   if (fitMode === "autofit" || fitMode === "fill") {
-    // Tahap 69 & 71: Auto-Fit & Fill ALWAYS fill 100vw and 100vh (0px bottom black bar)
+    // Stage 69 & 71: Auto-Fit & Fill ALWAYS fill 100vw and 100vh (0px bottom black bar)
     canvas.style.width = "100vw";
     canvas.style.height = "100vh";
     canvas.style.maxWidth = "100vw";
@@ -2969,7 +2969,7 @@ function touchCoords(e) {
   let boxL = rect.left, boxT = rect.top;
   let boxW = rect.width || 1, boxH = rect.height || 1;
 
-  // Tahap 125: mode contain (object-fit) menyisakan letterbox/pillarbox, petakan ke sub-rect gambar sebenarnya
+  // Stage 125: contain mode (object-fit) leaves letterbox/pillarbox, map to the actual image sub-rect
   if (fitMode === "contain" && canvas.width > 0 && canvas.height > 0) {
     const boxAspect = boxW / boxH;
     const canvasAspect = canvas.width / canvas.height;
@@ -2994,15 +2994,15 @@ function touchCoords(e) {
     ? (((window._activeDrawRotation % 360) + 360) % 360)
     : (((currentRotation % 360) + 360) % 360);
   if (rot === 270) {
-    // 270° CW (= 90° CCW): Landscape standar game eFootball (Dynamic Island di kiri)
+    // 270° CW (= 90° CCW): standard eFootball game landscape (Dynamic Island on the left)
     iosX = 1.0 - ny;
     iosY = nx;
   } else if (rot === 90) {
-    // 90° CW: Landscape terbalik (Dynamic Island di kanan)
+    // 90° CW: reversed Landscape (Dynamic Island on the right)
     iosX = ny;
     iosY = 1.0 - nx;
   } else if (rot === 180) {
-    // 180°: Portrait terbalik
+    // 180°: upside-down Portrait
     iosX = 1.0 - nx;
     iosY = 1.0 - ny;
   } else {
@@ -3011,7 +3011,7 @@ function touchCoords(e) {
     iosY = ny;
   }
 
-  // Tahap 72: Adjust touch coordinates if native H.265 padding trim is active
+  // Stage 72: Adjust touch coordinates if native H.265 padding trim is active
   if (window._lastCleanTransform && window._lastCleanTransform.rawW && window._lastCleanTransform.rawH) {
     const t = window._lastCleanTransform;
     iosX = (t.srcTrimLeft + iosX * t.cleanW) / t.rawW;
@@ -3038,7 +3038,7 @@ async function postJson(path, payload) {
   }
 }
 
-// Tahap 110: Smart Motion & Trackpad PLI Keyframe Settler
+// Stage 110: Smart Motion & Trackpad PLI Keyframe Settler
 let _lastSmartPliTime = 0;
 let _motionSettlePliTimer = null;
 
@@ -3178,7 +3178,7 @@ document.addEventListener("pointerdown", (e) => {
   activePointer = e.pointerId;
   lastCoords = snapToEdge(touchCoords(e));
   _pointerDownPos = lastCoords;
-  // Tahap 34: Reset OCR memory when tapping Back button (< in Notes / Keep at X < 0.22 * W && Y < 0.15 * H)
+  // Stage 34: Reset OCR memory when tapping Back button (< in Notes / Keep at X < 0.22 * W && Y < 0.15 * H)
   if (lastCoords.x < 14500 && lastCoords.y < 10000) {
     if (typeof window.clearOcrSessionMemory === "function") {
       window.clearOcrSessionMemory();
@@ -3202,7 +3202,7 @@ function onMove(e) {
   if (e.pointerId !== activePointer) return;
   e.preventDefault();
   if (e.pointerType !== "mouse" || (e.buttons & 1) === 1) {
-    // Tahap 94: Only record selection snapshot if user held in place > 350ms before moving (text block selection)
+    // Stage 94: Only record selection snapshot if user held in place > 350ms before moving (text block selection)
     if (_pointerDownTs > 0 && (Date.now() - _pointerDownTs) > 350) {
       if (typeof sampleViewportIfChanged === "function") {
         sampleViewportIfChanged(false, 2500);
@@ -3726,7 +3726,7 @@ function parseHevcSpsDimensions(description) {
   return null;
 }
 
-// Tahap 276 Pilar 4: Pure H.264 (AVC) SPS dimension & inline param parser + native-landscape draw planner
+// Stage 276 Pillar 4: Pure H.264 (AVC) SPS dimension & inline param parser + native-landscape draw planner
 function parseAvcSpsDimensions(spsU8) {
   try {
     if (!spsU8 || spsU8.length < 4 || (spsU8[0] & 0x1F) !== 7) return null;
@@ -4034,7 +4034,7 @@ function drawFrame(f) {
     _lastRawH = rawH;
     const effectiveIpad = isEffectiveIpad(rawW, rawH);
 
-    // Tahap 74/125/130/276: preserve legacy disableNativeTrim token + disable trim on native landscape frames (rawW > rawH)
+    // Stage 74/125/130/276: preserve legacy disableNativeTrim token + disable trim on native landscape frames (rawW > rawH)
     const isAirplayOrH264 = window._isAirPlayStream === true || (typeof _currentCodec === "string" && (_currentCodec.startsWith("avc") || _currentCodec.startsWith("h264")));
     const disableNativeTrim = effectiveIpad || (fitMode === "contain") || isAirplayOrH264;
     const isNativeLandscapeFrame = rawW > rawH;
@@ -4205,7 +4205,7 @@ window.captureFullResFrameDataUrl = function () {
 let _historyOffscreenCanvas = null;
 let _historyOffscreenCtx = null;
 
-// Tahap 56 & 94: 1/4 size (304x664) JPEG encoder (0.85) for history snapshots (16x RAM & CPU reduction)
+// Stage 56 & 94: 1/4 size (304x664) JPEG encoder (0.85) for history snapshots (16x RAM & CPU reduction)
 window.captureHistoryFrameDataUrl = function () {
   try {
     if (canvas && canvas.width > 0 && canvas.height > 0) {
@@ -4225,10 +4225,10 @@ window.captureHistoryFrameDataUrl = function () {
   }
 };
 
-// --- Event-Driven Visual-Change Viewport History for Long Note Stitching (Tahap 30 & Tahap 56) ---
+// --- Event-Driven Visual-Change Viewport History for Long Note Stitching (Stage 30 & Stage 56) ---
 const MAX_VIEWPORT_HISTORY = 4;
 window.MAX_VIEWPORT_HISTORY = MAX_VIEWPORT_HISTORY;
-window._ViewportHistory = []; // Capacity 4 snapshots (Tahap 94), expires 45s
+window._ViewportHistory = []; // Capacity 4 snapshots (Stage 94), expires 45s
 
 window.clearViewportHistory = function() {
   window._ViewportHistory = [];
@@ -4335,13 +4335,13 @@ function sampleViewportIfChanged(force = false, minInterval = 0) {
 }
 window.sampleViewportIfChanged = sampleViewportIfChanged;
 
-// Tahap 56 Zero-Stutter Audio & GPU Fix:
+// Stage 56 Zero-Stutter Audio & GPU Fix:
 // Passive 900ms setInterval REMOVED so watching TikTok/video never triggers background canvas.toDataURL() stalls!
 // Snapshots are captured strictly on user interaction (wheel, pointerdown, active drag, Ctrl+A, Alt+C).
 
 // Event hooks (anti-reset: never wipes previous history on pointerdown; throttled 700ms during scroll/drag)
 window.recordScrollSnapshot = function () {
-  // Tahap 94: No-op during normal wheel scroll to eliminate synchronous canvas.toDataURL() stalls!
+  // Stage 94: No-op during normal wheel scroll to eliminate synchronous canvas.toDataURL() stalls!
 };
 
 window.startDragSelectionSnapshot = function () {
@@ -4476,7 +4476,7 @@ function drawPending() {
         f.close();
       }
     } catch (_) {}
-    // Tahap 254: If a fresh decoded frame arrived while drawFrame() was executing,
+    // Stage 254: If a fresh decoded frame arrived while drawFrame() was executing,
     // immediately re-arm rAF so the presenter can NEVER stall after Frame #1!
     if (pendingFrame && !rafScheduled) {
       rafScheduled = true;
@@ -4572,7 +4572,7 @@ async function runImageStream(generation, codecInfo) {
 }
 
 // ======================================================================
-// Tahap 248/249/250 Pilar 1/3: Anti-Blank-Putih Overlay, Zero-Sticky HW Lock & Burst-Tolerant Queue Guard
+// Stage 248/249/250 Pillar 1/3: Anti-White-Blank Overlay, Zero-Sticky HW Lock & Burst-Tolerant Queue Guard
 // ======================================================================
 let _decodeFallbackAttempt = 0;
 let _consecutiveDecodeErrors = 0;
@@ -4601,7 +4601,7 @@ const _SUSTAINED_BACKLOG_GUARD_LABEL = "12@450ms/grace6000ms";
 const _H264_SILENT_BLACK_TIMEOUT_MS = 5000;
 const _H264_POST_FRAME1_STALL_MS = 2500;
 
-// Tahap 253 Pilar 2: Pure H.264 avcC SPS/PPS parser & AVCC -> Annex-B converter for Zero-PLI AirPlay fallback
+// Stage 253 Pillar 2: Pure H.264 avcC SPS/PPS parser & AVCC -> Annex-B converter for Zero-PLI AirPlay fallback
 function parseAvccSpsPps(avccU8) {
   const spsList = [];
   const ppsList = [];
@@ -4653,7 +4653,7 @@ function avccChunkHasIdr(avccU8, nalLenSize = 4) {
 
 function convertAvccChunkToAnnexB(avccPayloadU8, spsList, ppsList, isKey, nalLenSize = 4) {
   if (!avccPayloadU8 || avccPayloadU8.byteLength === 0) return avccPayloadU8;
-  // Tahap 254 FIX: Walk AVCC length prefixes FIRST before testing for Annex-B start codes!
+  // Stage 254 FIX: Walk AVCC length prefixes FIRST before testing for Annex-B start codes!
   // Otherwise a 256..511 byte AVCC delta NALU (length prefix `00 00 01 XX`) falsely matched
   // Annex-B `00 00 01` and was returned unconverted!
   const startCode = new Uint8Array([0, 0, 0, 1]);
@@ -4772,20 +4772,6 @@ function _postPliThrottled(minIntervalMs = 800) {
   _lastPliPostMs = now;
   fetch(`${MIRROR}/pli`, { method: "POST", cache: "no-store" }).catch(() => {});
   return true;
-}
-
-function _isMirrorDiagEn() {
-  try {
-    const lang = String(
-      localStorage.getItem("iphone_link_language") ||
-      localStorage.getItem("iphone_link_lang") ||
-      document.documentElement.getAttribute("lang") ||
-      "id"
-    ).toLowerCase();
-    return lang.startsWith("en");
-  } catch (_) {
-    return false;
-  }
 }
 
 function _flipHevcCodecPrefix(codec) {
@@ -4917,7 +4903,6 @@ function _buildSanitizedDiagReport(reason) {
 function showMirrorDiagOverlay(reason, extra = {}) {
   const el = document.getElementById("v4-mirror-diag-overlay");
   if (!el) return;
-  const isEn = _isMirrorDiagEn();
   const cap = extra.hevcStatus || _lastHevcStatusSnapshot || {};
   const isMfp = reason === "media-feature-pack-missing" || cap.mediaFeaturePackMissing === true;
   const isHevc = !isMfp && (reason === "hevc-missing" || cap.installed === false);
@@ -4944,49 +4929,41 @@ function showMirrorDiagOverlay(reason, extra = {}) {
 
   if (badgeEl) {
     badgeEl.textContent = isMfp
-      ? (isEn ? "Windows N / KN" : "Windows Edisi N / KN")
-      : (isHevc ? "HEVC / H.265" : (isEn ? "Video Decoder" : "Dekoder Video"));
+      ? "Windows N / KN"
+      : (isHevc ? "HEVC / H.265" : "Video Decoder");
   }
   if (titleEl) {
     if (isMfp) {
-      titleEl.textContent = isEn ? "Media Feature Pack Required" : "Media Feature Pack Belum Terpasang";
+      titleEl.textContent = "Media Feature Pack Required";
     } else if (isHevc) {
-      titleEl.textContent = isEn ? "HEVC Video Extension Missing" : "Codec Video HEVC Belum Terpasang";
+      titleEl.textContent = "HEVC Video Extension Missing";
     } else if (effectiveReason === "no-frame-timeout") {
-      titleEl.textContent = isEn ? "No Video Frame Received Yet" : "Belum Ada Frame Video Masuk";
+      titleEl.textContent = "No Video Frame Received Yet";
     } else {
-      titleEl.textContent = isEn ? "GPU Video Decoder Fallback Needed" : "Dekoder GPU Perlu Mode Software";
+      titleEl.textContent = "GPU Video Decoder Fallback Needed";
     }
   }
   if (descEl) {
     if (isMfp) {
-      descEl.textContent = isEn
-        ? "Windows N/KN is missing Media Foundation codecs (H.264/HEVC). Install Media Feature Pack in Optional Features, then restart Windows."
-        : "Windows Edisi N/KN belum memiliki Media Feature Pack (H.264/HEVC). Pasang lewat Optional Features lalu restart Windows.";
+      descEl.textContent = "Windows N/KN is missing Media Foundation codecs (H.264/HEVC). Install Media Feature Pack in Optional Features, then restart Windows.";
     } else if (isHevc) {
-      descEl.textContent = isEn
-        ? "Your PC needs Microsoft HEVC Video Extensions (Free OEM) to decode the iPhone H.265 stream without a blank screen."
-        : "PC Anda membutuhkan Microsoft HEVC Video Extensions (OEM Gratis) agar layar mirroring H.265 tampil normal (tidak blank putih).";
+      descEl.textContent = "Your PC needs Microsoft HEVC Video Extensions (Free OEM) to decode the iPhone H.265 stream without a blank screen.";
     } else if (effectiveReason === "no-frame-timeout") {
-      descEl.textContent = isEn
-        ? "Control is connected, but no decoded frame rendered yet. Try Software Decode or install Free HEVC Extensions."
-        : "Kontrol terhubung, tetapi belum ada frame video ter-decode. Coba Software Decode atau pasang HEVC Gratis.";
+      descEl.textContent = "Control is connected, but no decoded frame rendered yet. Try Software Decode or install Free HEVC Extensions.";
     } else {
-      descEl.textContent = isEn
-        ? "Hardware HEVC decoding failed repeatedly on this GPU driver. Switch to Software Decode or reinstall Free HEVC Extensions."
-        : "Dekoder hardware HEVC gagal berulang pada driver GPU ini. Gunakan Software Decode atau pasang ulang HEVC Gratis.";
+      descEl.textContent = "Hardware HEVC decoding failed repeatedly on this GPU driver. Switch to Software Decode or reinstall Free HEVC Extensions.";
     }
   }
 
   if (btnInstall) {
     btnInstall.disabled = false;
     btnInstall.textContent = isMfp
-      ? (isEn ? "Open Optional Features (Media Feature Pack)" : "Buka Optional Features (Media Feature Pack)")
-      : (isEn ? "Install Free HEVC" : "Install HEVC Gratis");
+      ? "Open Optional Features (Media Feature Pack)"
+      : "Install Free HEVC";
     btnInstall.onclick = async (ev) => {
       ev.stopPropagation();
       btnInstall.disabled = true;
-      btnInstall.textContent = isEn ? "Opening installer..." : "Membuka installer...";
+      btnInstall.textContent = "Opening installer...";
       try {
         if (isMfp) {
           await fetch("/api/system/open_hevc_store", {
@@ -4994,11 +4971,9 @@ function showMirrorDiagOverlay(reason, extra = {}) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ target: "media_feature_pack" }),
           });
-          showFb(isEn
-            ? "Optional Features opened. Install 'Media Feature Pack' and restart Windows."
-            : "Optional Features dibuka. Pasang 'Media Feature Pack' lalu restart Windows.");
+          showFb("Optional Features opened. Install 'Media Feature Pack' and restart Windows.");
           btnInstall.disabled = false;
-          btnInstall.textContent = isEn ? "Open Optional Features Again" : "Buka Optional Features Lagi";
+          btnInstall.textContent = "Open Optional Features Again";
           return;
         }
         const r = await fetch("/api/system/install_hevc", {
@@ -5008,14 +4983,12 @@ function showMirrorDiagOverlay(reason, extra = {}) {
         });
         const res = await r.json();
         if (res && res.installed) {
-          showFb(isEn ? "HEVC installed! Reloading stream..." : "HEVC terpasang! Memuat ulang stream...");
+          showFb("HEVC installed! Reloading stream...");
           setTimeout(() => window.location.reload(), 600);
           return;
         }
         if (res && res.launchedInstaller) {
-          showFb(isEn
-            ? "HEVC App Installer launched. Finish install, then click 'Try Software Decode' or reload."
-            : "Installer HEVC dibuka. Selesaikan pemasangan, lalu klik Muat Ulang.");
+          showFb("HEVC App Installer launched. Finish install, then click 'Try Software Decode' or reload.");
         } else {
           const target = (res && res.mediaFeaturePackMissing) ? "media_feature_pack" : "hevc_oem";
           await fetch("/api/system/open_hevc_store", {
@@ -5023,15 +4996,13 @@ function showMirrorDiagOverlay(reason, extra = {}) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ target }),
           });
-          showFb(isEn
-            ? "Microsoft Store (Free OEM HEVC) opened. Install it, then restart mirroring."
-            : "Microsoft Store (HEVC OEM Gratis) dibuka. Setelah terpasang, mulai ulang mirroring.");
+          showFb("Microsoft Store (Free OEM HEVC) opened. Install it, then restart mirroring.");
         }
       } catch (_) {
-        showFb(isEn ? "Could not reach installer endpoint." : "Gagal memanggil installer HEVC.");
+        showFb("Could not reach installer endpoint.");
       }
       btnInstall.disabled = false;
-      btnInstall.textContent = isEn ? "Reload Stream After Install" : "Muat Ulang Stream";
+      btnInstall.textContent = "Reload Stream After Install";
       btnInstall.onclick = (e2) => {
         e2.stopPropagation();
         window.location.reload();
@@ -5041,15 +5012,11 @@ function showMirrorDiagOverlay(reason, extra = {}) {
 
   if (btnSwitchAirplay) {
     btnSwitchAirplay.disabled = false;
-    btnSwitchAirplay.textContent = isEn
-      ? "Switch to H.264 Mode (AirPlay)"
-      : "Pindah ke Mode H.264 (AirPlay)";
+    btnSwitchAirplay.textContent = "Switch to H.264 Mode (AirPlay)";
     btnSwitchAirplay.onclick = (ev) => {
       ev.stopPropagation();
       btnSwitchAirplay.disabled = true;
-      showFb(isEn
-        ? "Switching to AirPlay H.264 mode..."
-        : "Beralih ke Mode H.264 (AirPlay)...");
+      showFb("Switching to AirPlay H.264 mode...");
       hideMirrorDiagOverlay();
       try {
         window.parent.postMessage({ type: "switch-to-airplay-h264" }, "*");
@@ -5059,7 +5026,7 @@ function showMirrorDiagOverlay(reason, extra = {}) {
 
   if (btnSoft) {
     btnSoft.disabled = false;
-    btnSoft.textContent = isEn ? "Try Software Decode" : "Coba Software Decode";
+    btnSoft.textContent = "Try Software Decode";
     btnSoft.onclick = (ev) => {
       ev.stopPropagation();
       _forceSoftwareDecodeNext = true;
@@ -5073,7 +5040,7 @@ function showMirrorDiagOverlay(reason, extra = {}) {
 
   if (btnCopy) {
     btnCopy.disabled = false;
-    btnCopy.textContent = isEn ? "Copy Diagnostic Info" : "Salin Info Diagnostik";
+    btnCopy.textContent = "Copy Diagnostic Info";
     btnCopy.onclick = async (ev) => {
       ev.stopPropagation();
       await Promise.all([
@@ -5102,8 +5069,8 @@ function showMirrorDiagOverlay(reason, extra = {}) {
         } catch (_) {}
       }
       showFb(ok
-        ? (isEn ? "Technical diagnostics copied (zero personal data)." : "Info diagnostik teknis tersalin (0 data pribadi).")
-        : (isEn ? "Failed to copy diagnostics." : "Gagal menyalin diagnostik."));
+        ? "Technical diagnostics copied (zero personal data)."
+        : "Failed to copy diagnostics.");
     };
   }
 
@@ -5243,7 +5210,7 @@ async function run(generation) {
     return clean;
   };
 
-  // Tahap 259 Pilar 1: Safe optimizeForLatency configure wrapper (falls back cleanly if an older
+  // Stage 259 Pillar 1: Safe optimizeForLatency configure wrapper (falls back cleanly if an older
   // WebView2 / Media Foundation runtime throws TypeError/NotSupportedError on optimizeForLatency).
   const configureDecoderSafe = (dec, cfg) => {
     try {
@@ -5422,7 +5389,7 @@ async function run(generation) {
       h264Mode: _activeH264Mode,
     });
 
-    // Tahap 253/258 Pilar 1/2: Zero-PLI AirPlay H.264 instant ladder + mid-stream rotation avcC refresh + local IDR replay!
+    // Stage 253/258 Pillar 1/2: Zero-PLI AirPlay H.264 instant ladder + mid-stream rotation avcC refresh + local IDR replay!
     // When iPhone rotates Portrait <-> Landscape in HD AirPlay (e.g. 1180x2560 <-> 2560x1180), iOS sends
     // a new kind=1 avcC SPS/PPS. Refresh /mirror/codec first before stepping down to software decode!
     if (isH264) {
@@ -5499,7 +5466,7 @@ async function run(generation) {
       return;
     }
 
-    // Tahap 249 Pilar 1: Separate transient HW bitstream errors (e.g. Wi-Fi cold-start packet drops)
+    // Stage 249 Pillar 1: Separate transient HW bitstream errors (e.g. Wi-Fi cold-start packet drops)
     // from permanent GPU driver failures. Keep `prefer-hardware` for up to 3 transient recoveries
     // (recreate decoder + wait for next IDR + throttled PLI >= 800 ms) before demoting to software.
     if (_activeDecodeAccel === "prefer-hardware" && _hwTransientRecoveries < 3) {
@@ -5520,7 +5487,7 @@ async function run(generation) {
       return;
     }
 
-    // Permanent GPU failure path: step through Tahap 248 ladder (1 -> 2 -> 3 -> diagnostic overlay)
+    // Permanent GPU failure path: step through Stage 248 ladder (1 -> 2 -> 3 -> diagnostic overlay)
     const stepped = advanceFallbackConfig();
     if (!stepped && _consecutiveDecodeErrors >= 4) {
       handleFatalDecodeLoop();
@@ -5575,7 +5542,7 @@ async function run(generation) {
     }
   };
 
-  // Tahap 254 Pilar 3: Post-Frame-#1 H.264 silent stall detector & automatic tier recovery.
+  // Stage 254 Pillar 3: Post-Frame-#1 H.264 silent stall detector & automatic tier recovery.
   // If >= 5 new delta chunks were fed to WebCodecs without ANY new rendered output for >= 2500 ms,
   // step to the next H.264 decoder tier (HW AVCC -> HW Annex-B -> SW AVCC -> SW Annex-B) & replay IDR!
   if (isH264) {
@@ -5628,7 +5595,7 @@ async function run(generation) {
         }
         frameCount += 1;
         window._videoFrameCount = frameCount;
-        // Tahap 259 Pilar 1: AirPlay Lip Sync alignment runs natively on the audio path
+        // Stage 259 Pillar 1: AirPlay Lip Sync alignment runs natively on the audio path
         // (airplay/audio.rs), NEVER hold/copy AirPlay video frames in an offscreen 2D canvas!
         if (!window._isAirPlayStream && _lipSyncEnabled && _lipSyncDelayMs > 15 && frameCount > 2) {
           _enqueueLipSyncFrame(frame);
@@ -5852,7 +5819,7 @@ async function run(generation) {
             }
           }
           gotKey = true;
-          // Tahap 249 Pilar 1: 1x Auto-Upgrade Probe from prefer-software back to prefer-hardware
+          // Stage 249 Pillar 1: 1x Auto-Upgrade Probe from prefer-software back to prefer-hardware
           // on next clean IDR after >= 5s stable when Windows HEVC MFT is available.
           if (
             _activeDecodeAccel === "prefer-software" &&
@@ -5899,7 +5866,7 @@ async function run(generation) {
           needsResync = true;
           continue;
         }
-        // Tahap 250 Pilar 1: Wi-Fi Burst-Tolerant Zero-Freeze Decode Queue Guard
+        // Stage 250 Pillar 1: Wi-Fi Burst-Tolerant Zero-Freeze Decode Queue Guard
         // Phase A: Cold-Start WebView2 GPU Shader Grace (6000 ms) — tolerate 802.11 A-MPDU bursts
         // (qSize 3..15) using Latest-Frame-Wins output without dropping deltas or freezing on needsResync.
         // Phase B: Steady-State Sustained Backlog Guard — soft non-freezing PLI hint for 6..11 (>= 250 ms),
@@ -5908,7 +5875,7 @@ async function run(generation) {
         const qSize = typeof decoder.decodeQueueSize === "number" ? decoder.decodeQueueSize : 0;
         const nowDecodeMs = performance.now();
         const inColdStartGrace = (nowDecodeMs - _streamDecodeStartedAtMs) < _COLD_START_SHADER_GRACE_MS;
-        // Tahap 259 Pilar 1: AirPlay H.264 IDR-Safe Queue Catch-Up!
+        // Stage 259 Pillar 1: AirPlay H.264 IDR-Safe Queue Catch-Up!
         // When WebCodecs queue falls behind (decodeQueueSize >= 4) and a fresh IDR keyframe arrives,
         // flush immediately to jump to live without EVER dropping mid-GOP P-frames!
         if (isH264 && window._isAirPlayStream) {
@@ -6164,7 +6131,7 @@ window.addEventListener("message", (e) => {
   }
 });
 
-// Tahap 123: Pooled-Canvas Video-Audio Lip Sync Queue (0% WebCodecs surface starvation)
+// Stage 123: Pooled-Canvas Video-Audio Lip Sync Queue (0% WebCodecs surface starvation)
 let _lipSyncEnabled = true;
 let _lipSyncDelayMs = 0;
 const _lipSyncQueue = [];
@@ -6276,14 +6243,14 @@ window._getLipSyncState = () => ({
   queued: _lipSyncQueue.length,
 });
 
-// Tahap 70: Emit mirror-ready on load
+// Stage 70: Emit mirror-ready on load
 try {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type: "mirror-ready" }, "*");
   }
 } catch (_) {}
 
-// Tahap 77 & 78: Expose cooldown, grace and nav getters for testing
+// Stage 77 & 78: Expose cooldown, grace and nav getters for testing
 window.manualRotateCooldownUntil = () => manualRotateCooldownUntil;
 window._getManualRotateCooldownUntil = () => manualRotateCooldownUntil;
 window._getLastHomeOrRecentNavTs = () => _lastHomeOrRecentNavTs;

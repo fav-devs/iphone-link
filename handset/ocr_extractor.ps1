@@ -194,10 +194,10 @@ public class DualOcrPreprocessor {
             hasKeyboard = true;
         }
 
-        // Tahap 40: When no keyboard, extend bottom scan and crop to 0.892 * H
+        // Stage 40: When no keyboard, extend bottom scan and crop to 0.892 * H
         int maxContentBottom = hasKeyboard ? (int)(H * 0.495) : (int)(H * 0.892);
 
-        // 3. Scan Highlights (Tahap 48 V2: Yellow & Blue Highlights with Weighted Handles)
+        // 3. Scan Highlights (Stage 48 V2: Yellow & Blue Highlights with Weighted Handles)
         int scanTopY = (int)(H * 0.122);
         int scanBottomY = hasKeyboard ? (int)(H * 0.495) : (int)(H * 0.885);
         int leftX = (int)(W * 0.04);
@@ -208,7 +208,7 @@ public class DualOcrPreprocessor {
 
         if (!isFullViewport) {
             for (int y = scanTopY; y <= scanBottomY; y++) {
-                // Ignore top toolbar zone buttons (< and checkmark): scan X between 0.18*W and 0.72*W ONLY if Y < 0.125*H (Tahap 48 V2)
+                // Ignore top toolbar zone buttons (< and checkmark): scan X between 0.18*W and 0.72*W ONLY if Y < 0.125*H (Stage 48 V2)
                 int rowLeftX = (y < (int)(H * 0.125)) ? (int)(W * 0.18) : leftX;
                 int rowRightX = (y < (int)(H * 0.125)) ? (int)(W * 0.72) : rightX;
 
@@ -224,11 +224,11 @@ public class DualOcrPreprocessor {
                     // Apple Notes Yellow Highlight (including pale cream):
                     bool isYellowHl = (r > 215 && g > 195 && b < 240 && (r - b) >= 14);
                     bool isYellowHandle = (r > 195 && g > 125 && b < 100 && (r - b) >= 80);
-                    // Google Keep / iOS Blue Selection (Tahap 37):
+                    // Google Keep / iOS Blue Selection (Stage 37):
                     bool isBlueHl = ((b >= 200 && g >= 185 && (b - r) >= 10) || (b >= 215 && g >= 195 && (b - r) >= 12));
                     bool isBlueHandle = (b > 155 && (b - r) >= 55 && (b - g) >= 25);
 
-                    // Tahap 48 V2: Give +4 weight to lollipop handles so 1-word or 1-line selection is 100% detected
+                    // Stage 48 V2: Give +4 weight to lollipop handles so 1-word or 1-line selection is 100% detected
                     if (isYellowHandle) {
                         yellowHlCount += 4;
                         hlCount += 4;
@@ -301,7 +301,7 @@ public class DualOcrPreprocessor {
         int cropW = Math.Min(W - cropX, (int)(W * 0.956));
 
         if (foundHighlight && !isFullViewport) {
-            // Tahap 193: Generous bottom padding preserves 'g'/'y'/'p'/'q' descenders and trailing '?' next to lower lollipop handle
+            // Stage 193: Generous bottom padding preserves 'g'/'y'/'p'/'q' descenders and trailing '?' next to lower lollipop handle
             int selSpan = selMaxY - selMinY;
             int padTop = (selSpan < (int)(H * 0.07)) ? (int)(H * 0.022) : (int)(H * 0.010);
             int padBot = (selSpan < (int)(H * 0.07)) ? (int)(H * 0.024) : (int)(H * 0.018);
@@ -309,7 +309,7 @@ public class DualOcrPreprocessor {
             int cropBottom = Math.Min(maxContentBottom, selMaxY + padBot);
             cropH = Math.Max(20, cropBottom - cropY);
         } else {
-            // Full-Viewport Content Crop (Tahap 39/40: 0.102 * H to Math.Min(maxContentBottom, 0.810 * H))
+            // Full-Viewport Content Crop (Stage 39/40: 0.102 * H to Math.Min(maxContentBottom, 0.810 * H))
             cropY = (int)(H * 0.102);
             int cropBottom = Math.Min(maxContentBottom, (int)(H * 0.810));
             cropH = Math.Max(20, cropBottom - cropY);
@@ -342,7 +342,7 @@ public class DualOcrPreprocessor {
                 byte g = raw[sIdx + 1];
                 byte r = raw[sIdx + 2];
 
-                // Tahap 193: Strict separation between Achromatic Dark Text Ink vs Saturated Selection Handle/Highlight
+                // Stage 193: Strict separation between Achromatic Dark Text Ink vs Saturated Selection Handle/Highlight
                 int absY = cropY + cy;
                 int absX = cropX + cx;
                 int maxRGB = Math.Max((int)r, Math.Max((int)g, (int)b));
@@ -355,7 +355,7 @@ public class DualOcrPreprocessor {
                 bool isTopNavButton = (absY < (int)(H * 0.125)) && (absX < (int)(W * 0.18) || absX > (int)(W * 0.72));
                 bool isRedSpellcheck = (r > 180 && g < 140 && b < 140 && (r - g) > 52 && (r - b) > 52);
 
-                // Kandidat 1 (Natural RGB - preserves dark text ink, whitens handles/highlights):
+                // Candidate 1 (Natural RGB - preserves dark text ink, whitens handles/highlights):
                 if (isTopNavButton || isHandleOrHighlight || isRedSpellcheck) {
                     natPixels[nIdx] = 255;
                     natPixels[nIdx + 1] = 255;
@@ -368,7 +368,7 @@ public class DualOcrPreprocessor {
                     natPixels[nIdx + 3] = 255;
                 }
 
-                // Kandidat 2 (Red/Luma Contrast Enhanced - darkens achromatic text ink, whitens ALL saturated handles):
+                // Candidate 2 (Red/Luma Contrast Enhanced - darkens achromatic text ink, whitens ALL saturated handles):
                 if (!onlyCandidate1 && redPixels != null) {
                     int rIdx = redRow + (cx * 4);
                     if (isTopNavButton || isHandleOrHighlight || isRedSpellcheck) {
@@ -424,7 +424,7 @@ public class DualOcrPreprocessor {
             stripRed.UnlockBits(redData);
         }
 
-        // Dynamic Safe Upscaling (Tahap 37): Max 3500px, NEVER exceed 4096px
+        // Dynamic Safe Upscaling (Stage 37): Max 3500px, NEVER exceed 4096px
         double scale = (cropH <= 650) ? 2.2 : 1.35;
         int margin = 48;
         double maxAllowedDim = 3400.0;
@@ -499,7 +499,7 @@ public class DualOcrPreprocessor {
         $timeRegex = '^[lu0-9OIl]{1,2}[.:][0-9OIl]{2}\b'
         $calloutRegex = '^(Cut|Copy|Paste|Delete|Select|Select All|Look Up|Translate|Share\.\.\.|No Replacements Found|Device Hub|This device was viewed remotely|Co|py|Pas|te|>\s*|\.\.\.)$'
 
-        # LAPIS 1 (Tahap 33): Detect Notes Folder List View across all raw lines
+        # LAYER 1 (Stage 33): Detect Notes Folder List View across all raw lines
         $folderListHeaderRegex = '(?i)^(Today|Yesterday|Previous\s+\d+\s+Days|Hari Ini|Kemarin|\d+\s+Hari Sebelumnya|Notes|Catatan|\d+\s+Notes|\d+\s+Catatan|iCloud|January|February|March|April|May|June|July|August|September|October|November|December)$'
         $folderListPreviewRegex = '(?i)^\d{1,2}[.:]\d{2}\s+\S+'
 
@@ -552,9 +552,9 @@ public class DualOcrPreprocessor {
             if ($t -match '\b(v3one|oil13i1|111e113n|me1a1ui|miliknva|aO/O3124an)\b') { continue }
             if ($t -match '^[<✓>]+$' -or $t -eq 'Notes' -or $t -eq 'Catatan' -or $t -eq 'Done' -or $t -eq 'Selesai') { continue }
 
-            # Tahap 40 (Bug 1): iOS Callout Menu Balloon Filter.
-            # DILARANG KERAS menghapus kata Cut, Copy, Paste, Delete dari dalam kalimat berita!
-            # Baris HANYA boleh dibuang jika SELURUH baris murni terdiri dari menu iOS atau menu fragments.
+            # Stage 40 (Bug 1): iOS Callout Menu Balloon Filter.
+            # NEVER strip the words Cut, Copy, Paste, Delete from inside a news sentence!
+            # A line may ONLY be dropped if the ENTIRE line consists purely of iOS menu items or menu fragments.
             $pureMenuLineRegex = '^[\s|<>[\]()\\/_\-\.]*(?:Cut|Copy|Paste|Delete|Select(?:\s+All)?|AutoFill|Look\s+Up|Translate|Share(?:\.\.\.)?|Proofread|Rewrite|No\s+Replacements\s+Found)(?:[\s|<>[\]()\\/_\-\.]+(?:Cut|Copy|Paste|Delete|Select(?:\s+All)?|AutoFill|Look\s+Up|Translate|Share(?:\.\.\.)?|Proofread|Rewrite|No\s+Replacements\s+Found))*[\s|<>[\]()\\/_\-\.]*$'
             $isCutOffNews = ($t -match '(?i)\b(cut-off|cutoff)\b')
 
@@ -613,7 +613,7 @@ public class DualOcrPreprocessor {
         # Sort lines by MinY
         $sorted = @($parsedLines | Sort-Object MinY)
 
-        # Tahap 36: Discard separator line --- and any hashtag lines appearing before opening news paragraph
+        # Stage 36: Discard separator line --- and any hashtag lines appearing before opening news paragraph
         while ($sorted.Count -gt 0) {
             $firstText = $sorted[0].Text.Trim()
             if ($firstText -match '^[-—–_=]{2,}$') {
@@ -640,7 +640,7 @@ public class DualOcrPreprocessor {
         return $sorted
     }
 
-    # Tahap 35 & 36: Dual-Candidate Line-by-Line Fusion per vertical Y coordinate
+    # Stage 35 & 36: Dual-Candidate Line-by-Line Fusion per vertical Y coordinate
     function Merge-LineLists($lines1, $lines2) {
         $lines1 = @($lines1)
         $lines2 = @($lines2)
@@ -728,7 +728,7 @@ public class DualOcrPreprocessor {
             return @("<<<NOTES_LIST_VIEW>>>")
         }
 
-        # Anti-Garbage Filter for partially clipped top line at scroll edge (Tahap 48 V2: ONLY if >= 5 lines)
+        # Anti-Garbage Filter for partially clipped top line at scroll edge (Stage 48 V2: ONLY if >= 5 lines)
         if ($sortedLines.Count -gt 4) {
             $topText = $sortedLines[0].Text.Trim()
             $topTokens = $topText.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)
@@ -751,7 +751,7 @@ public class DualOcrPreprocessor {
         }
         $avgH = if ($sortedLines.Count -gt 0) { $sumH / $sortedLines.Count } else { 30.0 }
 
-        # Anti-Garbage Filter for partially clipped bottom line at scroll/crop edge or floating toolbar (Tahap 48 V2: ONLY if >= 5 lines)
+        # Anti-Garbage Filter for partially clipped bottom line at scroll/crop edge or floating toolbar (Stage 48 V2: ONLY if >= 5 lines)
         if ($sortedLines.Count -gt 4) {
             $lastIdx = $sortedLines.Count - 1
             $lastItem = $sortedLines[$lastIdx]
@@ -782,7 +782,7 @@ public class DualOcrPreprocessor {
                         $lines += ""
                     }
                 } else {
-                    # Tahap 40: 0.58 * avgH or 1.68 * centerStep allows genuine empty paragraph lines
+                    # Stage 40: 0.58 * avgH or 1.68 * centerStep allows genuine empty paragraph lines
                     if (($gap -gt ($avgH * 0.58)) -or ($centerStep -gt ($avgH * 1.68))) {
                         $lines += ""
                     }
@@ -833,7 +833,7 @@ public class DualOcrPreprocessor {
 
         [DualOcrPreprocessor]::PrepareCandidates($srcBmp, $isFullViewport, $onlyCand1, [ref]$candNat, [ref]$candRed, [ref]$foundHighlight, [ref]$cropX, [ref]$cropY, [ref]$cropH, [ref]$selMinY, [ref]$selMaxY, [ref]$selColor)
 
-        # Tahap 37: OCR on Candidate 1 (always) and Candidate 2 (if present)
+        # Stage 37: OCR on Candidate 1 (always) and Candidate 2 (if present)
         $parsedNat = @(Get-OcrParsedLines $candNat)
         $parsedRed = @()
         if ($candRed -ne $null) {
@@ -890,7 +890,7 @@ public class DualOcrPreprocessor {
         }
     }
 
-    # Tahap 37: Fast Current-Frame-First Execution & Early-Exit (< 0.7s)
+    # Stage 37: Fast Current-Frame-First Execution & Early-Exit (< 0.7s)
     $lastIdx = $pathList.Count - 1
     $currentPath = $pathList[$lastIdx].Trim()
 
@@ -906,7 +906,7 @@ public class DualOcrPreprocessor {
     $isShortSnippet = ($cleanLines.Count -ge 1 -and $cleanLines.Count -le 5 -and $totalChars -lt 200)
     $isNotesList = ($resCurrent.Lines -contains "<<<NOTES_LIST_VIEW>>>")
 
-    # Complete 1-Screen Caption Check (Tahap 39/40):
+    # Complete 1-Screen Caption Check (Stage 39/40):
     # >= 6 non-empty lines, starts with capital/quote opener at selMinY >= 0.130*H, ends with #hashtag
     $hasHashtagEnd = ($cleanLines.Count -ge 2 -and ($cleanLines[-1].Trim().StartsWith("#") -or $cleanLines[-2].Trim().StartsWith("#") -or $cleanLines[-1].Trim() -match '^#[a-zA-Z0-9_]+' -or $cleanLines[-2].Trim() -match '^#[a-zA-Z0-9_]+'))
     $hasValidStart = ($cleanLines.Count -ge 1 -and $cleanLines[0].Trim() -match '^[A-Z"“]' -and -not $cleanLines[0].Trim().EndsWith(','))
@@ -937,7 +937,7 @@ public class DualOcrPreprocessor {
         # History frame: use fast single candidate (Candidate 1 Clean Natural RGB)
         $hRes = Process-SingleFrame $hTrimmed $false $false $true
 
-        # If highlight missing or span < 0.15*H, use Full-Viewport Content Crop (Tahap 39)
+        # If highlight missing or span < 0.15*H, use Full-Viewport Content Crop (Stage 39)
         $hSpan = $hRes.SelMaxY - $hRes.SelMinY
         $hMinSpan = [int]($hRes.Height * 0.15)
         if (-not $hRes.FoundHighlight -or $hSpan -lt $hMinSpan) {

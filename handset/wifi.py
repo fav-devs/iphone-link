@@ -5,7 +5,7 @@ holds a RemotePairing record for the phone can open the same no-admin
 userspace tunnel used for USB, just over the network. The record is created
 once over USB, where the existing Trust makes it promptless.
 
-Tahap 41:
+Stage 41:
 - Auto-Enable Wireless Lockdown (EnableWifiConnections = True) when cable is plugged in.
 - Local configuration & cache in wifi_state.json.
 - Real Network Discovery: usbmux (Network), TCP probe port 62078, ARP MAC lookup.
@@ -84,7 +84,7 @@ _WIFI_STATE_MEM_CACHE: tuple[str, float, dict] | None = None
 _PAIRED_UDIDS_MEM_CACHE: tuple[float, list[str]] | None = None
 
 # -----------------------------------------------------------------------------
-# Tahap 136: Native OpenSSL 3 SSLPSKContext ctypes Bridge for Python < 3.13
+# Stage 136: Native OpenSSL 3 SSLPSKContext ctypes Bridge for Python < 3.13
 # -----------------------------------------------------------------------------
 _SSLPSK_INITIALIZED = False
 _SSLPSK_LOCK = threading.Lock()
@@ -538,7 +538,7 @@ def discover_iphone_ip_on_lan(udid: Optional[str] = None, timeout: float = 0.35)
 
 
 # -----------------------------------------------------------------------------
-# Tahap 132: LAN identification per UDID (parity with ZenLink `zenlink.apple.lan`)
+# Stage 132: LAN identification per UDID (parity with ZenLink `zenlink.apple.lan`)
 # -----------------------------------------------------------------------------
 #
 # Windows often never receives mDNS replies, so the device is found by probing
@@ -760,10 +760,10 @@ def _patch_bonjour() -> None:
     return
 
 # -----------------------------------------------------------------------------
-# Wi-Fi Connections (Tahap 132, parity with ZenLink "Apple Driver - Wi-Fi")
+# Wi-Fi Connections (Stage 132, parity with ZenLink "Apple Driver - Wi-Fi")
 # -----------------------------------------------------------------------------
 #
-# Tahap 59 used to switch Wi-Fi connections off on every plug-in (to keep
+# Stage 59 used to switch Wi-Fi connections off on every plug-in (to keep
 # Bluetooth audio clean). That made CoreDevice Wi-Fi mirroring impossible, so it
 # is gone: iPhone Link never switches Wi-Fi connections off. Whenever the phone
 # is on the cable (or "Set up Wi-Fi" is pressed) the flag is turned ON.
@@ -979,7 +979,7 @@ def wifi_paired_udids() -> list[str]:
         except Exception:
             return 0.0
 
-    # Tahap 140: Prioritize iPhone 17 Pro (<UDID>) over iPhone 11 Pro Max (00008030)
+    # Stage 140: Prioritize iPhone 17 Pro (<UDID>) over iPhone 11 Pro Max (00008030)
     def _model_priority(u: str) -> int:
         if "8150" in u:
             return 0
@@ -1005,7 +1005,7 @@ def pair_for_wifi(udid: str) -> dict:
     global _PAIRED_UDIDS_MEM_CACHE
     wifi_debug_log("PAIR_FOR_WIFI", f"Initiating Wi-Fi setup for {udid}...")
 
-    # Perbaikan D: Safe setup jika mirroring USB sedang aktif berjalan
+    # Fix D: Safe setup while USB mirroring is actively running
     try:
         from handset import screen
         status_func = getattr(screen, "screen_status", getattr(screen, "status", None))
@@ -1127,7 +1127,7 @@ def probe_wifi_device(udid: str) -> dict:
             "paired": paired,
             "status_text": f"✓ Wi-Fi Ready (Connected on LAN: {last_ip})",
             "status_tone": "ok",
-            "message": f"iPhone terdeteksi aktif di IP {last_ip}. Siap mirroring tanpa kabel.",
+            "message": f"iPhone detected at IP {last_ip}. Ready for wireless mirroring.",
         }
 
     # 2. Check usbmux for Network connection
@@ -1147,12 +1147,12 @@ def probe_wifi_device(udid: str) -> dict:
                     "paired": paired,
                     "status_text": f"✓ Wi-Fi Ready (Connected on LAN: {ip_display})",
                     "status_tone": "ok",
-                    "message": "iPhone terdeteksi aktif di jaringan Wi-Fi via Apple Service. Siap mirroring.",
+                    "message": "iPhone detected on the Wi-Fi network via Apple Service. Ready to mirror.",
                 }
     except Exception:
         pass
 
-    # 3. Active LAN Subnet Discovery (Pilar 1 - tolerates randomized MAC & hidden network)
+    # 3. Active LAN Subnet Discovery (Pillar 1 - tolerates randomized MAC & hidden network)
     discovered_ip = discover_iphone_ip_on_lan(udid, timeout=1.2)
     if discovered_ip and probe_tcp_port(discovered_ip, 62078, timeout=0.8):
         update_device_wifi_state(udid, ip=discovered_ip, last_seen_wifi=True)
@@ -1165,7 +1165,7 @@ def probe_wifi_device(udid: str) -> dict:
             "paired": paired,
             "status_text": f"✓ Wi-Fi Ready (Connected on LAN: {discovered_ip})",
             "status_tone": "ok",
-            "message": f"iPhone terdeteksi aktif di IP {discovered_ip}. Siap mirroring tanpa kabel.",
+            "message": f"iPhone detected at IP {discovered_ip}. Ready for wireless mirroring.",
         }
 
     # 4. Fallback ARP cache lookup by MAC address
@@ -1183,12 +1183,12 @@ def probe_wifi_device(udid: str) -> dict:
                 "paired": paired,
                 "status_text": f"✓ Wi-Fi Ready (Connected on LAN: {found_ip})",
                 "status_tone": "ok",
-                "message": f"iPhone terdeteksi aktif di IP {found_ip}. Siap mirroring tanpa kabel.",
+                "message": f"iPhone detected at IP {found_ip}. Ready for wireless mirroring.",
             }
 
     # Unreachable on Wi-Fi
     if paired:
-        offline_label = f"Wi-Fi Paired (Offline - IP terakhir: {last_ip})" if last_ip else "Wi-Fi Paired (Offline)"
+        offline_label = f"Wi-Fi Paired (Offline - last IP: {last_ip})" if last_ip else "Wi-Fi Paired (Offline)"
         return {
             "udid": udid,
             "reachable": False,
@@ -1199,8 +1199,8 @@ def probe_wifi_device(udid: str) -> dict:
             "status_text": f"⚠ {offline_label}",
             "status_tone": "warn",
             "message": (
-                "Perangkat ter-pairing untuk Wi-Fi tetapi tidak terdeteksi di LAN saat ini. "
-                "Pastikan iPhone menyala, Wi-Fi aktif, dan terhubung ke jaringan yang sama."
+                "Device is paired for Wi-Fi but not currently detected on the LAN. "
+                "Make sure the iPhone is on, Wi-Fi is enabled, and it is on the same network."
             ),
         }
 
@@ -1213,13 +1213,13 @@ def probe_wifi_device(udid: str) -> dict:
         "paired": False,
         "status_text": "Wi-Fi Not Configured",
         "status_tone": "muted",
-        "message": "Wi-Fi belum dikonfigurasi. Hubungkan iPhone via kabel lalu klik 'Set up Wi-Fi'.",
+        "message": "Wi-Fi is not set up. Connect the iPhone by cable, then click 'Set up Wi-Fi'.",
     }
 
 def get_wifi_status(selected_udid: Optional[str] = None, *, probe_network: bool = False) -> dict:
     """Return consolidated Wi-Fi status.
 
-    Tahap 59: When `probe_network=False` (default on `GET /api/status`), NEVER execute
+    Stage 59: When `probe_network=False` (default on `GET /api/status`), NEVER execute
     network probing, ARP lookups (`arp -a`), TCP port 62078 scans, or UDP mDNS packets!
     Active LAN scanning ONLY runs when `probe_network=True` (explicit Wi-Fi Scan / Probe).
     """
@@ -1243,7 +1243,7 @@ def get_wifi_status(selected_udid: Optional[str] = None, *, probe_network: bool 
         is_paired = (target in paired_list) or has_remote_record(target)
         wifi_enabled = bool(cached.get("wifi_enabled_on_device", False)) or is_paired
         if is_paired:
-            # Tahap 132 & 134: refresh the LAN cache in the background (never blocks this poll).
+            # Stage 132 & 134: refresh the LAN cache in the background (never blocks this poll).
             lan_scan_async(target)
             live_ip = lan_recently_seen(target) or last_ip
             ip_note = f" (IP: {live_ip})" if live_ip else ""
@@ -1253,9 +1253,9 @@ def get_wifi_status(selected_udid: Optional[str] = None, *, probe_network: bool 
                 "reachable": bool(live_ip),
                 "ip": live_ip,
                 "method": "lan-identified" if live_ip else "cached",
-                "statusText": "✓ Wi‑Fi siap (Terhubung di LAN)" if live_ip else "✓ Wi‑Fi siap",
+                "statusText": "✓ Wi‑Fi ready (Connected to LAN)" if live_ip else "✓ Wi‑Fi ready",
                 "statusTone": "ok",
-                "note": f"Mirroring CoreDevice via Wi‑Fi tanpa kabel siap{ip_note}.",
+                "note": f"Wireless CoreDevice mirroring over Wi‑Fi ready{ip_note}.",
                 "udid": target,
             }
         return {
@@ -1264,9 +1264,9 @@ def get_wifi_status(selected_udid: Optional[str] = None, *, probe_network: bool 
             "reachable": False,
             "ip": last_ip,
             "method": "cached",
-            "statusText": "🔌 Colok kabel USB 1x untuk aktifkan mode Wi‑Fi",
+            "statusText": "🔌 Plug in the USB cable once to enable Wi‑Fi mode",
             "statusTone": "bad",
-            "note": "iPhone belum pernah di-setup untuk Wi-Fi. Colokkan kabel USB dan klik 'Set up Wi-Fi'.",
+            "note": "iPhone has never been set up for Wi-Fi. Plug in the USB cable and click 'Set up Wi-Fi'.",
             "udid": target,
         }
 
@@ -1285,7 +1285,7 @@ def get_wifi_status(selected_udid: Optional[str] = None, *, probe_network: bool 
 
 
 # -----------------------------------------------------------------------------
-# Multi-Stage Wi-Fi Streaming Tunnel Provider (Pilar 3)
+# Multi-Stage Wi-Fi Streaming Tunnel Provider (Pillar 3)
 # -----------------------------------------------------------------------------
 
 class WifiNotFoundError(RuntimeError):
@@ -1430,7 +1430,7 @@ def _mdns_ports(host: str, timeout: float = 1.5) -> list[int]:
     import time
     from zeroconf import ServiceBrowser, Zeroconf
 
-    # Tahap 139: Immediate Unicast DNS-SD query to (host, 5353) (< 50ms)
+    # Stage 139: Immediate Unicast DNS-SD query to (host, 5353) (< 50ms)
     matched_ports: list[int] = _query_unicast_mdns_ports(host, timeout=0.4)
     if matched_ports:
         wifi_debug_log("MDNS_PORTS", f"Resolved unicast mDNS ports for {host}: {matched_ports}")
@@ -1730,7 +1730,7 @@ async def _wifi_provider(serial: Optional[str], autopair: bool, remotepairing_fa
     cached_rp_port = cached.get("last_rp_port") or _REMOTEPAIRING_PORT_CACHE.get(serial) or 49152
     host = None
 
-    # Perbaikan A: Validasi ketat Apple Device pada host IP
+    # Fix A: Strict Apple device validation on the host IP
     if last_ip and _verify_ip_is_apple_device(last_ip, serial, timeout=0.4):
         host = last_ip
         wifi_debug_log("WIFI_PROVIDER", f"Reused verified Apple host IP: {host}")

@@ -69,7 +69,7 @@ _PLAYFAIR_DLL: Optional[ctypes.CDLL] = None
 
 
 def release_port_if_held_by_other_process(port: int) -> bool:
-    """Tahap 131: Kill any orphan process holding `port` if its PID is not the current process."""
+    """Stage 131: Kill any orphan process holding `port` if its PID is not the current process."""
     my_pid = os.getpid()
     freed = False
     try:
@@ -711,7 +711,7 @@ class AirPlayMirrorServer:
         req = plistlib.loads(body) if body else {}
         res: Dict[str, Any] = {}
 
-        # Derivasi master session key (ekey + ecdh_secret)
+        # Derive the master session key (ekey + ecdh_secret)
         ekey = req.get("ekey")
         if not ekey and isinstance(req.get("streams"), list):
             for s in req["streams"]:

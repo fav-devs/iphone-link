@@ -1,15 +1,15 @@
 """Native Frameless Launcher for iPhone Link using pywebview (Edge WebView2 on Windows).
 
-Tahap 58 Architecture (Pure Tahap 53 2-Process Isolation + Win32 Job Object Anti-Zombie):
+Stage 58 Architecture (Pure Stage 53 2-Process Isolation + Win32 Job Object Anti-Zombie):
 - Runs Backend Server (`handset.server` + `screen.py` + `audio.py`) in a SEPARATE isolated OS
   child process (`--server-child` for `.exe`, `-m handset --server-child` for `.py`) with
   CREATE_NO_WINDOW — zero shared GIL or COM apartment interference with pywebview WinForms/.NET CLR!
 - Binds the isolated server child process (and its PowerShell A2DP audio worker) to a kernel
   Win32 Job Object configured with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE (0x2000), guaranteeing
   0% zombie background processes even if iPhone Link is force-killed from Task Manager.
-- Restores pure Tahap 53 WebView2 arguments (`--enable-features=PlatformHEVCDecoderSupport`),
-  keeps per-folder WebView2 storage isolation (Tahap 55), clean box-free Windows 11 System Tray
-  (Tahap 57), and eliminates working-set trimming so .NET/WinRT Audio pages stay 100% resident in RAM (Tahap 59).
+- Restores pure Stage 53 WebView2 arguments (`--enable-features=PlatformHEVCDecoderSupport`),
+  keeps per-folder WebView2 storage isolation (Stage 55), clean box-free Windows 11 System Tray
+  (Stage 57), and eliminates working-set trimming so .NET/WinRT Audio pages stay 100% resident in RAM (Stage 59).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ if not getattr(sys, "frozen", False):
         sys.path.insert(0, str(_REPO_ROOT))
 
 
-# 2B. Tahap 114: Auto-Unblock NTFS `:Zone.Identifier` streams BEFORE `import webview` / `.NET CLR`
+# 2B. Stage 114: Auto-Unblock NTFS `:Zone.Identifier` streams BEFORE `import webview` / `.NET CLR`
 #     Prevents `Failed to resolve Python.Runtime.Loader.Initialize` on fresh browser ZIP extracts.
 #     NOTE:Strictly 0 local imports inside this function (uses module-level os, sys, ctypes, Path).
 def _auto_unblock_zone_identifiers() -> None:
@@ -132,7 +132,7 @@ def _parse_server_cli_args(argv: list[str]) -> tuple[str, int]:
 
 
 # 3. EARLY SERVER-CHILD INTERCEPT (BEFORE importing webview / pythonnet / .NET CLR!):
-#    Guarantees 100% pure Python backend server process identical to Tahap 53 (`-m handset.server`).
+#    Guarantees 100% pure Python backend server process identical to Stage 53 (`-m handset.server`).
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     if "--server-child" in sys.argv or "--server-only" in sys.argv:
@@ -141,7 +141,7 @@ if __name__ == "__main__":
         _serve_backend(host=_srv_host, port=_srv_port)
         raise SystemExit(0)
 
-# 4. Pure Tahap 53 WebView2 Hardware HEVC Decoder Acceleration flag
+# 4. Pure Stage 53 WebView2 Hardware HEVC Decoder Acceleration flag
 WEBVIEW2_DEFAULT_ARGS = "--enable-features=PlatformHEVCDecoderSupport"
 os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = WEBVIEW2_DEFAULT_ARGS
 os.environ["WEBVIEW2_DEFAULT_BACKGROUND_COLOR"] = "0"
@@ -177,8 +177,8 @@ def _create_kill_on_close_job_object() -> int | None:
     if sys.platform != "win32":
         return None
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         class JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
             _fields_ = [
@@ -253,8 +253,8 @@ def _assign_process_to_job(job_handle: int | None, proc: subprocess.Popen) -> bo
     if sys.platform != "win32" or not job_handle or proc is None:
         return False
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
@@ -273,8 +273,8 @@ def _close_job_handle(job_handle: int | None) -> None:
     if sys.platform != "win32" or not job_handle:
         return
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -304,7 +304,7 @@ def _cleanup_stale_zombie_processes(host: str = "127.0.0.1", port: int = 8765) -
         pass
 
     # 2. Terminate ONLY lingering backend python servers or audio powershell scripts
-    # DILARANG KERAS mematikan 'iPhone Link.exe' karena bisa membunuh diri sendiri / bootloader PyInstaller
+    # NEVER kill 'iPhone Link.exe': that would kill ourselves / the PyInstaller bootloader
     my_pid = os.getpid()
     my_ppid = os.getppid()
     ps_sweep = f"""
@@ -330,7 +330,7 @@ Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {{
     except Exception:
         pass
 
-    # Tahap 131: Release any orphan processes holding AirPlay RTSP (7100) or HTTP (8766)
+    # Stage 131: Release any orphan processes holding AirPlay RTSP (7100) or HTTP (8766)
     try:
         from handset.airplay import release_port_if_held_by_other_process
         release_port_if_held_by_other_process(7100)
@@ -340,7 +340,7 @@ Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {{
 
 
 def _reapply_dwm_rounded_corners(hwnd: int | None, is_fullscreen: bool = False) -> None:
-    """Tahap 71 & 75: Re-apply Windows 11 DWM rounded corner preference (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2)."""
+    """Stage 71 & 75: Re-apply Windows 11 DWM rounded corner preference (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2)."""
     if not hwnd or sys.platform != "win32":
         return
     try:
@@ -501,7 +501,7 @@ class WindowApi:
         return (int(nx), int(ny), int(cw), int(ch))
 
     def _rescue_offscreen_window(self):
-        """Tahap 125 V2: Auto-rescue window jika koordinat tersimpan atau drag menyebabkan jendela keluar layar."""
+        """Stage 125 V2: Auto-rescue the window if saved coordinates or a drag push it off-screen."""
         try:
             hwnd = self._get_hwnd()
             user32 = getattr(ctypes.windll, "user32", None)
@@ -541,7 +541,7 @@ class WindowApi:
             pass
 
     def _resize_window_keep_pos(self, logical_w: int, logical_h: int) -> tuple[int, int]:
-        """Tahap 125 V2: Mengubah ukuran jendela dengan SWP_NOMOVE (0x0002) agar posisi (X, Y) 100% tidak lompat."""
+        """Stage 125 V2: Resize the window with SWP_NOMOVE (0x0002) so the (X, Y) position never jumps."""
         min_lw, min_lh = self._min_logical_size()
         hwnd = self._get_hwnd()
         scale = self._get_window_dpi_scale(hwnd)
@@ -567,8 +567,8 @@ class WindowApi:
             rect = wintypes.RECT()
             if user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
                 cur_x, cur_y = int(rect.left), int(rect.top)
-                # ATURAN UTAMA POSISI:
-                # Jika cur_x dan cur_y masih berada di dalam batas aman monitor
+                # MAIN POSITION RULE:
+                # If cur_x and cur_y are still within the monitor's safe bounds
                 if (work_left <= cur_x <= (work_right - phys_w)) and (work_top <= cur_y <= (work_bottom - 80)):
                     user32.SetWindowPos(
                         wintypes.HWND(hwnd),
@@ -580,7 +580,7 @@ class WindowApi:
                         0x0002 | 0x0004 | 0x0010,  # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
                     )
                 else:
-                    # Tarik masuk secara halus ke dalam area kerja monitor
+                    # Gently pull it back inside the monitor work area
                     safe_x = max(work_left + 8, min(cur_x, work_right - phys_w - 8))
                     safe_y = max(work_top + 8, min(cur_y, work_bottom - phys_h - 8))
                     user32.SetWindowPos(
@@ -602,7 +602,7 @@ class WindowApi:
         return self._resize_window_keep_pos(target_w, target_h)
 
     def _get_window_dpi_scale(self, hwnd: int | None = None) -> float:
-        """Tahap 76: Accurately query per-monitor or system DPI scaling factor (e.g. 1.25x or 1.5x)."""
+        """Stage 76: Accurately query per-monitor or system DPI scaling factor (e.g. 1.25x or 1.5x)."""
         if sys.platform != "win32":
             return 1.0
         target_hwnd = hwnd or self._get_hwnd()
@@ -635,7 +635,7 @@ class WindowApi:
         return 1.0
 
     def _schedule_reapply_corners(self):
-        """Tahap 71 & 75: Re-apply DWM rounded corners immediately, at 0.08s, and 0.22s after window state changes."""
+        """Stage 71 & 75: Re-apply DWM rounded corners immediately, at 0.08s, and 0.22s after window state changes."""
         hwnd = self._get_hwnd()
         if hwnd:
             is_fs = getattr(self, "_is_fullscreen", False)
@@ -687,7 +687,7 @@ class WindowApi:
             pass
 
     def _api_post(self, path: str, payload: bytes = b"{}", timeout: float = 1.5) -> dict:
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         req = urllib.request.Request(
             f"http://{self._host}:{self._port}{path}",
@@ -705,8 +705,8 @@ class WindowApi:
         try:
             hwnd = self._get_hwnd()
             if hwnd:
-                # [Tahap 70] moved to module top-level
-                # [Tahap 70] moved to module top-level
+                # [Stage 70] moved to module top-level
+                # [Stage 70] moved to module top-level
 
                 ctypes.windll.user32.ReleaseCapture()
                 ctypes.windll.user32.SendMessageW(wintypes.HWND(hwnd), 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
@@ -725,8 +725,8 @@ class WindowApi:
             hwnd = self._get_hwnd()
             if hwnd:
                 try:
-                    # [Tahap 70] moved to module top-level
-                    # [Tahap 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
 
                     ctypes.windll.user32.ShowWindow(wintypes.HWND(hwnd), 0)  # SW_HIDE
                     return {"ok": True, "hidden": True}
@@ -746,8 +746,8 @@ class WindowApi:
             hwnd = self._get_hwnd()
             if hwnd:
                 try:
-                    # [Tahap 70] moved to module top-level
-                    # [Tahap 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
 
                     user32 = ctypes.windll.user32
                     wh = wintypes.HWND(hwnd)
@@ -775,8 +775,8 @@ class WindowApi:
             hwnd = self._get_hwnd()
             if hwnd:
                 try:
-                    # [Tahap 70] moved to module top-level
-                    # [Tahap 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
+                    # [Stage 70] moved to module top-level
 
                     user32 = ctypes.windll.user32
                     wh = wintypes.HWND(hwnd)
@@ -826,7 +826,7 @@ class WindowApi:
         stealth_on = False
         audio_on = False
         try:
-            # [Tahap 70] moved to module top-level
+            # [Stage 70] moved to module top-level
 
             req = urllib.request.Request(f"http://{self._host}:{self._port}/api/tray-state")
             with urllib.request.urlopen(req, timeout=0.35) as resp:
@@ -848,8 +848,8 @@ class WindowApi:
         try:
             hwnd = self._get_hwnd()
             if hwnd:
-                # [Tahap 70] moved to module top-level
-                # [Tahap 70] moved to module top-level
+                # [Stage 70] moved to module top-level
+                # [Stage 70] moved to module top-level
                 ctypes.windll.user32.ShowWindow(wintypes.HWND(hwnd), 0)
         except Exception:
             pass
@@ -867,8 +867,8 @@ class WindowApi:
                 self._window.destroy()
             except Exception:
                 pass
-        # Tahap 69: Instant os._exit(0) on close to release locks and storage instantly
-        # [Tahap 70] moved to module top-level
+        # Stage 69: Instant os._exit(0) on close to release locks and storage instantly
+        # [Stage 70] moved to module top-level
         os._exit(0)
 
     def toggle_fullscreen(self, target_state: bool = None):
@@ -928,7 +928,7 @@ class WindowApi:
                 self._is_fullscreen = True
                 self._drawer_open = False
 
-                # Gunakan SetWindowPos langsung tanpa ShowWindow SW_MAXIMIZE
+                # Use SetWindowPos directly without ShowWindow SW_MAXIMIZE
                 user32.SetWindowPos(
                     wintypes.HWND(hwnd),
                     0,
@@ -959,7 +959,7 @@ class WindowApi:
 
             if hwnd and user32:
                 wh = wintypes.HWND(hwnd)
-                # Bersihkan bit WS_MAXIMIZE (0x01000000) jika menempel
+                # Clear the WS_MAXIMIZE bit (0x01000000) if it sticks
                 style = user32.GetWindowLongW(wh, -16)
                 if style & 0x01000000:
                     user32.SetWindowLongW(wh, -16, style & ~0x01000000)
@@ -982,7 +982,7 @@ class WindowApi:
                 logical_w = (base_w + 360) if self._drawer_open else base_w
                 logical_h = 832
 
-            # Panggil self._window.resize(logical_w, logical_h) lebih dulu agar pywebview Form menghitung DPI
+            # Call self._window.resize(logical_w, logical_h) first so the pywebview Form computes DPI
             try:
                 self._window.resize(int(logical_w), int(logical_h))
             except Exception:
@@ -1033,7 +1033,7 @@ class WindowApi:
                 )
                 _reapply_dwm_rounded_corners(hwnd, False)
 
-            # Posisi jendela fisik telah dipulihkan secara presisi oleh SetWindowPos (anti DPI double-scaling)
+            # Physical window position has been restored precisely by SetWindowPos (anti DPI double-scaling)
 
             # Verification watchdog timer at 0.06s to recheck physical aspect ratio
             def _verify_restore():
@@ -1133,7 +1133,7 @@ class WindowApi:
         }
 
     def reset_window_size(self):
-        """Tahap 125 V2: Reset custom resize override back to canonical iPhone/iPad dimensions and rescue if offscreen."""
+        """Stage 125 V2: Reset custom resize override back to canonical iPhone/iPad dimensions and rescue if offscreen."""
         self._custom_window_size = None
         self._saved_portrait_phys_size = None
         self._saved_landscape_phys_size = None
@@ -1354,7 +1354,7 @@ class WindowApi:
         }
 
     def set_orientation(self, landscape: bool, drawer_open: bool = None):
-        """Ubah ukuran jendela ke dimensi Landscape / Horizontal atau Portrait (Tahap 67, 71, 75 & 125)."""
+        """Resize the window to Landscape / Horizontal or Portrait dimensions (Stage 67, 71, 75 & 125)."""
         if not self._window:
             return
         try:
@@ -1364,7 +1364,7 @@ class WindowApi:
             if drawer_open is not None:
                 self._drawer_open = bool(drawer_open)
 
-            # Tahap 75 Guard: Jika sedang Full Screen, JANGAN ubah ukuran jendela OS!
+            # Stage 75 Guard: While in Full Screen, DO NOT resize the OS window!
             if getattr(self, "_is_fullscreen", False):
                 return {"ok": True, "landscape": self._is_landscape, "fullscreen": True, "skipped_resize": True}
 
@@ -1405,7 +1405,7 @@ class WindowApi:
             print("set_orientation error:", e)
 
     def sync_device_aspect(self, display_width: int, drawer_open: bool = False):
-        """Tahap 66, 67, 71, 75 & 125: Sinkronkan rasio perangkat (skip saat fullscreen, landscape, atau custom resize)."""
+        """Stage 66, 67, 71, 75 & 125: Sync device aspect ratio (skipped in fullscreen, landscape, or custom resize)."""
         if not self._window:
             return
         if getattr(self, "_is_fullscreen", False) or getattr(self, "_is_landscape", False):
@@ -1447,7 +1447,7 @@ class WindowApi:
             return {"ok": False, "error": str(e)}
 
     def set_drawer(self, is_open: bool):
-        """Tahap 67, 71, 75, 91, 125 & 125 V2: Buka/tutup Side Drawer tanpa merusak Landscape, Full Screen, iPad, atau Custom Size."""
+        """Stage 67, 71, 75, 91, 125 & 125 V2: Open/close the Side Drawer without breaking Landscape, Full Screen, iPad, or Custom Size."""
         prev_open = bool(self._drawer_open)
         self._drawer_open = bool(is_open)
         if getattr(self, "_is_fullscreen", False):
@@ -1464,12 +1464,12 @@ class WindowApi:
         return {"ok": True, "drawer_open": self._drawer_open, "width": target_w, "height": target_h}
 
     def get_window_rect(self):
-        """Tahap 63 & 71: Return window x, y, width, height for wallpaper offset synchronization."""
+        """Stage 63 & 71: Return window x, y, width, height for wallpaper offset synchronization."""
         try:
             hwnd = self._get_hwnd()
             if hwnd:
-                # [Tahap 70] moved to module top-level
-                # [Tahap 70] moved to module top-level
+                # [Stage 70] moved to module top-level
+                # [Stage 70] moved to module top-level
                 rect = wintypes.RECT()
                 if ctypes.windll.user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
                     return {
@@ -1488,7 +1488,7 @@ class WindowApi:
         }
 
     def set_theme(self, theme: str):
-        """Tahap 67: Update native Windows 11 DWM dark/light mode attribute & Acrylic tint."""
+        """Stage 67: Update native Windows 11 DWM dark/light mode attribute & Acrylic tint."""
         is_dark = theme != "light"
         self._current_theme = theme
         try:
@@ -1509,8 +1509,8 @@ class WindowApi:
         except Exception:
             pass
         try:
-            # [Tahap 70] moved to module top-level
-            # [Tahap 70] moved to module top-level
+            # [Stage 70] moved to module top-level
+            # [Stage 70] moved to module top-level
 
             hwnd = self._get_hwnd()
             if hwnd:
@@ -1588,7 +1588,7 @@ _LAST_WEBVIEW2_BG_COLOR = ""
 
 
 def _find_webview_controls(control):
-    """Tahap 62: Recursively discover all WebView2 controls in WinForms hierarchy and pywebview wrapper."""
+    """Stage 62: Recursively discover all WebView2 controls in WinForms hierarchy and pywebview wrapper."""
     found = []
     if control is None:
         return found
@@ -1610,12 +1610,12 @@ def _find_webview_controls(control):
 
 
 def _apply_files_thin_acrylic_backdrop(window=None, hwnd: int = 0) -> None:
-    """Tahap 67: Apply true Windows 11 Thin Acrylic + Acrylic Blur Behind + 100% CoreWebView2 transparency."""
+    """Stage 67: Apply true Windows 11 Thin Acrylic + Acrylic Blur Behind + 100% CoreWebView2 transparency."""
     if not hwnd or sys.platform != "win32":
         return
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         dwmapi = getattr(ctypes.windll, "dwmapi", None)
         user32 = getattr(ctypes.windll, "user32", None)
@@ -1626,7 +1626,7 @@ def _apply_files_thin_acrylic_backdrop(window=None, hwnd: int = 0) -> None:
         api = getattr(window, "_js_api", None) if window else None
         is_dark = getattr(api, "_current_theme", "dark") != "light" if api else True
 
-        # Langkah A: DWM Dark Mode & Extend Frame Into Client Area
+        # Step A: DWM Dark Mode & Extend Frame Into Client Area
         # 1. DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (dark frame prevents white flash)
         dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 20, byref(c_int(1 if is_dark else 0)), sizeof(c_int))
 
@@ -1669,7 +1669,7 @@ def _apply_files_thin_acrylic_backdrop(window=None, hwnd: int = 0) -> None:
         if hasattr(user32, "SetWindowCompositionAttribute"):
             user32.SetWindowCompositionAttribute(wintypes.HWND(hwnd), byref(data))
 
-        # Langkah C: Tahap 68 - WinForms Form Clean Theme Color & CoreWebView2 Transparent
+        # Step C: Stage 68 - WinForms Form Clean Theme Color & CoreWebView2 Transparent
         try:
             global _WEBVIEW2_TRANSPARENCY_APPLIED, _LAST_WEBVIEW2_BG_COLOR
             from webview.platforms.winforms import BrowserView
@@ -1717,10 +1717,10 @@ def _apply_files_thin_acrylic_backdrop(window=None, hwnd: int = 0) -> None:
 
 
 def apply_dwm_effects(title: str = "iPhone Link", api: WindowApi | None = None) -> None:
-    """Terapkan efek DWM Windows 11 (Files Thin Acrylic + sudut membulat + dark mode) dan icon native."""
+    """Apply Windows 11 DWM effects (Files Thin Acrylic + rounded corners + dark mode) and the native icon."""
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         time.sleep(0.7)
         hwnd = ctypes.windll.user32.FindWindowW(None, title)
@@ -1779,7 +1779,7 @@ def wait_for_server(url: str = "http://127.0.0.1:8765/api/tray-state", timeout: 
 
 
 def _build_server_child_command(host: str, port: int) -> list[str]:
-    """Build hidden child-process command line for isolated backend server (Tahap 58)."""
+    """Build hidden child-process command line for isolated backend server (Stage 58)."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--server-child", "--host", host, "--port", str(port)]
     return [sys.executable, "-m", "handset", "--server-child", "--host", host, "--port", str(port)]
@@ -1876,8 +1876,8 @@ def _focus_existing_window_if_running(host: str, port: int) -> bool:
     if sys.platform != "win32":
         return False
     try:
-        # [Tahap 70] moved to module top-level
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         hwnd = ctypes.windll.user32.FindWindowW(None, "iPhone Link")
         if hwnd and _is_server_responding(f"http://{host}:{port}/api/tray-state", timeout=0.5):
@@ -1895,8 +1895,8 @@ def _focus_existing_window_if_running(host: str, port: int) -> bool:
 
 def _run_smoke_test() -> int:
     """Headless self-test for verifying standalone EXE & portable 2-process isolation."""
-    # [Tahap 70] moved to module top-level
-    # [Tahap 70] moved to module top-level
+    # [Stage 70] moved to module top-level
+    # [Stage 70] moved to module top-level
     import webview  # noqa: F401
     import pymobiledevice3  # noqa: F401
     import pymobiledevice3.remote.core_device.screen_stream  # noqa: F401
@@ -1965,7 +1965,7 @@ def _run_smoke_test() -> int:
 
 
 def _tahap112_selftest(tahap111_ok: bool) -> dict:
-    """Tahap 112: verify Right Arrow unselect, immediate spotlight-close, lollipop-tolerant line 3 and 11-char priority."""
+    """Stage 112: verify Right Arrow unselect, immediate spotlight-close, lollipop-tolerant line 3 and 11-char priority."""
     from PIL import Image as _Img
     from handset import screen as handset_screen
     from handset.qr_bridge import (
@@ -2027,7 +2027,7 @@ def _tahap112_selftest(tahap111_ok: bool) -> dict:
     }
     all_ok = all_ok and out["sub2d"]["passed"]
 
-    # Sub-Test 2E: Right Arrow after paste-ios + immediate spotlight-close before /api/qr/scan + Zona 1 = 2 variants
+    # Sub-Test 2E: Right Arrow after paste-ios + immediate spotlight-close before /api/qr/scan + Zone 1 = 2 variants
     code_paste = getattr(handset_screen.spotlight_paste_clipboard_on_iphone, "__code__", None)
     consts_paste = list(code_paste.co_consts) if code_paste else []
     has_right_arrow = (0x4F in consts_paste) and ("paste-ios" in consts_paste)
@@ -2043,7 +2043,7 @@ def _tahap112_selftest(tahap111_ok: bool) -> dict:
     out["sub2e"] = {
         "right_arrow_after_paste": has_right_arrow,
         "close_before_scan": close_before_ocr,
-        "zona1_two_variants_and_isolation": zone_ok,
+        "zone1_two_variants_and_isolation": zone_ok,
         "passed": bool(has_right_arrow and close_before_ocr and zone_ok),
     }
     all_ok = all_ok and out["sub2e"]["passed"]
@@ -2052,7 +2052,7 @@ def _tahap112_selftest(tahap111_ok: bool) -> dict:
     return out
 
 def _run_ui_self_test() -> int:
-    """Tahap 65: Live WebView2 Automated End-to-End Self-Test.
+    """Stage 65: Live WebView2 Automated End-to-End Self-Test.
     Launches a real WebView2 instance, checks DOM readiness, verifies #status-pill,
     clicks Settings (⚙️), clicks Auto-Rotate ON, clicks Original Ratio (contain),
     verifies window.__jsErrors is empty, and records full results into self_test_result.json.
@@ -2062,8 +2062,8 @@ def _run_ui_self_test() -> int:
     watchdog.daemon = True
     watchdog.start()
 
-    # [Tahap 70] moved to module top-level
-    # [Tahap 70] moved to module top-level
+    # [Stage 70] moved to module top-level
+    # [Stage 70] moved to module top-level
     import webview
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -2145,7 +2145,7 @@ def _run_ui_self_test() -> int:
                     res.statusPillText = (pill.textContent || "").trim();
                 }
 
-                // 2. Tahap 71: Top Bar Collision & Visibility at 346px (evaluated before opening drawer)
+                // 2. Stage 71: Top Bar Collision & Visibility at 346px (evaluated before opening drawer)
                 const btnRot = document.querySelector("#btn-rotate-landscape");
                 const btnSet = document.querySelector("#btn-settings");
                 const btnClose = document.querySelector("#win-close");
@@ -2203,7 +2203,7 @@ def _run_ui_self_test() -> int:
                     res.wallpaperParallaxActive = bgImg.includes("/api/system/wallpaper") || (bgImg.startsWith("url(") && bgImg !== "none");
                 }
 
-                // 6. Tahap 68 & 72: Live WebView2 mirror.js drawFrame() Pixel Render & H.265 Macroblock Padding Trim Verification
+                // 6. Stage 68 & 72: Live WebView2 mirror.js drawFrame() Pixel Render & H.265 Macroblock Padding Trim Verification
                 const iframe = document.querySelector("#screen-view");
                 try {
                     const mWin = iframe ? iframe.contentWindow : null;
@@ -2216,7 +2216,7 @@ def _run_ui_self_test() -> int:
                     };
                     if (mWin && typeof mWin.drawFrame === "function") {
                         if (typeof mWin.setFitMode === "function") mWin.setFitMode("autofit");
-                        // Tahap 74: Create test frame (y=0..12 yellow, y=12..2598 green, y=2598..2656 black 58px)
+                        // Stage 74: Create test frame (y=0..12 yellow, y=12..2598 green, y=2598..2656 black 58px)
                         const paddedFrame = document.createElement("canvas");
                         paddedFrame.width = 1216;
                         paddedFrame.height = 2656;
@@ -2232,7 +2232,7 @@ def _run_ui_self_test() -> int:
                         const realPost = mWin.parent ? mWin.parent.postMessage : null;
                         if (mWin.parent) mWin.parent.postMessage = () => {};
 
-                        // Uji A: Portrait (rotation 0)
+                        // Test A: Portrait (rotation 0)
                         if (typeof mWin.setRotation === "function") mWin.setRotation(0);
                         mWin.drawFrame(paddedFrame);
 
@@ -2249,7 +2249,7 @@ def _run_ui_self_test() -> int:
                             res.pixelBotData = [pBot[0], pBot[1], pBot[2]];
                             res.bottomPaddingTrimmedPortrait = (pBot[1] > 170 && pBot[0] < 50);
 
-                            // Uji B: Landscape (rotation 270)
+                            // Test B: Landscape (rotation 270)
                             if (typeof mWin.setRotation === "function") {
                                 mWin.setRotation(270);
                                 mWin.drawFrame(paddedFrame);
@@ -2287,7 +2287,7 @@ def _run_ui_self_test() -> int:
                     res.screenNoteHidden = (stNote.display === "none" || screenNote.offsetHeight === 0);
                 }
 
-                // 9. Stop Screen hidden check (Tahap 70: 0% red button leak on idle/ready)
+                // 9. Stop Screen hidden check (Stage 70: 0% red button leak on idle/ready)
                 const stopScreen = document.querySelector("#stop-screen");
                 if (stopScreen) {
                     const stStop = window.getComputedStyle(stopScreen);
@@ -2303,7 +2303,7 @@ def _run_ui_self_test() -> int:
                     res.rotateBadgeText = rotBadge.textContent;
                 }
 
-                // 11. Tahap 71: Zero Bottom Black Bar measurement
+                // 11. Stage 71: Zero Bottom Black Bar measurement
                 const scrView = document.querySelector("#screen-view");
                 const qNav = document.querySelector(".quick-nav");
                 if (scrView && qNav) {
@@ -2315,7 +2315,7 @@ def _run_ui_self_test() -> int:
                     res.zeroBottomBlackBar = true;
                 }
 
-                // 12. Tahap 72: Proportional Fullscreen Portrait Center Layout Check
+                // 12. Stage 72: Proportional Fullscreen Portrait Center Layout Check
                 const appRootEl = document.querySelector("#app-root") || document.querySelector(".app");
                 const phoneScreenEl = document.querySelector("#phone-screen");
                 if (appRootEl && phoneScreenEl) {
@@ -2336,7 +2336,7 @@ def _run_ui_self_test() -> int:
                     const centerDiff = Math.abs((psRect.left + psRect.right) / 2 - (window.innerWidth / 2));
                     res.fullscreenPortraitCentered = (centerDiff < 25);
 
-                    // Tahap 73: Brand title and side drawer checks in fullsize
+                    // Stage 73: Brand title and side drawer checks in fullsize
                     const brandTitle = document.querySelector(".brand-title");
                     res.brandTitleVisibleInFullsize = brandTitle ? (window.getComputedStyle(brandTitle).display !== "none") : true;
 
@@ -2395,14 +2395,14 @@ def _run_ui_self_test() -> int:
                     and dom_res.get("sideDrawerHiddenInFullsize", True)
                 )
 
-                # Step C: Live Real #win-max Click Verification in Live WebView2 (Tahap 73, 74 & 76 Proportional Restore)
+                # Step C: Live Real #win-max Click Verification in Live WebView2 (Stage 73, 74 & 76 Proportional Restore)
                 try:
-                    # Ensure Auto-Rotate is OFF, drawer is closed, and window is in Portrait before testing Skenario A
+                    # Ensure Auto-Rotate is OFF, drawer is closed, and window is in Portrait before testing Scenario A
                     window.evaluate_js('(() => { const off = document.querySelector(\'[data-auto-rotate-choice="off"]\'); if (off) off.click(); const c = document.querySelector("#close-settings"); if (c) c.click(); if (typeof window.setLandscapeOrientation === "function") window.setLandscapeOrientation(false); })()')
                     api.set_orientation(landscape=False, drawer_open=False)
                     time.sleep(0.4)
 
-                    # Tahap 76: Capture initial portrait physical rect and inner dimensions
+                    # Stage 76: Capture initial portrait physical rect and inner dimensions
                     hwnd = api._get_hwnd()
                     user32 = getattr(ctypes.windll, "user32", None)
                     init_rect = wintypes.RECT()
@@ -2412,7 +2412,7 @@ def _run_ui_self_test() -> int:
                     init_phys_h = init_rect.bottom - init_rect.top
                     init_inner = window.evaluate_js('({ w: window.innerWidth, h: window.innerHeight })') or {}
 
-                    # Skenario A: Drawer Closed -> Real #win-max.click() -> Enter Full Size
+                    # Scenario A: Drawer Closed -> Real #win-max.click() -> Enter Full Size
                     window.evaluate_js('window.toggleFullSize()')
                     time.sleep(0.8)
                     fs_a = window.evaluate_js('''
@@ -2456,7 +2456,7 @@ def _run_ui_self_test() -> int:
                     })()
                     ''')
 
-                    # Skenario A: Real #win-max.click() -> Exit Full Size
+                    # Scenario A: Real #win-max.click() -> Exit Full Size
                     window.evaluate_js('window.toggleFullSize()')
                     time.sleep(0.8)
                     restore_a = window.evaluate_js('''
@@ -2471,7 +2471,7 @@ def _run_ui_self_test() -> int:
                     })()
                     ''')
 
-                    # Tahap 76: Measure restored dimensions after Skenario A
+                    # Stage 76: Measure restored dimensions after Scenario A
                     restored_rect_a = wintypes.RECT()
                     if hwnd and user32:
                         user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(restored_rect_a))
@@ -2486,7 +2486,7 @@ def _run_ui_self_test() -> int:
                         and restored_inner_a.get("windowInnerWidth", 0) < 600
                     )
 
-                    # Skenario B: Drawer Opened -> Real #win-max.click() -> Auto-close Drawer & Centered
+                    # Scenario B: Drawer Opened -> Real #win-max.click() -> Auto-close Drawer & Centered
                     window.evaluate_js('document.querySelector("#btn-settings").click()')
                     time.sleep(0.7)
                     window.evaluate_js('window.toggleFullSize()')
@@ -2523,11 +2523,11 @@ def _run_ui_self_test() -> int:
                     })()
                     ''')
 
-                    # Exit Full Size after Skenario B
+                    # Exit Full Size after Scenario B
                     window.evaluate_js('window.toggleFullSize()')
                     time.sleep(0.6)
 
-                    # Tahap 76: Measure restored dimensions after Skenario B
+                    # Stage 76: Measure restored dimensions after Scenario B
                     restored_rect_b = wintypes.RECT()
                     if hwnd and user32:
                         user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(restored_rect_b))
@@ -2564,11 +2564,11 @@ def _run_ui_self_test() -> int:
                     )
                     test_data["real_fullscreen_click_test"] = {
                         "passed": real_click_ok,
-                        "skenarioA": fs_a,
+                        "scenarioA": fs_a,
                         "restoreA": restore_a,
                         "restoreAProportional": restore_a_proportional,
                         "restoreADims": {"w": restored_phys_w_a, "h": restored_phys_h_a, "innerW": restored_inner_a.get("windowInnerWidth", 0), "innerH": restored_inner_a.get("windowInnerHeight", 0)},
-                        "skenarioB": fs_b,
+                        "scenarioB": fs_b,
                         "restoreBProportional": restore_b_proportional,
                         "restoreBDims": {"w": restored_phys_w_b, "h": restored_phys_h_b, "innerW": restored_inner_b.get("w", 0), "innerH": restored_inner_b.get("h", 0)},
                         "initDims": {"w": init_phys_w, "h": init_phys_h, "innerW": init_inner.get("w", 0), "innerH": init_inner.get("h", 0)}
@@ -2576,7 +2576,7 @@ def _run_ui_self_test() -> int:
                     if not real_click_ok:
                         passed = False
 
-                    # Step D: Tahap 75 Verification (Fullscreen Persistence, Center Restore, Rounded Corners, & Reels Anti-False-Positive)
+                    # Step D: Stage 75 Verification (Fullscreen Persistence, Center Restore, Rounded Corners, & Reels Anti-False-Positive)
                     try:
                         # 1. Fullscreen Persistence: Enter fullscreen
                         window.evaluate_js('window.toggleFullSize()')
@@ -2729,7 +2729,7 @@ def _run_ui_self_test() -> int:
                         test_data["tahap75_verification"] = {"passed": False, "error": str(e_t75)}
                         passed = False
 
-                    # Step E: Tahap 87 Verification (23 Scenarios - Multi-iPhone Notch & Dynamic Island, 6-Block Dual Pillarbox AssistiveTouch Lock, TikTok 276 Comments OLED, YouTube Portrait Ad Layout)
+                    # Step E: Stage 87 Verification (23 Scenarios - Multi-iPhone Notch & Dynamic Island, 6-Block Dual Pillarbox AssistiveTouch Lock, TikTok 276 Comments OLED, YouTube Portrait Ad Layout)
                     try:
                         tahap83_res = window.evaluate_js('''
                         (() => {
@@ -2739,7 +2739,7 @@ def _run_ui_self_test() -> int:
                                 return { error: "no-analyzeFrameOrientation" };
                             }
 
-                            // Skenario 1: Instagram @premierleague green pitch feed (00:16)
+                            // Scenario 1: Instagram @premierleague green pitch feed (00:16)
                             const f1 = document.createElement("canvas");
                             f1.width = 120; f1.height = 260;
                             const ctx1 = f1.getContext("2d");
@@ -2753,7 +2753,7 @@ def _run_ui_self_test() -> int:
                             ctx1.fillRect(0, 230, 120, 30);
                             const info1 = mWin.analyzeFrameOrientation(f1);
 
-                            // Skenario 2: Instagram dark shirt / green trees / dark video (02:27, 02:55)
+                            // Scenario 2: Instagram dark shirt / green trees / dark video (02:27, 02:55)
                             const f2 = document.createElement("canvas");
                             f2.width = 120; f2.height = 260;
                             const ctx2 = f2.getContext("2d");
@@ -2767,7 +2767,7 @@ def _run_ui_self_test() -> int:
                             ctx2.fillRect(0, 230, 120, 30);
                             const info2 = mWin.analyzeFrameOrientation(f2);
 
-                            // Skenario 3: TikTok "YE x CARTI" with dark car edge & white clock "07.41" (02:11)
+                            // Scenario 3: TikTok "YE x CARTI" with dark car edge & white clock "07.41" (02:11)
                             const f3 = document.createElement("canvas");
                             f3.width = 120; f3.height = 260;
                             const ctx3 = f3.getContext("2d");
@@ -2785,7 +2785,7 @@ def _run_ui_self_test() -> int:
                             ctx3.fillRect(1, 90, 3, 70);
                             const info3 = mWin.analyzeFrameOrientation(f3);
 
-                            // Skenario 4: eFootball 2027 Formasi / Taktik 3-2-2-3 (01:04, 01:42)
+                            // Scenario 4: eFootball 2027 Formation / Tactics 3-2-2-3 (01:04, 01:42)
                             const f4 = document.createElement("canvas");
                             f4.width = 120; f4.height = 260;
                             const ctx4 = f4.getContext("2d");
@@ -2793,7 +2793,7 @@ def _run_ui_self_test() -> int:
                             ctx4.fillRect(0, 0, 120, 260);
                             ctx4.fillStyle = "rgb(0, 0, 0)"; // black island
                             ctx4.fillRect(46, 0, 29, 10);
-                            ctx4.fillStyle = "rgb(30, 110, 220)"; // blue "< Kembali" button
+                            ctx4.fillStyle = "rgb(30, 110, 220)"; // blue "< Back" button
                             ctx4.fillRect(3, 4, 20, 20);
                             ctx4.fillStyle = "rgb(35, 85, 40)"; // dark green pitch
                             ctx4.fillRect(22, 45, 74, 150);
@@ -2803,7 +2803,7 @@ def _run_ui_self_test() -> int:
                             ctx4.fillRect(80, 190, 36, 50);
                             const info4 = mWin.analyzeFrameOrientation(f4);
 
-                            // Skenario 5: eFootball KONAMI Red (01:09) & Poster Messi & Yamal (01:25)
+                            // Scenario 5: eFootball KONAMI Red (01:09) & Poster Messi & Yamal (01:25)
                             const f5 = document.createElement("canvas");
                             f5.width = 120; f5.height = 260;
                             const ctx5 = f5.getContext("2d");
@@ -2813,7 +2813,7 @@ def _run_ui_self_test() -> int:
                             ctx5.fillRect(46, 0, 29, 10);
                             const info5 = mWin.analyzeFrameOrientation(f5);
 
-                            // Skenario 6: YouTube Fullscreen Bright Blue Slide (02:15)
+                            // Scenario 6: YouTube Fullscreen Bright Blue Slide (02:15)
                             const f6 = document.createElement("canvas");
                             f6.width = 120; f6.height = 260;
                             const ctx6 = f6.getContext("2d");
@@ -2826,7 +2826,7 @@ def _run_ui_self_test() -> int:
                             ctx6.fillRect(5, 235, 10, 13);
                             const info6 = mWin.analyzeFrameOrientation(f6);
 
-                            // Skenario 7: YouTube Fullscreen Dark Slide + Overlay (02:32)
+                            // Scenario 7: YouTube Fullscreen Dark Slide + Overlay (02:32)
                             const f7 = document.createElement("canvas");
                             f7.width = 120; f7.height = 260;
                             const ctx7 = f7.getContext("2d");
@@ -2842,7 +2842,7 @@ def _run_ui_self_test() -> int:
                             ctx7.fillRect(30, 175, 60, 15);
                             const info7 = mWin.analyzeFrameOrientation(f7);
 
-                            // Skenario 8: Minimized YouTube to Portrait (02:07 - 02:11)
+                            // Scenario 8: Minimized YouTube to Portrait (02:07 - 02:11)
                             const f8 = document.createElement("canvas");
                             f8.width = 120; f8.height = 260;
                             const ctx8 = f8.getContext("2d");
@@ -2859,7 +2859,7 @@ def _run_ui_self_test() -> int:
                             ctx8.fillRect(0, 110, 120, 150);
                             const info8 = mWin.analyzeFrameOrientation(f8);
 
-                            // Skenario 9: Home Screen User (02:02, 02:42) & Folder iOS (02:05, 02:39)
+                            // Scenario 9: Home Screen User (02:02, 02:42) & Folder iOS (02:05, 02:39)
                             const f9 = document.createElement("canvas");
                             f9.width = 120; f9.height = 260;
                             const ctx9 = f9.getContext("2d");
@@ -2877,7 +2877,7 @@ def _run_ui_self_test() -> int:
                             ctx9.fillRect(12, 224, 96, 26);
                             const info9 = mWin.analyzeFrameOrientation(f9);
 
-                            // Skenario 10: Control Center Home Screen (00:04, 00:27, 00:55)
+                            // Scenario 10: Control Center Home Screen (00:04, 00:27, 00:55)
                             const f10 = document.createElement("canvas");
                             f10.width = 120; f10.height = 260;
                             const ctx10 = f10.getContext("2d");
@@ -2895,7 +2895,7 @@ def _run_ui_self_test() -> int:
                             ctx10.fillRect(26, 234, 70, 14);
                             const info10 = mWin.analyzeFrameOrientation(f10);
 
-                            // Skenario 11: Threads app white background & dark text (02:36)
+                            // Scenario 11: Threads app white background & dark text (02:36)
                             const f11 = document.createElement("canvas");
                             f11.width = 120; f11.height = 260;
                             const ctx11 = f11.getContext("2d");
@@ -2908,7 +2908,7 @@ def _run_ui_self_test() -> int:
                             ctx11.fillRect(20, 60, 80, 30);
                             const info11 = mWin.analyzeFrameOrientation(f11);
 
-                            // Skenario 12: Toast hidden check
+                            // Scenario 12: Toast hidden check
                             const toastEl = document.querySelector("#toast-notification") || document.querySelector(".toast-notification");
                             const toastStyle = toastEl ? window.getComputedStyle(toastEl) : null;
                             const toastHidden = !toastEl || (
@@ -2920,7 +2920,7 @@ def _run_ui_self_test() -> int:
                                 )
                             );
 
-                            // Skenario 13 (BARU): Instagram Reels "Rapuh perempuan gitu" Video Kotak 1:1 Berlatar Gelap (00:24)
+                            // Scenario 13 (NEW): Instagram Reels "Rapuh perempuan gitu" square 1:1 video on a dark background (00:24)
                             const f13 = document.createElement("canvas");
                             f13.width = 120; f13.height = 260;
                             const ctx13 = f13.getContext("2d");
@@ -2952,7 +2952,7 @@ def _run_ui_self_test() -> int:
                             ctx13.fillRect(96, 236, 8, 7);
                             const info13 = mWin.analyzeFrameOrientation(f13);
 
-                            // Skenario 14 (BARU): Recent Button 5s Grace Period & Instagram Feed Photo Atas Gelap + Bottom Bar Putih (02:33, 00:35)
+                            // Scenario 14 (NEW): Recent Button 5s Grace Period & Instagram Feed with dark top photo + white Bottom Bar (02:33, 00:35)
                             // 14A: Dispatch user-nav-recent-clicked message to mWin
                             try {
                                 if (typeof mWin.dispatchEvent === "function") {
@@ -2970,7 +2970,7 @@ def _run_ui_self_test() -> int:
                             }
                             const graceRemaining = mWin._getHomeExitGraceUntil ? (mWin._getHomeExitGraceUntil() - Date.now()) : 5000;
 
-                            // 14B: Feed Instagram dengan foto atas gelap ("kalo harus ngemis...") dan bottom bar putih
+                            // 14B: Instagram feed with a dark top photo ("kalo harus ngemis...") and a white bottom bar
                             const f14 = document.createElement("canvas");
                             f14.width = 120; f14.height = 260;
                             const ctx14 = f14.getContext("2d");
@@ -2982,97 +2982,97 @@ def _run_ui_self_test() -> int:
                             ctx14.fillRect(0, 228, 120, 32);
                             const info14 = mWin.analyzeFrameOrientation(f14);
 
-                            // Skenario 15 (BARU Tahap 85): Google Translate Dark Mode di iPhone 11 Pro Max kebal Watermark & AssistiveTouch (00:09, 00:20 & 00:56)
+                            // Scenario 15 (NEW Stage 85): Google Translate Dark Mode on iPhone 11 Pro Max, immune to Watermark & AssistiveTouch (00:09, 00:20 & 00:56)
                             const f15 = document.createElement("canvas");
                             f15.width = 120; f15.height = 260;
                             const ctx15 = f15.getContext("2d");
-                            // Latar atas y=0..45 hitam/abu-abu gelap RGB(18,18,20)
+                            // Top background y=0..45 black/dark gray RGB(18,18,20)
                             ctx15.fillStyle = "rgb(18, 18, 20)";
                             ctx15.fillRect(0, 0, 120, 45);
-                            // Jam putih "20.52" mepet pojok kiri x=5..22, y=3..8 luma 48
+                            // White clock "20.52" flush to top-left corner x=5..22, y=3..8 luma 48
                             ctx15.fillStyle = "rgb(48, 48, 50)";
                             for (let cx = 5; cx <= 22; cx += 3) ctx15.fillRect(cx, 3, 2, 5);
-                            // Baterai "80" mepet pojok kanan x=92..114, y=3..8 luma 52
+                            // Battery "80" flush to top-right corner x=92..114, y=3..8 luma 52
                             ctx15.fillStyle = "rgb(52, 52, 54)";
                             ctx15.fillRect(92, 3, 22, 5);
-                            // Judul "Google Terjemahan" di x=36..84, y=14..21 luma 110
+                            // Title "Google Terjemahan" at x=36..84, y=14..21 luma 110
                             ctx15.fillStyle = "rgb(110, 110, 112)";
                             ctx15.fillRect(36, 14, 48, 7);
-                            ctx15.fillRect(100, 14, 12, 7); // profil
-                            // Teks "Masukkan teks" di x=8..58, y=28..38 luma 140
+                            ctx15.fillRect(100, 14, 12, 7); // profile
+                            // Text "Masukkan teks" at x=8..58, y=28..38 luma 140
                             ctx15.fillStyle = "rgb(140, 140, 142)";
                             ctx15.fillRect(8, 28, 50, 10);
-                            // Kotak input abu-abu gelap RGB(28,28,30) di y=45..160
+                            // Dark gray input box RGB(28,28,30) at y=45..160
                             ctx15.fillStyle = "rgb(28, 28, 30)";
                             ctx15.fillRect(0, 45, 120, 115);
-                            // Watermark "G/文" di tengah x=45..75, y=88..132 (luma ~75)
+                            // Watermark "G/文" centered x=45..75, y=88..132 (luma ~75)
                             ctx15.fillStyle = "rgb(75, 75, 78)";
                             ctx15.fillRect(45, 88, 30, 44);
-                            // AssistiveTouch floating di kanan x=94..114, y=118..142 (luma ~180)
+                            // AssistiveTouch floating on the right x=94..114, y=118..142 (luma ~180)
                             ctx15.fillStyle = "rgb(180, 180, 182)";
                             ctx15.fillRect(94, 118, 20, 24);
-                            // Tombol bahasa di y=165..185
+                            // Language buttons at y=165..185
                             ctx15.fillStyle = "rgb(38, 38, 42)";
                             ctx15.fillRect(14, 165, 40, 18);
                             ctx15.fillRect(66, 165, 40, 18);
-                            // 3 tombol lingkaran biru di y=194..224 (mikrofon pastel blue di tengah x=48..72 RGB(138,180,248))
+                            // 3 round blue buttons at y=194..224 (pastel blue microphone centered x=48..72 RGB(138,180,248))
                             ctx15.fillStyle = "rgb(100, 150, 220)";
                             ctx15.fillRect(14, 198, 24, 20);
                             ctx15.fillRect(82, 198, 24, 20);
                             ctx15.fillStyle = "rgb(138, 180, 248)";
                             ctx15.fillRect(48, 192, 24, 30);
-                            // Pita hitam bawah di y=230..248 RGB(12,12,14)
+                            // Bottom black strip at y=230..248 RGB(12,12,14)
                             ctx15.fillStyle = "rgb(12, 12, 14)";
                             ctx15.fillRect(0, 230, 120, 18);
-                            // Dimmed Home Bar abu-abu redup luma 62 di x=42..78, y=250..253
+                            // Dimmed gray Home Bar luma 62 at x=42..78, y=250..253
                             ctx15.fillStyle = "rgb(62, 62, 64)";
                             ctx15.fillRect(42, 250, 36, 4);
                             const info15 = mWin.analyzeFrameOrientation(f15);
 
-                            // Skenario 16A (BARU Tahap 85): TikTok Launch Splash Screen Hitam Pekat dengan Logo Tinggi & AssistiveTouch (01:12 - 01:14)
+                            // Scenario 16A (NEW Stage 85): TikTok Launch Splash Screen, solid black with tall logo & AssistiveTouch (01:12 - 01:14)
                             const f16a = document.createElement("canvas");
                             f16a.width = 120; f16a.height = 260;
                             const ctx16a = f16a.getContext("2d");
-                            ctx16a.fillStyle = "rgb(0, 0, 0)"; // 100% hitam pekat
+                            ctx16a.fillStyle = "rgb(0, 0, 0)"; // 100% solid black
                             ctx16a.fillRect(0, 0, 120, 260);
-                            // Logo TikTok mencapai y=85..165 di x=42..78
+                            // TikTok logo spans y=85..165 at x=42..78
                             ctx16a.fillStyle = "rgb(240, 240, 240)";
                             ctx16a.fillRect(42, 85, 36, 80);
                             ctx16a.fillStyle = "rgb(255, 0, 80)";
                             ctx16a.fillRect(46, 88, 8, 70);
                             ctx16a.fillStyle = "rgb(0, 240, 240)";
                             ctx16a.fillRect(66, 88, 8, 70);
-                            // AssistiveTouch floating di kanan
+                            // AssistiveTouch floating on the right
                             ctx16a.fillStyle = "rgb(180, 180, 182)";
                             ctx16a.fillRect(94, 118, 20, 24);
                             const info16a = mWin.analyzeFrameOrientation(f16a);
 
-                            // Skenario 16B (BARU Tahap 84): YouTube Portrait Dark Mode dengan Kartu Iklan/Komentar Putih Bawah (00:42)
+                            // Scenario 16B (NEW Stage 84): YouTube Portrait Dark Mode with white Ad/Comment card at the bottom (00:42)
                             const f16b = document.createElement("canvas");
                             f16b.width = 120; f16b.height = 260;
                             const ctx16b = f16b.getContext("2d");
-                            // Status bar atas hitam y=0..12
+                            // Black top status bar y=0..12
                             ctx16b.fillStyle = "rgb(10, 10, 12)";
                             ctx16b.fillRect(0, 0, 120, 13);
-                            // Mini player di y=14..82
+                            // Mini player at y=14..82
                             ctx16b.fillStyle = "rgb(40, 50, 60)";
                             ctx16b.fillRect(0, 14, 120, 68);
-                            // Bar judul gelap y=84..140
+                            // Dark title bar y=84..140
                             ctx16b.fillStyle = "rgb(18, 18, 20)";
                             ctx16b.fillRect(0, 84, 120, 56);
-                            // Kartu iklan putih terang UNIQLO luma=235 di y=145..226
+                            // Bright white UNIQLO ad card luma=235 at y=145..226
                             ctx16b.fillStyle = "rgb(235, 235, 235)";
                             ctx16b.fillRect(10, 145, 100, 81);
-                            // Bar tab bawah hitam y=230..248
+                            // Black bottom tab bar y=230..248
                             ctx16b.fillStyle = "rgb(12, 12, 14)";
                             ctx16b.fillRect(0, 230, 120, 30);
                             const info16b = mWin.analyzeFrameOrientation(f16b);
 
-                            // Skenario 17 (BARU Tahap 86): TikTok Panel Komentar OLED Dark Mode ("319 komentar" 00:38 - 01:07)
+                            // Scenario 17 (NEW Stage 86): TikTok OLED Dark Mode comment panel ("319 komentar" 00:38 - 01:07)
                             const f17 = document.createElement("canvas");
                             f17.width = 120; f17.height = 260;
                             const ctx17 = f17.getContext("2d");
-                            // Flank kiri hitam pekat x=0..34, y=0..74
+                            // Solid black left flank x=0..34, y=0..74
                             ctx17.fillStyle = "rgb(0, 0, 0)";
                             ctx17.fillRect(0, 0, 35, 75);
                             // Top rows y=2..14 receded sand luma=18
@@ -3081,7 +3081,7 @@ def _run_ui_self_test() -> int:
                             // Center mini-video y=16..68 bright waves/text luma=145
                             ctx17.fillStyle = "rgb(145, 145, 150)";
                             ctx17.fillRect(37, 16, 47, 53);
-                            // Flank kanan hitam pekat x=86..120, y=0..74
+                            // Solid black right flank x=86..120, y=0..74
                             ctx17.fillStyle = "rgb(0, 0, 0)";
                             ctx17.fillRect(86, 0, 34, 75);
                             // Header "319 komentar" at y=76..90
@@ -3104,28 +3104,28 @@ def _run_ui_self_test() -> int:
                             ctx17.fillRect(0, 248, 120, 12);
                             const info17 = mWin.analyzeFrameOrientation(f17);
 
-                            // Skenario 18 (BARU Tahap 85): TikTok Video Beranda Gelap avgLuma < 25 (01:14 - 01:21)
+                            // Scenario 18 (NEW Stage 85): Dark TikTok home video avgLuma < 25 (01:14 - 01:21)
                             const f18 = document.createElement("canvas");
                             f18.width = 120; f18.height = 260;
                             const ctx18 = f18.getContext("2d");
                             ctx18.fillStyle = "rgb(16, 16, 18)"; // avgLuma ~20
                             ctx18.fillRect(0, 0, 120, 260);
-                            // Dynamic Island & clock "08.17" di header atas
+                            // Dynamic Island & clock "08.17" in the top header
                             ctx18.fillStyle = "rgb(0, 0, 0)";
                             ctx18.fillRect(46, 0, 29, 10);
                             ctx18.fillStyle = "rgb(240, 240, 240)";
                             for (let cx = 14; cx <= 32; cx += 3) ctx18.fillRect(cx, 4, 2, 5);
-                            // Bottom Nav Bar dengan tombol [+] putih di tengah
+                            // Bottom Nav Bar with a white [+] button in the center
                             ctx18.fillStyle = "rgb(8, 8, 10)";
                             ctx18.fillRect(0, 228, 120, 32);
                             ctx18.fillStyle = "rgb(245, 245, 245)";
                             ctx18.fillRect(54, 235, 12, 10);
-                            // AssistiveTouch floating di kanan
+                            // AssistiveTouch floating on the right
                             ctx18.fillStyle = "rgb(180, 180, 182)";
                             ctx18.fillRect(94, 120, 20, 24);
                             const info18 = mWin.analyzeFrameOrientation(f18);
 
-                            // Skenario 19 (BARU Tahap 86): YouTube Loading Skeleton Screen (detik 01:27)
+                            // Scenario 19 (NEW Stage 86): YouTube Loading Skeleton Screen (at 01:27)
                             const f19 = document.createElement("canvas");
                             f19.width = 120; f19.height = 260;
                             const ctx19 = f19.getContext("2d");
@@ -3149,7 +3149,7 @@ def _run_ui_self_test() -> int:
                             ctx19.fillRect(94, 120, 20, 24);
                             const info19 = mWin.analyzeFrameOrientation(f19);
 
-                            // Skenario 20 (BARU Tahap 86): YouTube Fullscreen 16:9 Podcast + AssistiveTouch in Bottom Pillarbox (detik 01:55 - 02:07)
+                            // Scenario 20 (NEW Stage 86): YouTube Fullscreen 16:9 Podcast + AssistiveTouch in Bottom Pillarbox (at 01:55 - 02:07)
                             const f20 = document.createElement("canvas");
                             f20.width = 120; f20.height = 260;
                             const ctx20 = f20.getContext("2d");
@@ -3175,7 +3175,7 @@ def _run_ui_self_test() -> int:
                             ctx20.fillRect(52, 236, 17, 17);
                             const info20 = mWin.analyzeFrameOrientation(f20);
 
-                            // Skenario 21 (BARU Tahap 87): TikTok Comments "276 komentar" dengan Dark Streamer Room & AssistiveTouch (00:38 - 01:02)
+                            // Scenario 21 (NEW Stage 87): TikTok Comments "276 komentar" with Dark Streamer Room & AssistiveTouch (00:38 - 01:02)
                             const f21 = document.createElement("canvas");
                             f21.width = 120; f21.height = 260;
                             const ctx21 = f21.getContext("2d");
@@ -3214,7 +3214,7 @@ def _run_ui_self_test() -> int:
                             ctx21.fillRect(0, 248, 120, 12);
                             const info21 = mWin.analyzeFrameOrientation(f21);
 
-                            // Skenario 22 (BARU Tahap 87): YouTube Portrait Ad "BLOOMING SOCIALLY" / Hostinger Video + Dark Card (01:16 - 01:18)
+                            // Scenario 22 (NEW Stage 87): YouTube Portrait Ad "BLOOMING SOCIALLY" / Hostinger Video + Dark Card (01:16 - 01:18)
                             const f22 = document.createElement("canvas");
                             f22.width = 120; f22.height = 260;
                             const ctx22 = f22.getContext("2d");
@@ -3245,7 +3245,7 @@ def _run_ui_self_test() -> int:
                             ctx22.fillRect(94, 160, 20, 24);
                             const info22 = mWin.analyzeFrameOrientation(f22);
 
-                            // Skenario 23A (BARU Tahap 87): YouTube Fullscreen 16:9 Podcast + AssistiveTouch in Block 3..4 (detik 01:25 - 01:30)
+                            // Scenario 23A (NEW Stage 87): YouTube Fullscreen 16:9 Podcast + AssistiveTouch in Block 3..4 (at 01:25 - 01:30)
                             const f23a = document.createElement("canvas");
                             f23a.width = 120; f23a.height = 260;
                             const ctx23a = f23a.getContext("2d");
@@ -3269,7 +3269,7 @@ def _run_ui_self_test() -> int:
                             ctx23a.fillRect(64, 236, 18, 16);
                             const info23a = mWin.analyzeFrameOrientation(f23a);
 
-                            // Skenario 23B (BARU Tahap 87): YouTube Fullscreen Bright Scene (Mac Mini Gray "GAUSAH", detik 01:35)
+                            // Scenario 23B (NEW Stage 87): YouTube Fullscreen Bright Scene (Mac Mini Gray "GAUSAH", at 01:35)
                             const f23b = document.createElement("canvas");
                             f23b.width = 120; f23b.height = 260;
                             const ctx23b = f23b.getContext("2d");
@@ -3290,7 +3290,7 @@ def _run_ui_self_test() -> int:
                             ctx23b.fillRect(64, 236, 18, 16);
                             const info23b = mWin.analyzeFrameOrientation(f23b);
 
-                            // Skenario 23C (BARU Tahap 87): YouTube Fullscreen White Web Browser (detik 01:43)
+                            // Scenario 23C (NEW Stage 87): YouTube Fullscreen White Web Browser (at 01:43)
                             const f23c = document.createElement("canvas");
                             f23c.width = 120; f23c.height = 260;
                             const ctx23c = f23c.getContext("2d");
@@ -3313,7 +3313,7 @@ def _run_ui_self_test() -> int:
                             ctx23c.fillRect(64, 236, 18, 16);
                             const info23c = mWin.analyzeFrameOrientation(f23c);
 
-                            // Skenario 24A (BARU Tahap 88): Iklan Hijau Indodana dengan Kapsul Jam Biru iPhone 11 Pro Max Notch (Detik 01:00)
+                            // Scenario 24A (NEW Stage 88): Green Indodana ad with blue clock pill on iPhone 11 Pro Max Notch (at 01:00)
                             const f24a = document.createElement("canvas");
                             f24a.width = 120; f24a.height = 260;
                             const ctx24a = f24a.getContext("2d");
@@ -3338,7 +3338,7 @@ def _run_ui_self_test() -> int:
                             ctx24a.fillRect(0, 13, 120, 247);
                             const info24a = mWin.analyzeFrameOrientation(f24a);
 
-                            // Skenario 24B (BARU Tahap 88): Video TikTok dengan Kapsul Jam Biru iPhone 11 Pro Max Notch ("00.41" Detik 01:56)
+                            // Scenario 24B (NEW Stage 88): TikTok video with blue clock pill on iPhone 11 Pro Max Notch ("00.41" at 01:56)
                             const f24b = document.createElement("canvas");
                             f24b.width = 120; f24b.height = 260;
                             const ctx24b = f24b.getContext("2d");
@@ -3355,7 +3355,7 @@ def _run_ui_self_test() -> int:
                             ctx24b.fillRect(102, 4, 10, 5);
                             const info24b = mWin.analyzeFrameOrientation(f24b);
 
-                            // Skenario 25 (BARU Tahap 88): YouTube Fullscreen "HERMES AGENT" Dark Studio Flanks with Center Presenter (Detik 00:27)
+                            // Scenario 25 (NEW Stage 88): YouTube Fullscreen "HERMES AGENT" Dark Studio Flanks with Center Presenter (at 00:27)
                             const f25 = document.createElement("canvas");
                             f25.width = 120; f25.height = 260;
                             const ctx25 = f25.getContext("2d");
@@ -3379,7 +3379,7 @@ def _run_ui_self_test() -> int:
                             ctx25.fillRect(35, 75, 50, 60);
                             const info25 = mWin.analyzeFrameOrientation(f25);
 
-                            // Skenario 26 (BARU Tahap 88): YouTube Fullscreen "PASANG AI AGENT" Asymmetric Bright Left Flank & Dark Right Studio (Detik 01:16)
+                            // Scenario 26 (NEW Stage 88): YouTube Fullscreen "PASANG AI AGENT" Asymmetric Bright Left Flank & Dark Right Studio (at 01:16)
                             const f26 = document.createElement("canvas");
                             f26.width = 120; f26.height = 260;
                             const ctx26 = f26.getContext("2d");
@@ -3400,7 +3400,7 @@ def _run_ui_self_test() -> int:
                             ctx26.fillRect(1, 90, 3, 80);
                             const info26 = mWin.analyzeFrameOrientation(f26);
 
-                            // Skenario 27A (BARU Tahap 89): YouTube Fullscreen "VEDA MASTER CLASS" Dark Slide + Watermark "R" & AssistiveTouch (Detik 01:49 - 02:16)
+                            // Scenario 27A (NEW Stage 89): YouTube Fullscreen "VEDA MASTER CLASS" Dark Slide + Watermark "R" & AssistiveTouch (at 01:49 - 02:16)
                             const f27a = document.createElement("canvas");
                             f27a.width = 120; f27a.height = 260;
                             const ctx27a = f27a.getContext("2d");
@@ -3426,7 +3426,7 @@ def _run_ui_self_test() -> int:
                             ctx27a.fillRect(1, 90, 3, 80);
                             const info27a = mWin.analyzeFrameOrientation(f27a);
 
-                            // Skenario 27B (BARU Tahap 89): YouTube Fullscreen "VEDA MASTER CLASS" White Slide + AssistiveTouch (Detik 02:08)
+                            // Scenario 27B (NEW Stage 89): YouTube Fullscreen "VEDA MASTER CLASS" White Slide + AssistiveTouch (at 02:08)
                             const f27b = document.createElement("canvas");
                             f27b.width = 120; f27b.height = 260;
                             const ctx27b = f27b.getContext("2d");
@@ -3445,7 +3445,7 @@ def _run_ui_self_test() -> int:
                             ctx27b.fillRect(1, 90, 3, 80);
                             const info27b = mWin.analyzeFrameOrientation(f27b);
 
-                            // Skenario 28A (BARU Tahap 89): YouTube Fullscreen "PASANG AI AGENT" Dark Jacket & Light Desk (Detik 02:30)
+                            // Scenario 28A (NEW Stage 89): YouTube Fullscreen "PASANG AI AGENT" Dark Jacket & Light Desk (at 02:30)
                             const f28a = document.createElement("canvas");
                             f28a.width = 120; f28a.height = 260;
                             const ctx28a = f28a.getContext("2d");
@@ -3465,7 +3465,7 @@ def _run_ui_self_test() -> int:
                             ctx28a.fillRect(1, 90, 3, 80);
                             const info28a = mWin.analyzeFrameOrientation(f28a);
 
-                            // Skenario 28B (BARU Tahap 89): YouTube Fullscreen "Chapter 1: Pengenalan AI Agent" White Slide in Studio (Detik 02:44)
+                            // Scenario 28B (NEW Stage 89): YouTube Fullscreen "Chapter 1: Pengenalan AI Agent" White Slide in Studio (at 02:44)
                             const f28b = document.createElement("canvas");
                             f28b.width = 120; f28b.height = 260;
                             const ctx28b = f28b.getContext("2d");
@@ -3484,7 +3484,7 @@ def _run_ui_self_test() -> int:
                             ctx28b.fillRect(1, 90, 3, 80);
                             const info28b = mWin.analyzeFrameOrientation(f28b);
 
-                            // Skenario 29A (BARU Tahap 90): YouTube Fullscreen Ferry Irwandi (OSD ON + Red Scrub Bar) (Detik 00:28 & 00:50)
+                            // Scenario 29A (NEW Stage 90): YouTube Fullscreen Ferry Irwandi (OSD ON + Red Scrub Bar) (at 00:28 & 00:50)
                             const f29a = document.createElement("canvas");
                             f29a.width = 120; f29a.height = 260;
                             const ctx29a = f29a.getContext("2d");
@@ -3506,7 +3506,7 @@ def _run_ui_self_test() -> int:
                             ctx29a.fillRect(26, 16, 4, 214);
                             const info29a = mWin.analyzeFrameOrientation(f29a);
 
-                            // Skenario 29B (BARU Tahap 90): YouTube Fullscreen Ferry Irwandi Playing in Landscape (OSD & Home Bar faded away) (Detik 00:30 - 00:43 & 00:52 - 00:55)
+                            // Scenario 29B (NEW Stage 90): YouTube Fullscreen Ferry Irwandi Playing in Landscape (OSD & Home Bar faded away) (at 00:30 - 00:43 & 00:52 - 00:55)
                             const f29b = document.createElement("canvas");
                             f29b.width = 120; f29b.height = 260;
                             const ctx29b = f29b.getContext("2d");
@@ -3527,7 +3527,7 @@ def _run_ui_self_test() -> int:
                             if (mWin.window) mWin.window.currentRotation = 270;
                             const info29b = mWin.analyzeFrameOrientation(f29b, 270);
 
-                            // Skenario 30A (BARU Tahap 90): Zoom-to-Fill "LAUNCHING KAMPUS MALAKA" (OSD ON, No Pillarbox, No Home Bar) (Detik 00:08 - 00:12)
+                            // Scenario 30A (NEW Stage 90): Zoom-to-Fill "LAUNCHING KAMPUS MALAKA" (OSD ON, No Pillarbox, No Home Bar) (at 00:08 - 00:12)
                             const f30a = document.createElement("canvas");
                             f30a.width = 120; f30a.height = 260;
                             const ctx30a = f30a.getContext("2d");
@@ -3541,7 +3541,7 @@ def _run_ui_self_test() -> int:
                             ctx30a.fillRect(50, 232, 20, 18);
                             const info30a = mWin.analyzeFrameOrientation(f30a, 270);
 
-                            // Skenario 30B (BARU Tahap 90): Minimize to YouTube Portrait Watch Page (Detik 00:25)
+                            // Scenario 30B (NEW Stage 90): Minimize to YouTube Portrait Watch Page (at 00:25)
                             const f30b = document.createElement("canvas");
                             f30b.width = 120; f30b.height = 260;
                             const ctx30b = f30b.getContext("2d");
@@ -3561,7 +3561,7 @@ def _run_ui_self_test() -> int:
                             ctx30b.fillRect(0, 135, 120, 101);
                             const info30b = mWin.analyzeFrameOrientation(f30b, 270);
 
-                            // Skenario 30C (BARU Tahap 90): iOS Home Screen with PiP (Detik 00:45)
+                            // Scenario 30C (NEW Stage 90): iOS Home Screen with PiP (at 00:45)
                             const f30c = document.createElement("canvas");
                             f30c.width = 120; f30c.height = 260;
                             const ctx30c = f30c.getContext("2d");
@@ -3585,34 +3585,34 @@ def _run_ui_self_test() -> int:
                             ctx30c.fillRect(75, 210, 18, 25);
                             const info30c = mWin.analyzeFrameOrientation(f30c, 270);
 
-                            // Skenario 31 (BARU Tahap 92): eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen (01:06 - 01:23 di iPhone 17 Pro)
+                            // Scenario 31 (NEW Stage 92): eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen (01:06 - 01:23 on iPhone 17 Pro)
                             const f31 = document.createElement("canvas");
                             f31.width = 120; f31.height = 260;
                             const ctx31 = f31.getContext("2d");
                             ctx31.fillStyle = "rgb(14, 18, 52)"; // Dark navy base
                             ctx31.fillRect(0, 0, 120, 260);
 
-                            // Pil hitam Dynamic Island di tengah atas (x=46..74, y=4..9, RGB 0,0,0)
+                            // Black Dynamic Island pill at top center (x=46..74, y=4..9, RGB 0,0,0)
                             ctx31.fillStyle = "rgb(0, 0, 0)";
                             ctx31.fillRect(46, 4, 29, 6);
 
-                            // Pojok kiri atas (x=4..32, y=2..11): lingkaran neon biru/cyan RGB(0, 180, 255) + cincin putih RGB(240, 250, 255)
+                            // Top-left corner (x=4..32, y=2..11): neon blue/cyan circle RGB(0, 180, 255) + white ring RGB(240, 250, 255)
                             ctx31.fillStyle = "rgb(0, 180, 255)";
                             ctx31.fillRect(4, 2, 29, 10);
                             ctx31.fillStyle = "rgb(240, 250, 255)";
                             ctx31.fillRect(10, 4, 16, 5);
 
-                            // x=4..28, y=12..25: lingkaran hitam RGB(10, 12, 24)
+                            // x=4..28, y=12..25: black circle RGB(10, 12, 24)
                             ctx31.fillStyle = "rgb(10, 12, 24)";
                             ctx31.fillRect(4, 12, 25, 14);
 
-                            // Pojok kanan atas (x=78..116, y=2..12): grafis neon cyan & biru tua RGB(0, 210, 255) / RGB(12, 20, 65)
+                            // Top-right corner (x=78..116, y=2..12): neon cyan & navy graphics RGB(0, 210, 255) / RGB(12, 20, 65)
                             for (let x = 78; x <= 116; x++) {
                                 ctx31.fillStyle = (x % 2 === 0) ? "rgb(0, 210, 255)" : "rgb(12, 20, 65)";
                                 ctx31.fillRect(x, 2, 1, 11);
                             }
 
-                            // Sepertiga atas (y=14..88): sosok Lamine Yamal dengan neon cyan (0,225,255), kuning (255,230,0), magenta (255,0,180)
+                            // Top third (y=14..88): Lamine Yamal figure with neon cyan (0,225,255), yellow (255,230,0), magenta (255,0,180)
                             for (let y = 14; y <= 88; y++) {
                                 for (let x = 8; x <= 112; x += 3) {
                                     ctx31.fillStyle = "rgb(0, 225, 255)";
@@ -3624,18 +3624,18 @@ def _run_ui_self_test() -> int:
                                 }
                             }
 
-                            // Pita tengah (y=92..145): sabuk biru tua gelap RGB(14, 18, 52) dengan logo kuning/putih eFOOTBALL 2027 di x=36..84, y=102..138
+                            // Middle strip (y=92..145): dark navy belt RGB(14, 18, 52) with yellow/white eFOOTBALL 2027 logo at x=36..84, y=102..138
                             ctx31.fillStyle = "rgb(14, 18, 52)";
                             ctx31.fillRect(0, 92, 120, 54);
                             for (let y = 102; y <= 138; y += 4) {
                                 ctx31.fillStyle = "rgb(255, 235, 60)";
                                 ctx31.fillRect(36, y, 49, 2);
                             }
-                            // Spinner lingkaran putih loading di x=52..68, y=118..134
+                            // White loading spinner circle at x=52..68, y=118..134
                             ctx31.fillStyle = "rgb(255, 255, 255)";
                             ctx31.fillRect(52, 118, 17, 17);
 
-                            // Sepertiga bawah (y=150..248): sosok Lionel Messi dengan seragam pink/magenta (245, 20, 190), ungu (140, 30, 255), cyan (0, 215, 255)
+                            // Bottom third (y=150..248): Lionel Messi figure in pink/magenta (245, 20, 190), purple (140, 30, 255), cyan (0, 215, 255) kit
                             for (let y = 150; y <= 248; y++) {
                                 for (let x = 8; x <= 112; x += 3) {
                                     ctx31.fillStyle = "rgb(245, 20, 190)";
@@ -3646,102 +3646,102 @@ def _run_ui_self_test() -> int:
                                     ctx31.fillRect(x + 2, y, 1, 1);
                                 }
                             }
-                            // Kotak teks hak cipta di kiri bawah (x=10..38, y=158..228)
+                            // Copyright text box at bottom-left (x=10..38, y=158..228)
                             ctx31.fillStyle = "rgb(200, 200, 210)";
                             ctx31.fillRect(10, 158, 29, 71);
-                            // Tombol putih [ i ] di kanan bawah (x=10..26, y=232..246)
+                            // White [ i ] button at bottom-right (x=10..26, y=232..246)
                             ctx31.fillStyle = "rgb(245, 245, 250)";
                             ctx31.fillRect(10, 232, 17, 15);
 
-                            // Evaluasi optRotation = 0 (baru masuk dari Portrait)
+                            // Evaluate optRotation = 0 (just entered from Portrait)
                             const info31_at0 = mWin.analyzeFrameOrientation(f31, 0);
 
-                            // Evaluasi optRotation = 270 (sudah di Horizontal)
+                            // Evaluate optRotation = 270 (already Horizontal)
                             const info31_at270 = mWin.analyzeFrameOrientation(f31, 270);
 
-                            // Skenario 32A (BARU Tahap 93): iPhone 17 Pro Real Home Screen User (00:03 - 00:09, 00:26, 00:38, 01:23, 01:31)
+                            // Scenario 32A (NEW Stage 93): iPhone 17 Pro Real Home Screen User (00:03 - 00:09, 00:26, 00:38, 01:23, 01:31)
                             const f32a = document.createElement("canvas");
                             f32a.width = 120; f32a.height = 260;
                             const ctx32a = f32a.getContext("2d");
-                            // Background kabut abu-abu kehijauan di atas (y=0..91): bgLumaLeft ~ 152, leftFlankAvgSat ~ 14
+                            // Greenish-gray mist background at the top (y=0..91): bgLumaLeft ~ 152, leftFlankAvgSat ~ 14
                             ctx32a.fillStyle = "rgb(150, 155, 150)";
                             ctx32a.fillRect(0, 0, 120, 92);
 
-                            // Pil hitam Dynamic Island di tengah atas (x=46..74, y=4..9, islandAvgLuma = 0 < 24)
+                            // Black Dynamic Island pill at top center (x=46..74, y=4..9, islandAvgLuma = 0 < 24)
                             ctx32a.fillStyle = "rgb(0, 0, 0)";
                             ctx32a.fillRect(46, 4, 29, 6);
 
-                            // Angka jam putih "15.16" di x=10..36, y=3..9 (leftClockMaxLuma = 245, contrast = 95 >= 32, edgeCountLeft >= 3)
+                            // White clock digits "15.16" at x=10..36, y=3..9 (leftClockMaxLuma = 245, contrast = 95 >= 32, edgeCountLeft >= 3)
                             ctx32a.fillStyle = "rgb(245, 245, 245)";
                             for (let cx = 10; cx <= 34; cx += 4) {
                                 ctx32a.fillRect(cx, 3, 2, 7);
                             }
 
-                            // Ikon sinyal/Wi-Fi & Baterai hijau "79" di x=80..116, y=2..9 (rightStatusMaxLuma - min >= 24, edgeCountRight >= 3)
+                            // Signal/Wi-Fi icons & green Battery "79" at x=80..116, y=2..9 (rightStatusMaxLuma - min >= 24, edgeCountRight >= 3)
                             ctx32a.fillStyle = "rgb(52, 199, 89)";
                             ctx32a.fillRect(88, 3, 18, 6);
                             ctx32a.fillStyle = "rgb(245, 245, 245)";
                             ctx32a.fillRect(94, 4, 6, 4);
 
-                            // 16 Ikon aplikasi warna-warni di sepertiga atas (y=25..88, upperPosterNeonPixels >= 32)
+                            // 16 colorful app icons in the top third (y=25..88, upperPosterNeonPixels >= 32)
                             for (let iy = 25; iy <= 76; iy += 17) {
                                 for (let ix = 12; ix <= 96; ix += 26) {
                                     ctx32a.fillStyle = "rgb(0, 190, 255)";
                                     ctx32a.fillRect(ix, iy, 18, 13);
                                 }
                             }
-                            // Badge merah notifikasi (misal "70" di ikon Photos pada iy=25)
+                            // Red notification badge (e.g. "70" on the Photos icon at iy=25)
                             ctx32a.fillStyle = "rgb(235, 45, 45)";
                             ctx32a.fillRect(24, 25, 8, 8);
 
-                            // Wallpaper hutan gelap di tengah (y=92..145, RGB 18, 28, 22 -> luma <= 38, g >= b -> navyBeltRatio < 0.10)
+                            // Dark forest wallpaper in the center (y=92..145, RGB 18, 28, 22 -> luma <= 38, g >= b -> navyBeltRatio < 0.10)
                             ctx32a.fillStyle = "rgb(18, 28, 22)";
                             ctx32a.fillRect(0, 92, 120, 54);
 
-                            // 4 Ikon Dock & Platter Dock iOS di y=155..246 (Phone, Safari, Messages, WhatsApp)
+                            // 4 Dock icons & iOS Dock platter at y=155..246 (Phone, Safari, Messages, WhatsApp)
                             ctx32a.fillStyle = "rgb(65, 80, 70)";
                             ctx32a.fillRect(8, 212, 104, 38);
                             for (let ix = 14; ix <= 92; ix += 26) {
                                 ctx32a.fillStyle = "rgb(52, 199, 89)"; // WhatsApp / Phone green
                                 ctx32a.fillRect(ix, 216, 18, 18);
                             }
-                            // Badge notifikasi merah "15.161", "1.894", "290" di Dock (RGB 235, 45, 45 -> B=45 < 80, lowerTruePinkPurplePixels = 0)
+                            // Red notification badges "15.161", "1.894", "290" on the Dock (RGB 235, 45, 45 -> B=45 < 80, lowerTruePinkPurplePixels = 0)
                             ctx32a.fillStyle = "rgb(235, 45, 45)";
                             ctx32a.fillRect(26, 212, 10, 8);
                             ctx32a.fillRect(52, 212, 10, 8);
                             ctx32a.fillRect(78, 212, 10, 8);
-                            // Baris ikon di y=155..205
+                            // Icon row at y=155..205
                             for (let ix = 14; ix <= 92; ix += 26) {
                                 ctx32a.fillStyle = "rgb(255, 149, 0)"; // Orange icon
                                 ctx32a.fillRect(ix, 160, 18, 18);
                             }
                             const info32a = mWin.analyzeFrameOrientation(f32a, 0);
 
-                            // Skenario 32B (BARU Tahap 93): iPhone 17 Pro Open Folder "Social" (00:16 & 00:24 -> 00:25)
+                            // Scenario 32B (NEW Stage 93): iPhone 17 Pro Open Folder "Social" (00:16 & 00:24 -> 00:25)
                             const f32b = document.createElement("canvas");
                             f32b.width = 120; f32b.height = 260;
                             const ctx32b = f32b.getContext("2d");
-                            // Frosted blur wallpaper latar: topBlurAvgLuma = 62, botBlurAvgLuma = 58, sat = 4
+                            // Frosted blur wallpaper background: topBlurAvgLuma = 62, botBlurAvgLuma = 58, sat = 4
                             ctx32b.fillStyle = "rgb(62, 60, 64)";
                             ctx32b.fillRect(0, 0, 120, 260);
 
-                            // Pil hitam Dynamic Island di tengah atas (x=46..74, y=4..9, islandAvgLuma = 0 < 24)
+                            // Black Dynamic Island pill at top center (x=46..74, y=4..9, islandAvgLuma = 0 < 24)
                             ctx32b.fillStyle = "rgb(0, 0, 0)";
                             ctx32b.fillRect(46, 4, 29, 6);
 
-                            // Blur bawah y=198..238
+                            // Bottom blur y=198..238
                             ctx32b.fillStyle = "rgb(58, 56, 60)";
                             ctx32b.fillRect(0, 198, 120, 42);
 
-                            // Kotak folder rounded platter di tengah (x=16..104, y=60..190, RGB 80, 80, 85)
+                            // Rounded folder platter box in the center (x=16..104, y=60..190, RGB 80, 80, 85)
                             ctx32b.fillStyle = "rgb(80, 80, 85)";
                             ctx32b.fillRect(16, 60, 88, 130);
 
-                            // Judul folder "Social" di y=64..70
+                            // Folder title "Social" at y=64..70
                             ctx32b.fillStyle = "rgb(240, 240, 240)";
                             ctx32b.fillRect(40, 64, 40, 6);
 
-                            // 8 Ikon aplikasi di dalam folder dengan kontras ikon tajam (folderCenterMax - min >= 55)
+                            // 8 app icons inside the folder with sharp icon contrast (folderCenterMax - min >= 55)
                             for (let iy = 76; iy <= 140; iy += 32) {
                                 for (let ix = 24; ix <= 80; ix += 28) {
                                     ctx32b.fillStyle = "rgb(0, 122, 255)";
@@ -3752,33 +3752,33 @@ def _run_ui_self_test() -> int:
                             }
                             const info32b = mWin.analyzeFrameOrientation(f32b, 0);
 
-                            // Skenario 108 Sub-Test 2A: Home Screen iPhone 11 Pro Max TANPA Kapsul Ungu, Jam Putih Polos 01.47 di Atas Wallpaper Foto Terang + Dinding Putih di Kiri
+                            // Scenario 108 Sub-Test 2A: iPhone 11 Pro Max Home Screen WITHOUT Purple Pill, Plain White Clock 01.47 over a Bright Photo Wallpaper + White Wall on the Left
                             const f108_2a = document.createElement("canvas");
                             f108_2a.width = 120; f108_2a.height = 260;
                             const ctx108_2a = f108_2a.getContext("2d");
                             ctx108_2a.fillStyle = "rgb(155, 150, 145)";
                             ctx108_2a.fillRect(0, 0, 120, 260);
-                            // Dinding putih lebar di kiri (x=1..12, y=80..170 -> contrast to inner x=8..13 is 0 < 32)
+                            // Wide white wall on the left (x=1..12, y=80..170 -> contrast to inner x=8..13 is 0 < 32)
                             ctx108_2a.fillStyle = "rgb(158, 152, 148)";
                             ctx108_2a.fillRect(0, 80, 12, 100);
-                            // Jam putih polos 01.47 di x=6..35, y=3..9 (luma=245 vs bg=152 -> contrast 93 >= 22)
+                            // Plain white clock 01.47 at x=6..35, y=3..9 (luma=245 vs bg=152 -> contrast 93 >= 22)
                             ctx108_2a.fillStyle = "rgb(245, 245, 245)";
                             for (let cx of [8, 14, 20, 26, 30]) {
                                 ctx108_2a.fillRect(cx, 4, 2, 5);
                             }
-                            // Ikon sinyal / WiFi / baterai di kanan (x=84..115, y=3..9)
+                            // Signal / WiFi / battery icons on the right (x=84..115, y=3..9)
                             ctx108_2a.fillRect(88, 4, 3, 5);
                             ctx108_2a.fillRect(96, 4, 3, 5);
                             ctx108_2a.fillRect(104, 4, 6, 5);
-                            // Ikon aplikasi baris pertama di y=14..24
+                            // First row of app icons at y=14..24
                             ctx108_2a.fillStyle = "rgb(52, 199, 89)";
                             ctx108_2a.fillRect(14, 15, 18, 9);
                             ctx108_2a.fillStyle = "rgb(235, 45, 45)";
                             ctx108_2a.fillRect(28, 13, 8, 8);
-                            // Jaket navy di tengah
+                            // Navy jacket in the center
                             ctx108_2a.fillStyle = "rgb(25, 35, 65)";
                             ctx108_2a.fillRect(25, 95, 70, 45);
-                            // Dock bawah
+                            // Bottom dock
                             ctx108_2a.fillStyle = "rgb(140, 135, 130)";
                             ctx108_2a.fillRect(8, 212, 104, 38);
                             ctx108_2a.fillStyle = "rgb(52, 199, 89)";
@@ -3787,47 +3787,47 @@ def _run_ui_self_test() -> int:
                             ctx108_2a.fillRect(26, 212, 10, 8);
                             const info108_2a = mWin.analyzeFrameOrientation(f108_2a, 0);
 
-                            // Skenario 108 Sub-Test 2B: Auto-Return dari Landscape 270 ke Portrait 0 Saat Buka Folder Social & Instagram Dark Mode
+                            // Scenario 108 Sub-Test 2B: Auto-Return from Landscape 270 to Portrait 0 When Opening the Social Folder & Instagram Dark Mode
                             const info108_2b_folder = mWin.analyzeFrameOrientation(f32b, 270);
                             const f108_2b_ig = document.createElement("canvas");
                             f108_2b_ig.width = 120; f108_2b_ig.height = 260;
                             const ctx108_2b_ig = f108_2b_ig.getContext("2d");
                             ctx108_2b_ig.fillStyle = "rgb(12, 12, 12)";
                             ctx108_2b_ig.fillRect(0, 0, 120, 260);
-                            // Jam putih polos
+                            // Plain white clock
                             ctx108_2b_ig.fillStyle = "rgb(240, 240, 240)";
                             for (let cx of [8, 14, 20, 26, 30]) {
                                 ctx108_2b_ig.fillRect(cx, 4, 2, 5);
                             }
                             ctx108_2b_ig.fillRect(88, 4, 3, 5); ctx108_2b_ig.fillRect(104, 4, 6, 5);
-                            // Logo Instagram di y=12..26, x=6..48
+                            // Instagram logo at y=12..26, x=6..48
                             ctx108_2b_ig.fillRect(8, 16, 36, 6);
-                            // Post photo di tengah
+                            // Post photo in the center
                             ctx108_2b_ig.fillStyle = "rgb(40, 50, 60)";
                             ctx108_2b_ig.fillRect(0, 35, 120, 185);
-                            // Bottom Nav Bar hitam seragam di y=232..255
+                            // Uniform black Bottom Nav Bar at y=232..255
                             ctx108_2b_ig.fillStyle = "rgb(10, 10, 10)";
                             ctx108_2b_ig.fillRect(0, 232, 120, 28);
-                            // 5 Ikon nav putih di y=235..246
+                            // 5 white nav icons at y=235..246
                             ctx108_2b_ig.fillStyle = "rgb(240, 240, 240)";
                             for (let bx of [16, 38, 60, 82, 104]) {
                                 ctx108_2b_ig.fillRect(bx - 3, 238, 6, 6);
                             }
-                            // Home Bar putih
+                            // White Home Bar
                             ctx108_2b_ig.fillRect(42, 250, 36, 3);
                             const info108_2b_ig = mWin.analyzeFrameOrientation(f108_2b_ig, 270);
 
-                            // Skenario 108 Sub-Test 2C: YouTube Portrait Watch Page dengan Iklan Warna-Warni MORE ACCESS TO GEMINI di Atas Kartu Putih
+                            // Scenario 108 Sub-Test 2C: YouTube Portrait Watch Page with a Colorful MORE ACCESS TO GEMINI Ad Above a White Card
                             const f108_2c = document.createElement("canvas");
                             f108_2c.width = 120; f108_2c.height = 260;
                             const ctx108_2c = f108_2c.getContext("2d");
-                            // Status bar hitam
+                            // Black status bar
                             ctx108_2c.fillStyle = "rgb(5, 5, 5)";
                             ctx108_2c.fillRect(0, 0, 120, 12);
                             ctx108_2c.fillStyle = "rgb(245, 245, 245)";
                             for (let cx of [8, 14, 20, 26, 30]) ctx108_2c.fillRect(cx, 4, 2, 5);
                             ctx108_2c.fillRect(88, 4, 3, 5); ctx108_2c.fillRect(104, 4, 6, 5);
-                            // Top Video Player y=14..84 (warna-warni)
+                            // Top Video Player y=14..84 (colorful)
                             ctx108_2c.fillStyle = "rgb(30, 80, 180)";
                             ctx108_2c.fillRect(0, 14, 120, 70);
                             ctx108_2c.fillStyle = "rgb(52, 199, 89)";
@@ -3836,7 +3836,7 @@ def _run_ui_self_test() -> int:
                             ctx108_2c.fillRect(60, 25, 40, 12);
                             ctx108_2c.fillStyle = "rgb(0, 190, 255)";
                             ctx108_2c.fillRect(15, 45, 80, 15);
-                            // Mid Divider Band gelap y=88..134
+                            // Dark Mid Divider Band y=88..134
                             ctx108_2c.fillStyle = "rgb(15, 15, 18)";
                             ctx108_2c.fillRect(0, 85, 120, 50);
                             ctx108_2c.fillStyle = "rgb(160, 160, 160)";
@@ -3851,7 +3851,7 @@ def _run_ui_self_test() -> int:
                             ctx108_2c.fillRect(42, 250, 36, 3);
                             const info108_2c = mWin.analyzeFrameOrientation(f108_2c, 0);
 
-                            // Skenario 108 Sub-Test 2D: YouTube Fullscreen Landscape Adegan Host Berbaju Hitam di Studio Gelap + Meja Kayu
+                            // Scenario 108 Sub-Test 2D: YouTube Fullscreen Landscape Scene with a Host in Black in a Dark Studio + Wooden Desk
                             const f108_2d = document.createElement("canvas");
                             f108_2d.width = 120; f108_2d.height = 260;
                             const ctx108_2d = f108_2d.getContext("2d");
@@ -3859,24 +3859,24 @@ def _run_ui_self_test() -> int:
                             ctx108_2d.fillStyle = "rgb(0, 0, 0)";
                             ctx108_2d.fillRect(0, 0, 120, 12);
                             ctx108_2d.fillRect(0, 242, 120, 18);
-                            // Studio gelap y=14..58
+                            // Dark studio y=14..58
                             ctx108_2d.fillStyle = "rgb(20, 20, 24)";
                             ctx108_2d.fillRect(0, 14, 120, 46);
-                            // Host hitam & meja kayu hangat y=60..240
+                            // Black-clad host & warm wooden desk y=60..240
                             ctx108_2d.fillStyle = "rgb(25, 25, 28)";
                             ctx108_2d.fillRect(20, 60, 80, 75);
                             ctx108_2d.fillStyle = "rgb(210, 150, 110)";
                             ctx108_2d.fillRect(48, 65, 24, 28);
                             ctx108_2d.fillStyle = "rgb(130, 85, 50)";
                             ctx108_2d.fillRect(10, 135, 100, 105);
-                            // Side Home Bar di tepi kiri
+                            // Side Home Bar on the left edge
                             ctx108_2d.fillStyle = "rgb(20, 20, 20)";
                             ctx108_2d.fillRect(6, 90, 8, 80);
                             ctx108_2d.fillStyle = "rgb(240, 240, 240)";
                             ctx108_2d.fillRect(2, 98, 2, 65);
                             const info108_2d = mWin.analyzeFrameOrientation(f108_2d, 0);
 
-                            // Skenario 108 Sub-Test 2E: YouTube Fullscreen Landscape Adegan Close-Up Laptop Putih/Perak Asus ProArt di Bawah & Latar Studio Gelap di Atas
+                            // Scenario 108 Sub-Test 2E: YouTube Fullscreen Landscape Close-Up of a White/Silver Asus ProArt Laptop at the Bottom & Dark Studio Background at the Top
                             const f108_2e = document.createElement("canvas");
                             f108_2e.width = 120; f108_2e.height = 260;
                             const ctx108_2e = f108_2e.getContext("2d");
@@ -3884,13 +3884,13 @@ def _run_ui_self_test() -> int:
                             ctx108_2e.fillStyle = "rgb(0, 0, 0)";
                             ctx108_2e.fillRect(0, 0, 120, 12);
                             ctx108_2e.fillRect(0, 242, 120, 18);
-                            // Studio gelap di atas y=14..86
+                            // Dark studio at the top y=14..86
                             ctx108_2e.fillStyle = "rgb(18, 18, 20)";
                             ctx108_2e.fillRect(0, 14, 120, 74);
-                            // Laptop putih / perak terang di bawah y=125..238
+                            // Bright white / silver laptop at the bottom y=125..238
                             ctx108_2e.fillStyle = "rgb(185, 185, 190)";
                             ctx108_2e.fillRect(6, 125, 108, 115);
-                            // Side Home Bar di tepi kiri
+                            // Side Home Bar on the left edge
                             ctx108_2e.fillStyle = "rgb(18, 18, 20)";
                             ctx108_2e.fillRect(6, 90, 8, 80);
                             ctx108_2e.fillStyle = "rgb(240, 240, 240)";
@@ -3898,43 +3898,43 @@ def _run_ui_self_test() -> int:
                             const info108_2e_at0 = mWin.analyzeFrameOrientation(f108_2e, 0);
                             const info108_2e_at270 = mWin.analyzeFrameOrientation(f108_2e, 270);
 
-                            // --- Skenario 109 Sub-Test 2A: Home Screen iPhone 11 Pro Max User Resolusi 1216x2656 (Full Visual Traps) ---
+                            // --- Scenario 109 Sub-Test 2A: iPhone 11 Pro Max User Home Screen at 1216x2656 Resolution (Full Visual Traps) ---
                             const f109_2a = document.createElement("canvas");
                             f109_2a.width = 1216; f109_2a.height = 2656;
                             const ctx109_2a = f109_2a.getContext("2d");
                             // Background mist wallpaper luma ~ 160
                             ctx109_2a.fillStyle = "rgb(160, 160, 160)";
                             ctx109_2a.fillRect(0, 0, 1216, 2656);
-                            // Dinding putih panjang di tepi kiri (x=0..65, y=450..2100, luma=210)
+                            // Long white wall on the left edge (x=0..65, y=450..2100, luma=210)
                             ctx109_2a.fillStyle = "rgb(210, 210, 210)";
                             ctx109_2a.fillRect(0, 450, 65, 1650);
-                            // Jaket hitam orang kiri (x=70..150, y=1200..1700, luma=22)
+                            // Black jacket of the person on the left (x=70..150, y=1200..1700, luma=22)
                             ctx109_2a.fillStyle = "rgb(22, 22, 22)";
                             ctx109_2a.fillRect(70, 1200, 80, 500);
-                            // Jas hitam orang kanan di tepi kanan (x=1080..1216, y=200..2100, luma=20)
+                            // Black suit of the person on the right edge (x=1080..1216, y=200..2100, luma=20)
                             ctx109_2a.fillStyle = "rgb(20, 20, 20)";
                             ctx109_2a.fillRect(1080, 200, 136, 1900);
-                            // Baju putih tengah (x=400..800, y=600..1800, luma=200)
+                            // White clothes in the center (x=400..800, y=600..1800, luma=200)
                             ctx109_2a.fillStyle = "rgb(200, 200, 200)";
                             ctx109_2a.fillRect(400, 600, 400, 1200);
-                            // Apple Music merah solid di kolom 1 (x=120..280, y=600..780)
+                            // Solid red Apple Music in column 1 (x=120..280, y=600..780)
                             ctx109_2a.fillStyle = "rgb(245, 30, 40)";
                             ctx109_2a.fillRect(120, 600, 160, 180);
-                            // Badge merah 171 (x=220..340, y=1260..1340)
+                            // Red badge 171 (x=220..340, y=1260..1340)
                             ctx109_2a.fillRect(220, 1260, 120, 80);
-                            // Kemeja merah wallpaper (x=260..340, y=1500..1920)
+                            // Red shirt in the wallpaper (x=260..340, y=1500..1920)
                             ctx109_2a.fillStyle = "rgb(210, 35, 45)";
                             ctx109_2a.fillRect(260, 1500, 80, 420);
-                            // Jam putih tipis "07.32" di kiri atas (x=60..350, y=30..90)
+                            // Thin white clock "07.32" at top-left (x=60..350, y=30..90)
                             ctx109_2a.fillStyle = "rgb(250, 250, 250)";
                             for (let cx of [80, 140, 200, 260, 300]) {
                                 ctx109_2a.fillRect(cx, 40, 20, 50);
                             }
-                            // Status baterai/WiFi di kanan atas
+                            // Battery/WiFi status at top-right
                             ctx109_2a.fillRect(880, 40, 30, 50);
                             ctx109_2a.fillRect(960, 40, 30, 50);
                             ctx109_2a.fillRect(1040, 40, 60, 50);
-                            // Bottom Dock translusen abu-abu gelap y=2160..2480, x=60..1156
+                            // Translucent dark gray Bottom Dock y=2160..2480, x=60..1156
                             ctx109_2a.fillStyle = "rgb(45, 45, 48)";
                             ctx109_2a.fillRect(60, 2160, 1096, 320);
                             // Slot 1: Phone (Green)
@@ -3950,19 +3950,19 @@ def _run_ui_self_test() -> int:
                             ctx109_2a.fillRect(640, 2200, 160, 240);
                             // Slot 4: WhatsApp (Green)
                             ctx109_2a.fillRect(900, 2200, 160, 240);
-                            // Area bawah dock
+                            // Area below the dock
                             ctx109_2a.fillStyle = "rgb(20, 20, 22)";
                             ctx109_2a.fillRect(0, 2500, 1216, 156);
 
                             const info109_2a_at0 = mWin.analyzeFrameOrientation(f109_2a, 0);
                             const info109_2a_at270 = mWin.analyzeFrameOrientation(f109_2a, 270);
 
-                            // --- Skenario 109 Sub-Test 2B: Home Screen dengan Picture-in-Picture YouTube di Atas ---
+                            // --- Scenario 109 Sub-Test 2B: Home Screen with YouTube Picture-in-Picture at the Top ---
                             const f109_2b = document.createElement("canvas");
                             f109_2b.width = 1216; f109_2b.height = 2656;
                             const ctx109_2b = f109_2b.getContext("2d");
                             ctx109_2b.drawImage(f109_2a, 0, 0);
-                            // Timpa bagian atas dengan jendela PiP YouTube gelap y=140..780, x=80..1130
+                            // Overlay the top part with a dark YouTube PiP window y=140..780, x=80..1130
                             ctx109_2b.fillStyle = "rgb(20, 20, 24)";
                             ctx109_2b.fillRect(80, 140, 1050, 640);
                             ctx109_2b.fillStyle = "rgb(180, 120, 80)";
@@ -3971,14 +3971,14 @@ def _run_ui_self_test() -> int:
                             const info109_2b_at0 = mWin.analyzeFrameOrientation(f109_2b, 0);
                             const info109_2b_at270 = mWin.analyzeFrameOrientation(f109_2b, 270);
 
-                            // --- Skenario 109 Sub-Test 2C: Instagram Dark Mode Feed & Reels + Folder Social ---
+                            // --- Scenario 109 Sub-Test 2C: Instagram Dark Mode Feed & Reels + Folder Social ---
                             const info109_2c_folder = mWin.analyzeFrameOrientation(f32b, 270);
                             const info109_2c_ig = mWin.analyzeFrameOrientation(f108_2b_ig, 270);
 
-                            // --- Skenario 109 Sub-Test 2D: YouTube Portrait Watch Page dengan Iklan SPayLater ---
+                            // --- Scenario 109 Sub-Test 2D: YouTube Portrait Watch Page with SPayLater Ad ---
                             const info109_2d = mWin.analyzeFrameOrientation(f108_2c, 0);
 
-                            // --- Skenario 109 Sub-Test 2E: YouTube Fullscreen Landscape dengan Thin Red Scrubber OSD ---
+                            // --- Scenario 109 Sub-Test 2E: YouTube Fullscreen Landscape with Thin Red Scrubber OSD ---
                             const f109_2e = document.createElement("canvas");
                             f109_2e.width = 120; f109_2e.height = 260;
                             const ctx109_2e = f109_2e.getContext("2d");
@@ -3990,86 +3990,86 @@ def _run_ui_self_test() -> int:
                             const info109_2e_at270 = mWin.analyzeFrameOrientation(f109_2e, 270);
 
                             return {
-                                skenario1_InstagramPremierLeague: {
+                                scenario1_InstagramPremierLeague: {
                                     isGame: !!(info1 && info1.isLandscapeGameFrame),
                                     isFormation: !!(info1 && info1.isEfootballFormationScreen),
                                     isMenuLayout: !!(info1 && info1.isLandscapeMenuLayout),
                                     hasLightAppChrome: !!(info1 && info1.hasLightPortraitAppChrome),
                                     canExit: !!(info1 && info1.canPassiveExitToPortrait)
                                 },
-                                skenario2_InstagramDarkVideo: {
+                                scenario2_InstagramDarkVideo: {
                                     isGame: !!(info2 && info2.isLandscapeGameFrame),
                                     hasSideBar: !!(info2 && info2.hasLandscapeSideBar),
                                     isMenuLayout: !!(info2 && info2.isLandscapeMenuLayout),
                                     hasLightAppChrome: !!(info2 && info2.hasLightPortraitAppChrome)
                                 },
-                                skenario3_TikTokDarkCar: {
+                                scenario3_TikTokDarkCar: {
                                     isGame: !!(info3 && info3.isLandscapeGameFrame),
                                     hasSideBar: !!(info3 && info3.hasLandscapeSideBar),
                                     isYouTube: !!(info3 && info3.isYouTubeFullscreenLandscape),
                                     hasTikTokBottomBar: !!(info3 && info3.hasTikTokOrPortraitBottomBar),
                                     canExit: !!(info3 && info3.canPassiveExitToPortrait)
                                 },
-                                skenario4_EfootballFormation: {
+                                scenario4_EfootballFormation: {
                                     isFormation: !!(info4 && info4.isEfootballFormationScreen),
                                     isMenuLayout: !!(info4 && info4.isLandscapeMenuLayout),
                                     isGame: !!(info4 && info4.isLandscapeGameFrame),
                                     canExit: !!(info4 && info4.canPassiveExitToPortrait)
                                 },
-                                skenario5_KonamiRed: {
+                                scenario5_KonamiRed: {
                                     hasNakedIsland: !!(info5 && info5.hasNakedDynamicIsland),
                                     isGame: !!(info5 && info5.isLandscapeGameFrame),
                                     canExit: !!(info5 && info5.canPassiveExitToPortrait)
                                 },
-                                skenario6_YouTubeBlueSlide: {
+                                scenario6_YouTubeBlueSlide: {
                                     hasDualBlackPillarbox: !!(info6 && info6.hasDualBlackPillarbox),
                                     isYouTube: !!(info6 && info6.isYouTubeFullscreenLandscape),
                                     isGame: !!(info6 && info6.isLandscapeGameFrame),
                                     canExit: !!(info6 && info6.canPassiveExitToPortrait)
                                 },
-                                skenario7_YouTubeDarkSlide: {
+                                scenario7_YouTubeDarkSlide: {
                                     hasDualBlackPillarbox: !!(info7 && info7.hasDualBlackPillarbox),
                                     isYouTube: !!(info7 && info7.isYouTubeFullscreenLandscape),
                                     isGame: !!(info7 && info7.isLandscapeGameFrame),
                                     canExit: !!(info7 && info7.canPassiveExitToPortrait)
                                 },
-                                skenario8_MinimizeYouTubeToPortrait: {
+                                scenario8_MinimizeYouTubeToPortrait: {
                                     hasTrueStatusBar: !!(info8 && info8.hasTruePortraitStatusBar),
                                     canExit: !!(info8 && info8.canPassiveExitToPortrait),
                                     isGame: !!(info8 && info8.isLandscapeGameFrame)
                                 },
-                                skenario9_HomeScreenUser: {
+                                scenario9_HomeScreenUser: {
                                     hasTrueStatusBar: !!(info9 && info9.hasTruePortraitStatusBar),
                                     canExit: !!(info9 && info9.canPassiveExitToPortrait),
                                     isGame: !!(info9 && info9.isLandscapeGameFrame)
                                 },
-                                skenario10_ControlCenterHome: {
+                                scenario10_ControlCenterHome: {
                                     isGame: !!(info10 && info10.isLandscapeGameFrame),
                                     hasSideBar: !!(info10 && info10.hasLandscapeSideBar),
                                     isYouTube: !!(info10 && info10.isYouTubeFullscreenLandscape),
                                     hasNakedIsland: !!(info10 && info10.hasNakedDynamicIsland)
                                 },
-                                skenario11_ThreadsApp: {
+                                scenario11_ThreadsApp: {
                                     hasLightAppChrome: !!(info11 && info11.hasLightPortraitAppChrome),
                                     isGame: !!(info11 && info11.isLandscapeGameFrame)
                                 },
-                                skenario12_ToastCheck: {
+                                scenario12_ToastCheck: {
                                     toastHidden: !!toastHidden
                                 },
-                                skenario13_InstagramReelsSquareVideo: {
+                                scenario13_InstagramReelsSquareVideo: {
                                     isReelsDarkChrome: !!(info13 && info13.hasInstagramReelsDarkChrome),
                                     isDefinitePortrait: !!(info13 && info13.isDefinitePortraitAppScreen),
                                     hasSideBar: !!(info13 && info13.hasLandscapeSideBar),
                                     isYouTube: !!(info13 && info13.isYouTubeFullscreenLandscape),
                                     isGame: !!(info13 && info13.isLandscapeGameFrame)
                                 },
-                                skenario14_RecentGraceAndFeedExit: {
+                                scenario14_RecentGraceAndFeedExit: {
                                     graceRemaining: graceRemaining,
                                     hasGrace: graceRemaining >= 3500,
                                     hasLightAppChrome: !!(info14 && info14.hasLightPortraitAppChrome),
                                     canExit: !!(info14 && info14.canPassiveExitToPortrait)
                                 },
-                                skenario15_GoogleTranslateDarkMode: {
+                                scenario15_GoogleTranslateDarkMode: {
                                     hasDarkPortraitAppChrome: !!(info15 && info15.hasDarkPortraitAppChrome),
                                     hasPortraitBottomBar: !!(info15 && info15.hasPortraitBottomBar),
                                     isDefinitePortrait: !!(info15 && info15.isDefinitePortraitAppScreen),
@@ -4078,36 +4078,36 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info15 && info15.isLandscapeGameFrame),
                                     canExit: !!(info15 && info15.canPassiveExitToPortrait)
                                 },
-                                skenario16A_TikTokSplashScreen: {
+                                scenario16A_TikTokSplashScreen: {
                                     isAppSplashScreen: !!(info16a && info16a.isAppSplashScreen),
                                     hasDualBlackPillarbox: !!(info16a && info16a.hasDualBlackPillarbox),
                                     isYouTube: !!(info16a && info16a.isYouTubeFullscreenLandscape),
                                     isGame: !!(info16a && info16a.isLandscapeGameFrame)
                                 },
-                                skenario16B_YouTubePortraitDarkMinimize: {
+                                scenario16B_YouTubePortraitDarkMinimize: {
                                     hasLightPortraitAppChrome: !!(info16b && info16b.hasLightPortraitAppChrome),
                                     isGame: !!(info16b && info16b.isLandscapeGameFrame),
                                     canExit: !!(info16b && info16b.canPassiveExitToPortrait)
                                 },
-                                skenario17_TikTokCommentSheet: {
+                                scenario17_TikTokCommentSheet: {
                                     isCommentSheet: !!(info17 && info17.isPortraitCommentSheetScreen),
                                     isDefinitePortrait: !!(info17 && info17.isDefinitePortraitAppScreen),
                                     isGame: !!(info17 && info17.isLandscapeGameFrame),
                                     canExit: !!(info17 && info17.canPassiveExitToPortrait)
                                 },
-                                skenario18_TikTokDarkFeed: {
+                                scenario18_TikTokDarkFeed: {
                                     isGame: !!(info18 && info18.isLandscapeGameFrame),
                                     hasTikTokBottomBar: !!(info18 && info18.hasTikTokOrPortraitBottomBar),
                                     isDefinitePortrait: !!(info18 && info18.isDefinitePortraitAppScreen),
                                     canExit: !!(info18 && info18.canPassiveExitToPortrait)
                                 },
-                                skenario19_YouTubeLoadingSkeleton: {
+                                scenario19_YouTubeLoadingSkeleton: {
                                     hasBothVideoHalvesActive: !!(info19 && info19.hasBothVideoHalvesActive),
                                     hasDualBlackPillarbox: !!(info19 && info19.hasDualBlackPillarbox),
                                     isYouTube: !!(info19 && info19.isYouTubeFullscreenLandscape),
                                     isGame: !!(info19 && info19.isLandscapeGameFrame)
                                 },
-                                skenario20_YouTubeFullscreenPodcastAssistiveTouch: {
+                                scenario20_YouTubeFullscreenPodcastAssistiveTouch: {
                                     hasPortraitBottomBar: !!(info20 && info20.hasPortraitBottomBar),
                                     hasTikTokCenterPlusButton: !!(info20 && info20.hasTikTokCenterPlusButton),
                                     hasDualBlackPillarbox: !!(info20 && info20.hasDualBlackPillarbox),
@@ -4116,7 +4116,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info20 && info20.isLandscapeGameFrame),
                                     canExit: !!(info20 && info20.canPassiveExitToPortrait)
                                 },
-                                skenario21_TikTokComments276: {
+                                scenario21_TikTokComments276: {
                                     isCommentSheet: !!(info21 && info21.isPortraitCommentSheetScreen),
                                     isDefinitePortrait: !!(info21 && info21.isDefinitePortraitAppScreen),
                                     hasDualBlackPillarbox: !!(info21 && info21.hasDualBlackPillarbox),
@@ -4124,7 +4124,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info21 && info21.isLandscapeGameFrame),
                                     canExit: !!(info21 && info21.canPassiveExitToPortrait)
                                 },
-                                skenario22_YouTubePortraitAd: {
+                                scenario22_YouTubePortraitAd: {
                                     isPortraitPlayer: !!(info22 && info22.isYouTubePortraitPlayerLayout),
                                     isDefinitePortrait: !!(info22 && info22.isDefinitePortraitAppScreen),
                                     hasDualBlackPillarbox: !!(info22 && info22.hasDualBlackPillarbox),
@@ -4132,41 +4132,41 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info22 && info22.isLandscapeGameFrame),
                                     canExit: !!(info22 && info22.canPassiveExitToPortrait)
                                 },
-                                skenario23A_YouTubeFullscreenStudio: {
+                                scenario23A_YouTubeFullscreenStudio: {
                                     hasDualBlackPillarbox: !!(info23a && info23a.hasDualBlackPillarbox),
                                     isYouTube: !!(info23a && info23a.isYouTubeFullscreenLandscape),
                                     isDefinitePortrait: !!(info23a && info23a.isDefinitePortraitAppScreen),
                                     isGame: !!(info23a && info23a.isLandscapeGameFrame),
                                     canExit: !!(info23a && info23a.canPassiveExitToPortrait)
                                 },
-                                skenario23B_YouTubeFullscreenMacMini: {
+                                scenario23B_YouTubeFullscreenMacMini: {
                                     hasDualBlackPillarbox: !!(info23b && info23b.hasDualBlackPillarbox),
                                     isYouTube: !!(info23b && info23b.isYouTubeFullscreenLandscape),
                                     isDefinitePortrait: !!(info23b && info23b.isDefinitePortraitAppScreen),
                                     isGame: !!(info23b && info23b.isLandscapeGameFrame),
                                     canExit: !!(info23b && info23b.canPassiveExitToPortrait)
                                 },
-                                skenario23C_YouTubeFullscreenWebWhite: {
+                                scenario23C_YouTubeFullscreenWebWhite: {
                                     hasDualBlackPillarbox: !!(info23c && info23c.hasDualBlackPillarbox),
                                     isYouTube: !!(info23c && info23c.isYouTubeFullscreenLandscape),
                                     isDefinitePortrait: !!(info23c && info23c.isDefinitePortraitAppScreen),
                                     isGame: !!(info23c && info23c.isLandscapeGameFrame),
                                     canExit: !!(info23c && info23c.canPassiveExitToPortrait)
                                 },
-                                skenario24A_IndodanaGreenAdNotchBlueClockPill: {
+                                scenario24A_IndodanaGreenAdNotchBlueClockPill: {
                                     hasNotchPill: !!(info24a && info24a.hasNotchColoredClockPillStatusBar),
                                     hasTrueStatusBar: !!(info24a && info24a.hasTruePortraitStatusBar),
                                     isFormation: !!(info24a && info24a.isEfootballFormationScreen),
                                     isGame: !!(info24a && info24a.isLandscapeGameFrame),
                                     canExit: !!(info24a && info24a.canPassiveExitToPortrait)
                                 },
-                                skenario24B_TikTokNotchBlueClockPill: {
+                                scenario24B_TikTokNotchBlueClockPill: {
                                     hasNotchPill: !!(info24b && info24b.hasNotchColoredClockPillStatusBar),
                                     hasTrueStatusBar: !!(info24b && info24b.hasTruePortraitStatusBar),
                                     isGame: !!(info24b && info24b.isLandscapeGameFrame),
                                     canExit: !!(info24b && info24b.canPassiveExitToPortrait)
                                 },
-                                skenario25_YouTubeFullscreenHermesDarkStudio: {
+                                scenario25_YouTubeFullscreenHermesDarkStudio: {
                                     isSplash: !!(info25 && info25.isAppSplashScreen),
                                     hasActiveVideoBody: !!(info25 && info25.hasActiveFullscreenVideoBody),
                                     hasDualBlackPillarbox: !!(info25 && info25.hasDualBlackPillarbox),
@@ -4174,7 +4174,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info25 && info25.isLandscapeGameFrame),
                                     canExit: !!(info25 && info25.canPassiveExitToPortrait)
                                 },
-                                skenario26_YouTubeFullscreenPasangAiAgent: {
+                                scenario26_YouTubeFullscreenPasangAiAgent: {
                                     isPortraitPlayer: !!(info26 && info26.isYouTubePortraitPlayerLayout),
                                     activeZones: info26 ? info26.activeVideoZoneCount : 0,
                                     hasDualBlackPillarbox: !!(info26 && info26.hasDualBlackPillarbox),
@@ -4182,7 +4182,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info26 && info26.isLandscapeGameFrame),
                                     canExit: !!(info26 && info26.canPassiveExitToPortrait)
                                 },
-                                skenario27A_YouTubeFullscreenVedaDarkSlide: {
+                                scenario27A_YouTubeFullscreenVedaDarkSlide: {
                                     topPillarBlack: !!(info27a && info27a.topPillarIsBlack),
                                     hasCleanCorridors: !!(info27a && info27a.hasCleanBlackBottomCorridors),
                                     botPillarBlack: !!(info27a && info27a.botPillarIsBlack),
@@ -4192,7 +4192,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info27a && info27a.isLandscapeGameFrame),
                                     canExit: !!(info27a && info27a.canPassiveExitToPortrait)
                                 },
-                                skenario27B_YouTubeFullscreenVedaWhiteSlide: {
+                                scenario27B_YouTubeFullscreenVedaWhiteSlide: {
                                     topPillarBlack: !!(info27b && info27b.topPillarIsBlack),
                                     botPillarBlack: !!(info27b && info27b.botPillarIsBlack),
                                     hasDualBlackPillarbox: !!(info27b && info27b.hasDualBlackPillarbox),
@@ -4201,7 +4201,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info27b && info27b.isLandscapeGameFrame),
                                     canExit: !!(info27b && info27b.canPassiveExitToPortrait)
                                 },
-                                skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket: {
+                                scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket: {
                                     hasWhiteCard: !!(info28a && info28a.hasYouTubeDarkLowerWhiteCard),
                                     hasDualBlackPillarbox: !!(info28a && info28a.hasDualBlackPillarbox),
                                     isYouTube: !!(info28a && info28a.isYouTubeFullscreenLandscape),
@@ -4209,7 +4209,7 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info28a && info28a.isLandscapeGameFrame),
                                     canExit: !!(info28a && info28a.canPassiveExitToPortrait)
                                 },
-                                skenario28B_YouTubeFullscreenPasangAiAgentChapter1: {
+                                scenario28B_YouTubeFullscreenPasangAiAgentChapter1: {
                                     topPillarBlack: !!(info28b && info28b.topPillarIsBlack),
                                     botPillarBlack: !!(info28b && info28b.botPillarIsBlack),
                                     hasDualBlackPillarbox: !!(info28b && info28b.hasDualBlackPillarbox),
@@ -4218,14 +4218,14 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info28b && info28b.isLandscapeGameFrame),
                                     canExit: !!(info28b && info28b.canPassiveExitToPortrait)
                                 },
-                                skenario29A_YouTubeFullscreenFerryIrwandiOsd: {
+                                scenario29A_YouTubeFullscreenFerryIrwandiOsd: {
                                     hasSideBar: !!(info29a && info29a.hasLandscapeSideBar),
                                     hasLandscapeOsd: !!(info29a && info29a.hasYouTubeLandscapeOsd),
                                     isGame: !!(info29a && info29a.isLandscapeGameFrame),
                                     isYouTube: !!(info29a && info29a.isYouTubeFullscreenLandscape),
                                     canExit: !!(info29a && info29a.canPassiveExitToPortrait)
                                 },
-                                skenario29B_YouTubeFullscreenFerryIrwandiAmbient: {
+                                scenario29B_YouTubeFullscreenFerryIrwandiAmbient: {
                                     topPillarBlack: !!(info29b && info29b.topPillarIsBlack),
                                     botPillarBlack: !!(info29b && info29b.botPillarIsBlack),
                                     hasCleanCorridors: !!(info29b && info29b.hasCleanBlackBottomCorridors),
@@ -4236,23 +4236,23 @@ def _run_ui_self_test() -> int:
                                     isGame: !!(info29b && info29b.isLandscapeGameFrame),
                                     canExit: !!(info29b && info29b.canPassiveExitToPortrait)
                                 },
-                                skenario30A_YouTubeFullscreenKampusMalakaZoom: {
+                                scenario30A_YouTubeFullscreenKampusMalakaZoom: {
                                     hasLandscapeOsd: !!(info30a && info30a.hasYouTubeLandscapeOsd),
                                     strictPortraitExitProof: !!(info30a && info30a.strictPortraitExitProof),
                                     isGame: !!(info30a && info30a.isLandscapeGameFrame),
                                     canExit: !!(info30a && info30a.canPassiveExitToPortrait)
                                 },
-                                skenario30B_YouTubePortraitWatchPageMinimize: {
+                                scenario30B_YouTubePortraitWatchPageMinimize: {
                                     exitByWatchPage: !!(info30b && info30b.exitByYouTubePortraitWatchPage),
                                     strictPortraitExitProof: !!(info30b && info30b.strictPortraitExitProof),
                                     canExit: !!(info30b && info30b.canPassiveExitToPortrait)
                                 },
-                                skenario30C_IosHomeScreenPip: {
+                                scenario30C_IosHomeScreenPip: {
                                     exitByHomeScreen: !!(info30c && info30c.exitByHomeScreenPortrait),
                                     strictPortraitExitProof: !!(info30c && info30c.strictPortraitExitProof),
                                     canExit: !!(info30c && info30c.canPassiveExitToPortrait)
                                 },
-                                skenario31_EfootballMessiYamalPoster: {
+                                scenario31_EfootballMessiYamalPoster: {
                                     hasNotchPill_at0: !!(info31_at0 && info31_at0.hasNotchColoredClockPillStatusBar),
                                     hasTrueStatusBar_at0: !!(info31_at0 && info31_at0.hasTruePortraitStatusBar),
                                     isNeonPoster_at0: !!(info31_at0 && info31_at0.isEfootballNeonPosterScreen),
@@ -4268,7 +4268,7 @@ def _run_ui_self_test() -> int:
                                     isGame_at270: !!(info31_at270 && info31_at270.isLandscapeGameFrame),
                                     canExit_at270: !!(info31_at270 && info31_at270.canPassiveExitToPortrait)
                                 },
-                                skenario32A_Iphone17ProHomeScreenUser: {
+                                scenario32A_Iphone17ProHomeScreenUser: {
                                     isNeonPoster: !!(info32a && info32a.isEfootballNeonPosterScreen),
                                     hasNakedIsland: !!(info32a && info32a.hasNakedDynamicIsland),
                                     hasTrueStatusBar: !!(info32a && info32a.hasTruePortraitStatusBar),
@@ -4278,21 +4278,21 @@ def _run_ui_self_test() -> int:
                                     strictPortraitExitProof: !!(info32a && info32a.strictPortraitExitProof),
                                     canExit: !!(info32a && info32a.canPassiveExitToPortrait)
                                 },
-                                skenario32B_Iphone17ProFolderSocial: {
+                                scenario32B_Iphone17ProFolderSocial: {
                                     isFolder: !!(info32b && info32b.isPortraitOverlayOrFolder),
                                     isNeonPoster: !!(info32b && info32b.isEfootballNeonPosterScreen),
                                     isGame: !!(info32b && info32b.isLandscapeGameFrame),
                                     exitByFolder: !!(info32b && info32b.exitByIosFolderPortrait),
                                     canExit: !!(info32b && info32b.canPassiveExitToPortrait)
                                 },
-                                skenario108_Sub2A_HomeScreenPlainClock: {
+                                scenario108_Sub2A_HomeScreenPlainClock: {
                                     hasTrueStatusBar: !!(info108_2a && info108_2a.hasTruePortraitStatusBar),
                                     hasSideBar: !!(info108_2a && info108_2a.hasLandscapeSideBar),
                                     isGame: !!(info108_2a && info108_2a.isLandscapeGameFrame),
                                     isDefinitePortrait: !!(info108_2a && info108_2a.isDefinitePortraitAppScreen),
                                     exitByHomeScreen: !!(info108_2a && info108_2a.exitByHomeScreenPortrait)
                                 },
-                                skenario108_Sub2B_AutoReturnFolderAndIgDark: {
+                                scenario108_Sub2B_AutoReturnFolderAndIgDark: {
                                     folderExit: !!(info108_2b_folder && info108_2b_folder.strictPortraitExitProof),
                                     folderCanExit: !!(info108_2b_folder && info108_2b_folder.canPassiveExitToPortrait),
                                     igDarkChrome: !!(info108_2b_ig && info108_2b_ig.hasInstagramDarkModeChrome),
@@ -4300,21 +4300,21 @@ def _run_ui_self_test() -> int:
                                     igDarkCanExit: !!(info108_2b_ig && info108_2b_ig.canPassiveExitToPortrait),
                                     igDarkIsGame: !!(info108_2b_ig && info108_2b_ig.isLandscapeGameFrame)
                                 },
-                                skenario108_Sub2C_YouTubeWatchPageAdCard: {
+                                scenario108_Sub2C_YouTubeWatchPageAdCard: {
                                     hasLowerWhiteCard: !!(info108_2c && info108_2c.hasYouTubeDarkLowerWhiteCard),
                                     isFormation: !!(info108_2c && info108_2c.isEfootballFormationScreen),
                                     isNeonPoster: !!(info108_2c && info108_2c.isEfootballNeonPosterScreen),
                                     isGame: !!(info108_2c && info108_2c.isLandscapeGameFrame),
                                     canExit: !!(info108_2c && info108_2c.canPassiveExitToPortrait)
                                 },
-                                skenario108_Sub2D_YouTubeFullscreenHostDesk: {
+                                scenario108_Sub2D_YouTubeFullscreenHostDesk: {
                                     isCommentSheet: !!(info108_2d && info108_2d.isPortraitCommentSheetScreen),
                                     hasDualBlackPillarbox: !!(info108_2d && info108_2d.hasDualBlackPillarbox),
                                     isYouTube: !!(info108_2d && info108_2d.isYouTubeFullscreenLandscape),
                                     isGame: !!(info108_2d && info108_2d.isLandscapeGameFrame),
                                     hasSideBar: !!(info108_2d && info108_2d.hasLandscapeSideBar)
                                 },
-                                skenario108_Sub2E_YouTubeFullscreenAsusLaptop: {
+                                scenario108_Sub2E_YouTubeFullscreenAsusLaptop: {
                                     hasLowerWhiteCard_at0: !!(info108_2e_at0 && info108_2e_at0.hasYouTubeDarkLowerWhiteCard),
                                     isYouTube_at0: !!(info108_2e_at0 && info108_2e_at0.isYouTubeFullscreenLandscape),
                                     isGame_at0: !!(info108_2e_at0 && info108_2e_at0.isLandscapeGameFrame),
@@ -4324,7 +4324,7 @@ def _run_ui_self_test() -> int:
                                     isGame_at270: !!(info108_2e_at270 && info108_2e_at270.isLandscapeGameFrame),
                                     hasSideBar_at270: !!(info108_2e_at270 && info108_2e_at270.hasLandscapeSideBar)
                                 },
-                                skenario109_Sub2A_HomeScreenUserFullRes: {
+                                scenario109_Sub2A_HomeScreenUserFullRes: {
                                     hasIosDock: !!(info109_2a_at0 && info109_2a_at0.hasIosHomeScreenDock),
                                     hasLandscapeOsd: !!(info109_2a_at0 && info109_2a_at0.hasYouTubeLandscapeOsd),
                                     hasPrelimSideBar: !!(info109_2a_at0 && info109_2a_at0.hasLandscapeSideBar),
@@ -4334,13 +4334,13 @@ def _run_ui_self_test() -> int:
                                     isDefinitePortrait: !!(info109_2a_at0 && info109_2a_at0.isDefinitePortraitAppScreen),
                                     strictExitProof_at270: !!(info109_2a_at270 && info109_2a_at270.strictPortraitExitProof)
                                 },
-                                skenario109_Sub2B_HomeScreenYouTubePip: {
+                                scenario109_Sub2B_HomeScreenYouTubePip: {
                                     hasIosDock: !!(info109_2b_at0 && info109_2b_at0.hasIosHomeScreenDock),
                                     isGame_at0: !!(info109_2b_at0 && info109_2b_at0.isLandscapeGameFrame),
                                     isDefinitePortrait: !!(info109_2b_at0 && info109_2b_at0.isDefinitePortraitAppScreen),
                                     strictExitProof_at270: !!(info109_2b_at270 && info109_2b_at270.strictPortraitExitProof)
                                 },
-                                skenario109_Sub2C_InstagramDarkAndFolder: {
+                                scenario109_Sub2C_InstagramDarkAndFolder: {
                                     folderExit: !!(info109_2c_folder && info109_2c_folder.strictPortraitExitProof),
                                     folderCanExit: !!(info109_2c_folder && info109_2c_folder.canPassiveExitToPortrait),
                                     igDarkChrome: !!(info109_2c_ig && info109_2c_ig.hasInstagramDarkModeChrome),
@@ -4348,20 +4348,20 @@ def _run_ui_self_test() -> int:
                                     igDarkCanExit: !!(info109_2c_ig && info109_2c_ig.canPassiveExitToPortrait),
                                     igDarkIsGame: !!(info109_2c_ig && info109_2c_ig.isLandscapeGameFrame)
                                 },
-                                skenario109_Sub2D_YouTubeWatchPageAd: {
+                                scenario109_Sub2D_YouTubeWatchPageAd: {
                                     hasLowerWhiteCard: !!(info109_2d && info109_2d.hasYouTubeDarkLowerWhiteCard),
                                     isFormation: !!(info109_2d && info109_2d.isEfootballFormationScreen),
                                     isNeonPoster: !!(info109_2d && info109_2d.isEfootballNeonPosterScreen),
                                     isGame: !!(info109_2d && info109_2d.isLandscapeGameFrame),
                                     canExit: !!(info109_2d && info109_2d.canPassiveExitToPortrait)
                                 },
-                                skenario109_Sub2E_YouTubeFullscreenLandscapeOsd: {
+                                scenario109_Sub2E_YouTubeFullscreenLandscapeOsd: {
                                     hasLandscapeOsd: !!(info109_2e_at0 && info109_2e_at0.hasYouTubeLandscapeOsd),
                                     isYouTube: !!(info109_2e_at0 && info109_2e_at0.isYouTubeFullscreenLandscape),
                                     isGame_at0: !!(info109_2e_at0 && info109_2e_at0.isLandscapeGameFrame),
                                     isGame_at270: !!(info109_2e_at270 && info109_2e_at270.isLandscapeGameFrame)
                                 },
-                                skenario110_Sub2C_CanvasSmoothingAndSmartPli: {
+                                scenario110_Sub2C_CanvasSmoothingAndSmartPli: {
                                     imageSmoothingQuality: (function() {
                                         try {
                                             const c = mWin?.canvas || document.querySelector("canvas");
@@ -4377,194 +4377,194 @@ def _run_ui_self_test() -> int:
 
                         tahap87_ok = (
                             isinstance(tahap83_res, dict)
-                            and tahap83_res.get("skenario1_InstagramPremierLeague", {}).get("isGame") is False
-                            and tahap83_res.get("skenario1_InstagramPremierLeague", {}).get("isFormation") is False
-                            and tahap83_res.get("skenario1_InstagramPremierLeague", {}).get("hasLightAppChrome") is True
-                            and tahap83_res.get("skenario2_InstagramDarkVideo", {}).get("isGame") is False
-                            and tahap83_res.get("skenario2_InstagramDarkVideo", {}).get("hasSideBar") is False
-                            and tahap83_res.get("skenario2_InstagramDarkVideo", {}).get("hasLightAppChrome") is True
-                            and tahap83_res.get("skenario3_TikTokDarkCar", {}).get("isGame") is False
-                            and tahap83_res.get("skenario3_TikTokDarkCar", {}).get("hasSideBar") is False
-                            and tahap83_res.get("skenario3_TikTokDarkCar", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario3_TikTokDarkCar", {}).get("hasTikTokBottomBar") is True
-                            and tahap83_res.get("skenario3_TikTokDarkCar", {}).get("canExit") is True
-                            and tahap83_res.get("skenario4_EfootballFormation", {}).get("isFormation") is True
-                            and tahap83_res.get("skenario4_EfootballFormation", {}).get("isMenuLayout") is True
-                            and tahap83_res.get("skenario4_EfootballFormation", {}).get("isGame") is True
-                            and tahap83_res.get("skenario4_EfootballFormation", {}).get("canExit") is False
-                            and tahap83_res.get("skenario5_KonamiRed", {}).get("isGame") is True
-                            and tahap83_res.get("skenario5_KonamiRed", {}).get("hasNakedIsland") is True
-                            and tahap83_res.get("skenario5_KonamiRed", {}).get("canExit") is False
-                            and tahap83_res.get("skenario6_YouTubeBlueSlide", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario6_YouTubeBlueSlide", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario6_YouTubeBlueSlide", {}).get("isGame") is True
-                            and tahap83_res.get("skenario6_YouTubeBlueSlide", {}).get("canExit") is False
-                            and tahap83_res.get("skenario7_YouTubeDarkSlide", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario7_YouTubeDarkSlide", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario7_YouTubeDarkSlide", {}).get("isGame") is True
-                            and tahap83_res.get("skenario7_YouTubeDarkSlide", {}).get("canExit") is False
-                            and tahap83_res.get("skenario8_MinimizeYouTubeToPortrait", {}).get("hasTrueStatusBar") is True
-                            and tahap83_res.get("skenario8_MinimizeYouTubeToPortrait", {}).get("canExit") is True
-                            and tahap83_res.get("skenario8_MinimizeYouTubeToPortrait", {}).get("isGame") is False
-                            and tahap83_res.get("skenario9_HomeScreenUser", {}).get("hasTrueStatusBar") is True
-                            and tahap83_res.get("skenario9_HomeScreenUser", {}).get("canExit") is True
-                            and tahap83_res.get("skenario9_HomeScreenUser", {}).get("isGame") is False
-                            and tahap83_res.get("skenario10_ControlCenterHome", {}).get("isGame") is False
-                            and tahap83_res.get("skenario10_ControlCenterHome", {}).get("hasSideBar") is False
-                            and tahap83_res.get("skenario11_ThreadsApp", {}).get("hasLightAppChrome") is True
-                            and tahap83_res.get("skenario11_ThreadsApp", {}).get("isGame") is False
-                            and tahap83_res.get("skenario12_ToastCheck", {}).get("toastHidden") is True
-                            and tahap83_res.get("skenario13_InstagramReelsSquareVideo", {}).get("isReelsDarkChrome") is True
-                            and tahap83_res.get("skenario13_InstagramReelsSquareVideo", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario13_InstagramReelsSquareVideo", {}).get("hasSideBar") is False
-                            and tahap83_res.get("skenario13_InstagramReelsSquareVideo", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario13_InstagramReelsSquareVideo", {}).get("isGame") is False
-                            and tahap83_res.get("skenario14_RecentGraceAndFeedExit", {}).get("hasGrace") is True
-                            and tahap83_res.get("skenario14_RecentGraceAndFeedExit", {}).get("hasLightAppChrome") is True
-                            and tahap83_res.get("skenario14_RecentGraceAndFeedExit", {}).get("canExit") is True
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("hasDarkPortraitAppChrome") is True
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("hasPortraitBottomBar") is True
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("hasDualBlackPillarbox") is False
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("isGame") is False
-                            and tahap83_res.get("skenario15_GoogleTranslateDarkMode", {}).get("canExit") is True
-                            and tahap83_res.get("skenario16A_TikTokSplashScreen", {}).get("isAppSplashScreen") is True
-                            and tahap83_res.get("skenario16A_TikTokSplashScreen", {}).get("hasDualBlackPillarbox") is False
-                            and tahap83_res.get("skenario16A_TikTokSplashScreen", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario16A_TikTokSplashScreen", {}).get("isGame") is False
-                            and (tahap83_res.get("skenario16B_YouTubePortraitDarkMinimize", {}).get("hasLightPortraitAppChrome") is True or tahap83_res.get("skenario16B_YouTubePortraitDarkMinimize", {}).get("hasLightAppChrome") is True)
-                            and tahap83_res.get("skenario16B_YouTubePortraitDarkMinimize", {}).get("isGame") is False
-                            and tahap83_res.get("skenario16B_YouTubePortraitDarkMinimize", {}).get("canExit") is True
-                            and tahap83_res.get("skenario17_TikTokCommentSheet", {}).get("isCommentSheet") is True
-                            and tahap83_res.get("skenario17_TikTokCommentSheet", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario17_TikTokCommentSheet", {}).get("isGame") is False
-                            and tahap83_res.get("skenario17_TikTokCommentSheet", {}).get("canExit") is True
-                            and tahap83_res.get("skenario18_TikTokDarkFeed", {}).get("isGame") is False
-                            and tahap83_res.get("skenario18_TikTokDarkFeed", {}).get("hasTikTokBottomBar") is True
-                            and tahap83_res.get("skenario18_TikTokDarkFeed", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario18_TikTokDarkFeed", {}).get("canExit") is True
-                            and tahap83_res.get("skenario19_YouTubeLoadingSkeleton", {}).get("hasBothVideoHalvesActive") is False
-                            and tahap83_res.get("skenario19_YouTubeLoadingSkeleton", {}).get("hasDualBlackPillarbox") is False
-                            and tahap83_res.get("skenario19_YouTubeLoadingSkeleton", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario19_YouTubeLoadingSkeleton", {}).get("isGame") is False
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("hasPortraitBottomBar") is False
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isGame") is True
-                            and tahap83_res.get("skenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("canExit") is False
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("isCommentSheet") is True
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("hasDualBlackPillarbox") is False
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("isGame") is False
-                            and tahap83_res.get("skenario21_TikTokComments276", {}).get("canExit") is True
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("isPortraitPlayer") is True
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("isDefinitePortrait") is True
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("hasDualBlackPillarbox") is False
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("isYouTube") is False
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("isGame") is False
-                            and tahap83_res.get("skenario22_YouTubePortraitAd", {}).get("canExit") is True
-                            and tahap83_res.get("skenario23A_YouTubeFullscreenStudio", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario23A_YouTubeFullscreenStudio", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario23A_YouTubeFullscreenStudio", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario23A_YouTubeFullscreenStudio", {}).get("isGame") is True
-                            and tahap83_res.get("skenario23A_YouTubeFullscreenStudio", {}).get("canExit") is False
-                            and tahap83_res.get("skenario23B_YouTubeFullscreenMacMini", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario23B_YouTubeFullscreenMacMini", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario23B_YouTubeFullscreenMacMini", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario23B_YouTubeFullscreenMacMini", {}).get("isGame") is True
-                            and tahap83_res.get("skenario23B_YouTubeFullscreenMacMini", {}).get("canExit") is False
-                            and tahap83_res.get("skenario23C_YouTubeFullscreenWebWhite", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario23C_YouTubeFullscreenWebWhite", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario23C_YouTubeFullscreenWebWhite", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario23C_YouTubeFullscreenWebWhite", {}).get("isGame") is True
-                            and tahap83_res.get("skenario23C_YouTubeFullscreenWebWhite", {}).get("canExit") is False
+                            and tahap83_res.get("scenario1_InstagramPremierLeague", {}).get("isGame") is False
+                            and tahap83_res.get("scenario1_InstagramPremierLeague", {}).get("isFormation") is False
+                            and tahap83_res.get("scenario1_InstagramPremierLeague", {}).get("hasLightAppChrome") is True
+                            and tahap83_res.get("scenario2_InstagramDarkVideo", {}).get("isGame") is False
+                            and tahap83_res.get("scenario2_InstagramDarkVideo", {}).get("hasSideBar") is False
+                            and tahap83_res.get("scenario2_InstagramDarkVideo", {}).get("hasLightAppChrome") is True
+                            and tahap83_res.get("scenario3_TikTokDarkCar", {}).get("isGame") is False
+                            and tahap83_res.get("scenario3_TikTokDarkCar", {}).get("hasSideBar") is False
+                            and tahap83_res.get("scenario3_TikTokDarkCar", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario3_TikTokDarkCar", {}).get("hasTikTokBottomBar") is True
+                            and tahap83_res.get("scenario3_TikTokDarkCar", {}).get("canExit") is True
+                            and tahap83_res.get("scenario4_EfootballFormation", {}).get("isFormation") is True
+                            and tahap83_res.get("scenario4_EfootballFormation", {}).get("isMenuLayout") is True
+                            and tahap83_res.get("scenario4_EfootballFormation", {}).get("isGame") is True
+                            and tahap83_res.get("scenario4_EfootballFormation", {}).get("canExit") is False
+                            and tahap83_res.get("scenario5_KonamiRed", {}).get("isGame") is True
+                            and tahap83_res.get("scenario5_KonamiRed", {}).get("hasNakedIsland") is True
+                            and tahap83_res.get("scenario5_KonamiRed", {}).get("canExit") is False
+                            and tahap83_res.get("scenario6_YouTubeBlueSlide", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario6_YouTubeBlueSlide", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario6_YouTubeBlueSlide", {}).get("isGame") is True
+                            and tahap83_res.get("scenario6_YouTubeBlueSlide", {}).get("canExit") is False
+                            and tahap83_res.get("scenario7_YouTubeDarkSlide", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario7_YouTubeDarkSlide", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario7_YouTubeDarkSlide", {}).get("isGame") is True
+                            and tahap83_res.get("scenario7_YouTubeDarkSlide", {}).get("canExit") is False
+                            and tahap83_res.get("scenario8_MinimizeYouTubeToPortrait", {}).get("hasTrueStatusBar") is True
+                            and tahap83_res.get("scenario8_MinimizeYouTubeToPortrait", {}).get("canExit") is True
+                            and tahap83_res.get("scenario8_MinimizeYouTubeToPortrait", {}).get("isGame") is False
+                            and tahap83_res.get("scenario9_HomeScreenUser", {}).get("hasTrueStatusBar") is True
+                            and tahap83_res.get("scenario9_HomeScreenUser", {}).get("canExit") is True
+                            and tahap83_res.get("scenario9_HomeScreenUser", {}).get("isGame") is False
+                            and tahap83_res.get("scenario10_ControlCenterHome", {}).get("isGame") is False
+                            and tahap83_res.get("scenario10_ControlCenterHome", {}).get("hasSideBar") is False
+                            and tahap83_res.get("scenario11_ThreadsApp", {}).get("hasLightAppChrome") is True
+                            and tahap83_res.get("scenario11_ThreadsApp", {}).get("isGame") is False
+                            and tahap83_res.get("scenario12_ToastCheck", {}).get("toastHidden") is True
+                            and tahap83_res.get("scenario13_InstagramReelsSquareVideo", {}).get("isReelsDarkChrome") is True
+                            and tahap83_res.get("scenario13_InstagramReelsSquareVideo", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario13_InstagramReelsSquareVideo", {}).get("hasSideBar") is False
+                            and tahap83_res.get("scenario13_InstagramReelsSquareVideo", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario13_InstagramReelsSquareVideo", {}).get("isGame") is False
+                            and tahap83_res.get("scenario14_RecentGraceAndFeedExit", {}).get("hasGrace") is True
+                            and tahap83_res.get("scenario14_RecentGraceAndFeedExit", {}).get("hasLightAppChrome") is True
+                            and tahap83_res.get("scenario14_RecentGraceAndFeedExit", {}).get("canExit") is True
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("hasDarkPortraitAppChrome") is True
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("hasPortraitBottomBar") is True
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("hasDualBlackPillarbox") is False
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("isGame") is False
+                            and tahap83_res.get("scenario15_GoogleTranslateDarkMode", {}).get("canExit") is True
+                            and tahap83_res.get("scenario16A_TikTokSplashScreen", {}).get("isAppSplashScreen") is True
+                            and tahap83_res.get("scenario16A_TikTokSplashScreen", {}).get("hasDualBlackPillarbox") is False
+                            and tahap83_res.get("scenario16A_TikTokSplashScreen", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario16A_TikTokSplashScreen", {}).get("isGame") is False
+                            and (tahap83_res.get("scenario16B_YouTubePortraitDarkMinimize", {}).get("hasLightPortraitAppChrome") is True or tahap83_res.get("scenario16B_YouTubePortraitDarkMinimize", {}).get("hasLightAppChrome") is True)
+                            and tahap83_res.get("scenario16B_YouTubePortraitDarkMinimize", {}).get("isGame") is False
+                            and tahap83_res.get("scenario16B_YouTubePortraitDarkMinimize", {}).get("canExit") is True
+                            and tahap83_res.get("scenario17_TikTokCommentSheet", {}).get("isCommentSheet") is True
+                            and tahap83_res.get("scenario17_TikTokCommentSheet", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario17_TikTokCommentSheet", {}).get("isGame") is False
+                            and tahap83_res.get("scenario17_TikTokCommentSheet", {}).get("canExit") is True
+                            and tahap83_res.get("scenario18_TikTokDarkFeed", {}).get("isGame") is False
+                            and tahap83_res.get("scenario18_TikTokDarkFeed", {}).get("hasTikTokBottomBar") is True
+                            and tahap83_res.get("scenario18_TikTokDarkFeed", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario18_TikTokDarkFeed", {}).get("canExit") is True
+                            and tahap83_res.get("scenario19_YouTubeLoadingSkeleton", {}).get("hasBothVideoHalvesActive") is False
+                            and tahap83_res.get("scenario19_YouTubeLoadingSkeleton", {}).get("hasDualBlackPillarbox") is False
+                            and tahap83_res.get("scenario19_YouTubeLoadingSkeleton", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario19_YouTubeLoadingSkeleton", {}).get("isGame") is False
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("hasPortraitBottomBar") is False
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("isGame") is True
+                            and tahap83_res.get("scenario20_YouTubeFullscreenPodcastAssistiveTouch", {}).get("canExit") is False
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("isCommentSheet") is True
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("hasDualBlackPillarbox") is False
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("isGame") is False
+                            and tahap83_res.get("scenario21_TikTokComments276", {}).get("canExit") is True
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("isPortraitPlayer") is True
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("isDefinitePortrait") is True
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("hasDualBlackPillarbox") is False
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("isYouTube") is False
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("isGame") is False
+                            and tahap83_res.get("scenario22_YouTubePortraitAd", {}).get("canExit") is True
+                            and tahap83_res.get("scenario23A_YouTubeFullscreenStudio", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario23A_YouTubeFullscreenStudio", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario23A_YouTubeFullscreenStudio", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario23A_YouTubeFullscreenStudio", {}).get("isGame") is True
+                            and tahap83_res.get("scenario23A_YouTubeFullscreenStudio", {}).get("canExit") is False
+                            and tahap83_res.get("scenario23B_YouTubeFullscreenMacMini", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario23B_YouTubeFullscreenMacMini", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario23B_YouTubeFullscreenMacMini", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario23B_YouTubeFullscreenMacMini", {}).get("isGame") is True
+                            and tahap83_res.get("scenario23B_YouTubeFullscreenMacMini", {}).get("canExit") is False
+                            and tahap83_res.get("scenario23C_YouTubeFullscreenWebWhite", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario23C_YouTubeFullscreenWebWhite", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario23C_YouTubeFullscreenWebWhite", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario23C_YouTubeFullscreenWebWhite", {}).get("isGame") is True
+                            and tahap83_res.get("scenario23C_YouTubeFullscreenWebWhite", {}).get("canExit") is False
                         )
 
                         tahap88_ok = (
                             tahap87_ok
-                            and tahap83_res.get("skenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("hasNotchPill") is True
-                            and tahap83_res.get("skenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("hasTrueStatusBar") is True
-                            and tahap83_res.get("skenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("isFormation") is False
-                            and tahap83_res.get("skenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("isGame") is False
-                            and tahap83_res.get("skenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("canExit") is True
-                            and tahap83_res.get("skenario24B_TikTokNotchBlueClockPill", {}).get("hasNotchPill") is True
-                            and tahap83_res.get("skenario24B_TikTokNotchBlueClockPill", {}).get("hasTrueStatusBar") is True
-                            and tahap83_res.get("skenario24B_TikTokNotchBlueClockPill", {}).get("isGame") is False
-                            and tahap83_res.get("skenario24B_TikTokNotchBlueClockPill", {}).get("canExit") is True
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isSplash") is False
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("hasActiveVideoBody") is True
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isGame") is True
-                            and tahap83_res.get("skenario25_YouTubeFullscreenHermesDarkStudio", {}).get("canExit") is False
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("isPortraitPlayer") is False
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("activeZones", 0) >= 2
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("isGame") is True
-                            and tahap83_res.get("skenario26_YouTubeFullscreenPasangAiAgent", {}).get("canExit") is False
+                            and tahap83_res.get("scenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("hasNotchPill") is True
+                            and tahap83_res.get("scenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("hasTrueStatusBar") is True
+                            and tahap83_res.get("scenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("isFormation") is False
+                            and tahap83_res.get("scenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("isGame") is False
+                            and tahap83_res.get("scenario24A_IndodanaGreenAdNotchBlueClockPill", {}).get("canExit") is True
+                            and tahap83_res.get("scenario24B_TikTokNotchBlueClockPill", {}).get("hasNotchPill") is True
+                            and tahap83_res.get("scenario24B_TikTokNotchBlueClockPill", {}).get("hasTrueStatusBar") is True
+                            and tahap83_res.get("scenario24B_TikTokNotchBlueClockPill", {}).get("isGame") is False
+                            and tahap83_res.get("scenario24B_TikTokNotchBlueClockPill", {}).get("canExit") is True
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isSplash") is False
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("hasActiveVideoBody") is True
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("isGame") is True
+                            and tahap83_res.get("scenario25_YouTubeFullscreenHermesDarkStudio", {}).get("canExit") is False
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("isPortraitPlayer") is False
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("activeZones", 0) >= 2
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("isGame") is True
+                            and tahap83_res.get("scenario26_YouTubeFullscreenPasangAiAgent", {}).get("canExit") is False
                         )
 
                         tahap89_ok = (
                             tahap88_ok
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("topPillarBlack") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("hasCleanCorridors") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("botPillarBlack") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isGame") is True
-                            and tahap83_res.get("skenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("canExit") is False
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("topPillarBlack") is True
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("botPillarBlack") is True
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isGame") is True
-                            and tahap83_res.get("skenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("canExit") is False
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("hasWhiteCard") is False
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isGame") is True
-                            and tahap83_res.get("skenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("canExit") is False
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("topPillarBlack") is True
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("botPillarBlack") is True
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isYouTube") is True
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isGame") is True
-                            and tahap83_res.get("skenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("canExit") is False
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("topPillarBlack") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("hasCleanCorridors") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("botPillarBlack") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("isGame") is True
+                            and tahap83_res.get("scenario27A_YouTubeFullscreenVedaDarkSlide", {}).get("canExit") is False
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("topPillarBlack") is True
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("botPillarBlack") is True
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("isGame") is True
+                            and tahap83_res.get("scenario27B_YouTubeFullscreenVedaWhiteSlide", {}).get("canExit") is False
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("hasWhiteCard") is False
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("isGame") is True
+                            and tahap83_res.get("scenario28A_YouTubeFullscreenPasangAiAgentDarkJacket", {}).get("canExit") is False
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("topPillarBlack") is True
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("botPillarBlack") is True
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isYouTube") is True
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("isGame") is True
+                            and tahap83_res.get("scenario28B_YouTubeFullscreenPasangAiAgentChapter1", {}).get("canExit") is False
                         )
 
                         tahap90_ok = (
                             tahap89_ok
-                            and tahap83_res.get("skenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("hasSideBar") is True
-                            and tahap83_res.get("skenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("hasLandscapeOsd") is True
-                            and tahap83_res.get("skenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("isGame") is True
-                            and tahap83_res.get("skenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("canExit") is False
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("topPillarBlack") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("botPillarBlack") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasCleanCorridors") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasDualBlackPillarbox") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasStickyLock") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("strictPortraitExitProof") is False
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("isDefinitePortrait") is False
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("isGame") is True
-                            and tahap83_res.get("skenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("canExit") is False
-                            and tahap83_res.get("skenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("hasLandscapeOsd") is True
-                            and tahap83_res.get("skenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("strictPortraitExitProof") is False
-                            and tahap83_res.get("skenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("isGame") is True
-                            and tahap83_res.get("skenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("canExit") is False
-                            and tahap83_res.get("skenario30B_YouTubePortraitWatchPageMinimize", {}).get("exitByWatchPage") is True
-                            and tahap83_res.get("skenario30B_YouTubePortraitWatchPageMinimize", {}).get("strictPortraitExitProof") is True
-                            and tahap83_res.get("skenario30B_YouTubePortraitWatchPageMinimize", {}).get("canExit") is True
-                            and tahap83_res.get("skenario30C_IosHomeScreenPip", {}).get("exitByHomeScreen") is True
-                            and tahap83_res.get("skenario30C_IosHomeScreenPip", {}).get("strictPortraitExitProof") is True
-                            and tahap83_res.get("skenario30C_IosHomeScreenPip", {}).get("canExit") is True
+                            and tahap83_res.get("scenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("hasSideBar") is True
+                            and tahap83_res.get("scenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("hasLandscapeOsd") is True
+                            and tahap83_res.get("scenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("isGame") is True
+                            and tahap83_res.get("scenario29A_YouTubeFullscreenFerryIrwandiOsd", {}).get("canExit") is False
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("topPillarBlack") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("botPillarBlack") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasCleanCorridors") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasDualBlackPillarbox") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("hasStickyLock") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("strictPortraitExitProof") is False
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("isDefinitePortrait") is False
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("isGame") is True
+                            and tahap83_res.get("scenario29B_YouTubeFullscreenFerryIrwandiAmbient", {}).get("canExit") is False
+                            and tahap83_res.get("scenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("hasLandscapeOsd") is True
+                            and tahap83_res.get("scenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("strictPortraitExitProof") is False
+                            and tahap83_res.get("scenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("isGame") is True
+                            and tahap83_res.get("scenario30A_YouTubeFullscreenKampusMalakaZoom", {}).get("canExit") is False
+                            and tahap83_res.get("scenario30B_YouTubePortraitWatchPageMinimize", {}).get("exitByWatchPage") is True
+                            and tahap83_res.get("scenario30B_YouTubePortraitWatchPageMinimize", {}).get("strictPortraitExitProof") is True
+                            and tahap83_res.get("scenario30B_YouTubePortraitWatchPageMinimize", {}).get("canExit") is True
+                            and tahap83_res.get("scenario30C_IosHomeScreenPip", {}).get("exitByHomeScreen") is True
+                            and tahap83_res.get("scenario30C_IosHomeScreenPip", {}).get("strictPortraitExitProof") is True
+                            and tahap83_res.get("scenario30C_IosHomeScreenPip", {}).get("canExit") is True
                         )
 
                         tahap89_ok = tahap90_ok
@@ -4579,7 +4579,7 @@ def _run_ui_self_test() -> int:
                             "results": tahap83_res
                         }
 
-                        # Step F: Tahap 91 Verification (Full Screen Settings Drawer Open/Close & Compact Swipe Nav Labels)
+                        # Step F: Stage 91 Verification (Full Screen Settings Drawer Open/Close & Compact Swipe Nav Labels)
                         try:
                             # 1. Ensure window in Portrait before test
                             window.evaluate_js('(() => { const c = document.querySelector("#close-settings"); if (c) c.click(); if (typeof window.setLandscapeOrientation === "function") window.setLandscapeOrientation(false); })()')
@@ -4736,8 +4736,8 @@ def _run_ui_self_test() -> int:
                             if not tahap91_ok:
                                 passed = False
 
-                            # Step G: Tahap 92 Verification (eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen Lock)
-                            t92_s31 = tahap83_res.get("skenario31_EfootballMessiYamalPoster", {})
+                            # Step G: Stage 92 Verification (eFootball 2027 Lionel Messi & Lamine Yamal Neon Poster Screen Lock)
+                            t92_s31 = tahap83_res.get("scenario31_EfootballMessiYamalPoster", {})
                             tahap92_ok = (
                                 tahap91_ok
                                 and t92_s31.get("hasNotchPill_at0") is False
@@ -4762,9 +4762,9 @@ def _run_ui_self_test() -> int:
                             if not tahap92_ok:
                                 passed = False
 
-                            # Step H: Tahap 93 Verification (iPhone 17 Pro Real Home Screen User & Folder Social Stability)
-                            t93_s32a = tahap83_res.get("skenario32A_Iphone17ProHomeScreenUser", {})
-                            t93_s32b = tahap83_res.get("skenario32B_Iphone17ProFolderSocial", {})
+                            # Step H: Stage 93 Verification (iPhone 17 Pro Real Home Screen User & Folder Social Stability)
+                            t93_s32a = tahap83_res.get("scenario32A_Iphone17ProHomeScreenUser", {})
+                            t93_s32b = tahap83_res.get("scenario32B_Iphone17ProFolderSocial", {})
                             tahap93_ok = (
                                 tahap92_ok
                                 and t93_s32a.get("isNeonPoster") is False
@@ -4784,14 +4784,14 @@ def _run_ui_self_test() -> int:
 
                             test_data["tahap93_verification"] = {
                                 "passed": tahap93_ok,
-                                "skenario32A": t93_s32a,
-                                "skenario32B": t93_s32b,
-                                "skenario31": t92_s31
+                                "scenario32A": t93_s32a,
+                                "scenario32B": t93_s32b,
+                                "scenario31": t92_s31
                             }
                             if not tahap93_ok:
                                 passed = False
 
-                            # Step I: Tahap 94 Verification (Long-Session Performance & GPU Anti-Throttling)
+                            # Step I: Stage 94 Verification (Long-Session Performance & GPU Anti-Throttling)
                             try:
                                 from handset.server import _get_current_wallpaper_file_and_signature
                                 # Sub-Test 2D: Wallpaper signature cache (100 calls < 5ms)
@@ -4915,7 +4915,7 @@ def _run_ui_self_test() -> int:
                                 if not tahap94_ok:
                                     passed = False
 
-                                # Step K: Tahap 95 Verification (Instant Bluetooth Audio Sink & Real-Time Wallpaper Sync)
+                                # Step K: Stage 95 Verification (Instant Bluetooth Audio Sink & Real-Time Wallpaper Sync)
                                 try:
                                     # Sub-Test 2A: Verify Bluetooth Audio Sink 5-attempt wake & retry loop + strict Opened state check
                                     from handset.audio import AUDIO_POWERSHELL_STA_HOST, audio_manager
@@ -5028,7 +5028,7 @@ def _run_ui_self_test() -> int:
                                     if not tahap95_ok:
                                         passed = False
 
-                                    # Tahap 96: Visual QR Bridge Verification
+                                    # Stage 96: Visual QR Bridge Verification
                                     try:
                                         from handset.qr_bridge import decode_qr_from_image, generate_qr_test_image
                                         
@@ -5100,7 +5100,7 @@ def _run_ui_self_test() -> int:
                                         if not tahap96_ok:
                                             passed = False
 
-                                        # Tahap 97: Hybrid Visual QR Bridge + Direct Unhighlighted URL Scanner Verification
+                                        # Stage 97: Hybrid Visual QR Bridge + Direct Unhighlighted URL Scanner Verification
                                         try:
                                             from handset.qr_bridge import decode_qr_from_image, generate_qr_test_image, extract_visible_url_from_frame
                                             from PIL import Image as _PILImg, ImageDraw as _PILDdr, ImageFont as _PILFnt
@@ -5175,7 +5175,7 @@ def _run_ui_self_test() -> int:
                                             if not tahap97_ok:
                                                 passed = False
 
-                                            # Tahap 98 Verification Suite
+                                            # Stage 98 Verification Suite
                                             try:
                                                 from handset.qr_bridge import (
                                                     extract_url_or_fragment_from_frame,
@@ -5284,7 +5284,7 @@ def _run_ui_self_test() -> int:
                                                 if not tahap98_ok:
                                                     passed = False
 
-                                                # Tahap 99 Verification Suite: Multi-Line Wrapped Spotlight Assembler
+                                                # Stage 99 Verification Suite: Multi-Line Wrapped Spotlight Assembler
                                                 try:
                                                     from handset.qr_bridge import (
                                                         extract_visible_url_from_frame,
@@ -5299,7 +5299,7 @@ def _run_ui_self_test() -> int:
                                                         get_windows_clipboard_text,
                                                     )
 
-                                                    # Sub-Test 2A: Kasus Nyata Video User Detik 00:14
+                                                    # Sub-Test 2A: Real Case from User Video at 00:14
                                                     t99_target_url = "https://www.instagram.com/p/DVfE5d9kydZ/?igsh=MW81dmZra2htOTc2bA=="
                                                     t99_W, t99_H = 1216, 2656
                                                     try:
@@ -5384,7 +5384,7 @@ def _run_ui_self_test() -> int:
                                                     if not tahap99_ok:
                                                         passed = False
 
-                                                    # Tahap 100 Verification Suite: Perfect 1-Click Grab Link (Alt+B)
+                                                    # Stage 100 Verification Suite: Perfect 1-Click Grab Link (Alt+B)
                                                     try:
                                                         from handset.qr_bridge import (
                                                             assemble_multiline_url_from_lines,
@@ -5430,7 +5430,7 @@ def _run_ui_self_test() -> int:
                                                             const pills = Array.from(document.querySelectorAll(".shortcut-pill")).map(p => p.textContent.trim());
                                                             const hasAltB = pills.includes("Alt+B (Grab Link)");
                                                             const hasNoAltG = !pills.some(p => p.includes("Alt+G"));
-                                                            const isBtnCorrect = (btnScanText === "Grab Link (Alt+B)");  // Tahap 125: label Fluent SVG tanpa emoji
+                                                            const isBtnCorrect = (btnScanText === "Grab Link (Alt+B)");  // Stage 125: Fluent SVG label without emoji
                                                             const isGuideRemoved = (btnGuide === null && guideBox === null);
                                                             return {
                                                                 btnScanText: btnScanText,
@@ -5490,7 +5490,7 @@ def _run_ui_self_test() -> int:
                                                         if not tahap100_ok:
                                                             passed = False
 
-                                                        # Tahap 101 Verification Suite: Multi-Device iPhone 11 Pro Max + iPhone 17 Pro Spotlight Grab Link
+                                                        # Stage 101 Verification Suite: Multi-Device iPhone 11 Pro Max + iPhone 17 Pro Spotlight Grab Link
                                                         try:
                                                             from handset.qr_bridge import (
                                                                 extract_visible_url_from_frame,
@@ -5503,7 +5503,7 @@ def _run_ui_self_test() -> int:
                                                             import inspect
                                                             from handset import screen as handset_screen
 
-                                                            # Sub-Test 2A: iPhone 11 Pro Max Kasus 1 (Detik 00:45 @jktinfolk)
+                                                            # Sub-Test 2A: iPhone 11 Pro Max Case 1 (at 00:45 @jktinfolk)
                                                             t101_W, t101_H = 1216, 2656
                                                             im_c1 = _PILImg.new("RGB", (t101_W, t101_H), (15, 15, 18))
                                                             d_c1 = _PILDdr.Draw(im_c1)
@@ -5524,7 +5524,7 @@ def _run_ui_self_test() -> int:
                                                             res_c1 = extract_visible_url_from_frame(im_c1)
                                                             t101_sub2a_ok = (res_c1 == "https://www.instagram.com/p/DVOiS_PEj3t/?igsh=MWNncGsxajh1eTh4Yw==")
 
-                                                            # Sub-Test 2B: iPhone 11 Pro Max Kasus 2 (Detik 01:29 @indobildan)
+                                                            # Sub-Test 2B: iPhone 11 Pro Max Case 2 (at 01:29 @indobildan)
                                                             im_c2 = _PILImg.new("RGB", (t101_W, t101_H), (15, 15, 18))
                                                             d_c2 = _PILDdr.Draw(im_c2)
                                                             d_c2.text((90, 505), "🔍 https://www.insta...ZzI0wa3Rp", fill=(255, 255, 255), font=t99_font_lg)
@@ -5538,7 +5538,7 @@ def _run_ui_self_test() -> int:
                                                             res_c2 = extract_visible_url_from_frame(im_c2)
                                                             t101_sub2b_ok = (res_c2 == "https://www.instagram.com/p/DVf3daZEwa3/?igsh=NTY5NWRmZzI0wa3Rp")
 
-                                                            # Sub-Test 2C: 100% Backward compatibility with iPhone 17 Pro cases (Sub-Test 2A Tahap 100)
+                                                            # Sub-Test 2C: 100% Backward compatibility with iPhone 17 Pro cases (Sub-Test 2A Stage 100)
                                                             t101_sub2c_ok = bool(t100_sub2a_ok and t100_sub2c_ok)
 
                                                             # Sub-Test 2D: Spotlight Macro Code Inspection (NO 0x29 Escape on close, NO Backspace before paste)
@@ -5581,7 +5581,7 @@ def _run_ui_self_test() -> int:
                                                             if not tahap101_ok:
                                                                 passed = False
 
-                                                            # Tahap 102 Verification Suite: Reels, Threads Share, & Bottom Bar Cross-Zone Fusion
+                                                            # Stage 102 Verification Suite: Reels, Threads Share, & Bottom Bar Cross-Zone Fusion
                                                             try:
                                                                 from handset.qr_bridge import (
                                                                     extract_visible_url_from_frame,
@@ -5591,7 +5591,7 @@ def _run_ui_self_test() -> int:
                                                                     pick_best_extracted_url,
                                                                 )
 
-                                                                # Sub-Test 2A: Kasus 1 Reels @mood.zall20 (DU5fAYk/pqA -> DU5fAYkkpqA)
+                                                                # Sub-Test 2A: Case 1 Reels @mood.zall20 (DU5fAYk/pqA -> DU5fAYkkpqA)
                                                                 c1_card = ["https://www.instagram.com/reel/DU5fAYk/pqA/?igsh=MWtvaG8zbnd2NjR1NA=="]
                                                                 c1_bot = "🔍 AYkkpqA/?igsh=MWtvaG8zbnd2NjR1NA== ⊗"
                                                                 c1_frag = extract_bottom_bar_fragment(c1_bot)
@@ -5599,7 +5599,7 @@ def _run_ui_self_test() -> int:
                                                                 res_t102_c1 = pick_best_extracted_url(c1_card + c1_fused)
                                                                 t102_sub2a_ok = (res_t102_c1 == "https://www.instagram.com/reel/DU5fAYkkpqA/?igsh=MWtvaG8zbnd2NjR1NA==")
 
-                                                                # Sub-Test 2B: Kasus 2 Reels Karate (DUszSla -> DUszSlaD8iD)
+                                                                # Sub-Test 2B: Case 2 Reels Karate (DUszSla -> DUszSlaD8iD)
                                                                 c2_card = ["https://www.instagram.com/reel/DUszSla"]
                                                                 c2_bot = "🔍 zSlaD8iD/?igsh=MW9yajN2dncxMGduZQ== ⊗"
                                                                 c2_frag = extract_bottom_bar_fragment(c2_bot)
@@ -5607,7 +5607,7 @@ def _run_ui_self_test() -> int:
                                                                 res_t102_c2 = pick_best_extracted_url(c2_card + c2_fused)
                                                                 t102_sub2b_ok = (res_t102_c2 == "https://www.instagram.com/reel/DUszSlaD8iD/?igsh=MW9yajN2dncxMGduZQ==")
 
-                                                                # Sub-Test 2C: Kasus 3 Reels Police (DVfe298kjsj7-igsh= -> DVfe298kjsj/?igsh=)
+                                                                # Sub-Test 2C: Case 3 Reels Police (DVfe298kjsj7-igsh= -> DVfe298kjsj/?igsh=)
                                                                 c3_card = ["https://www.instagram.com/reel/DVfe298kjsj7-igsh=MWFpNGJ0dmZqN2IyaQ=="]
                                                                 c3_bot = "🔍 fe298kjsj/?igsh=MWFpNGJ0dmZqN2IyaQ== ⊗"
                                                                 c3_frag = extract_bottom_bar_fragment(c3_bot)
@@ -5615,7 +5615,7 @@ def _run_ui_self_test() -> int:
                                                                 res_t102_c3 = pick_best_extracted_url(c3_card + c3_fused)
                                                                 t102_sub2c_ok = (res_t102_c3 == "https://www.instagram.com/reel/DVfe298kjsj/?igsh=MWFpNGJ0dmZqN2IyaQ==")
 
-                                                                # Sub-Test 2D: Kasus 4 Threads Share SnB0b30_c7aqqyy (Synthetic Frame 1216x2656)
+                                                                # Sub-Test 2D: Case 4 Threads Share SnB0b30_c7aqqyy (Synthetic Frame 1216x2656)
                                                                 t102_W, t102_H = 1216, 2656
                                                                 im_th = _PILImg.new("RGB", (t102_W, t102_H), (15, 15, 18))
                                                                 d_th = _PILDdr.Draw(im_th)
@@ -5659,7 +5659,7 @@ def _run_ui_self_test() -> int:
                                                                 if not tahap102_ok:
                                                                     passed = False
 
-                                                                # Tahap 103 Verification Suite: First-Click Buka Tautan Banner, Dual-Snapshot Cursor Shift, & Anchor Fusion
+                                                                # Stage 103 Verification Suite: First-Click "Buka Tautan" (Open Link) Banner, Dual-Snapshot Cursor Shift, & Anchor Fusion
                                                                 try:
                                                                     from handset.qr_bridge import (
                                                                         clean_spotlight_text_line,
@@ -5671,7 +5671,7 @@ def _run_ui_self_test() -> int:
                                                                         pick_best_extracted_url,
                                                                     )
 
-                                                                    # Sub-Test 2A: Kasus Klik Pertama Detik 00:14 & 01:44 (Banner Buka Tautan Tail-Ellipsis + Bar Bawah)
+                                                                    # Sub-Test 2A: First-Click Case at 00:14 & 01:44 ("Buka Tautan" Banner Tail-Ellipsis + Bottom Bar)
                                                                     c1_banner = "www.instagram.com/p/DVfd23Phu6_/?igsh=M..."
                                                                     c1_bot = "🔍 d23Phu6_/?igsh=MWVmbmZoc2p0b3N1Zw== ⊗"
                                                                     c1_banner_cl = clean_extracted_url(c1_banner)
@@ -5691,7 +5691,7 @@ def _run_ui_self_test() -> int:
                                                                         res_t103_2a_reel == "https://www.instagram.com/reel/DVn1rJkD7Xp_/?igsh=N2htc253Z31pMmo2"
                                                                     )
 
-                                                                    # Sub-Test 2B: Kasus Anchor Fusion & Eliminasi Bug J7 (00:41 - 00:51)
+                                                                    # Sub-Test 2B: Anchor Fusion & Bug J7 Elimination Case (00:41 - 00:51)
                                                                     b_card = "https://www.instagram.com/p/DVfdnrd23J7/?igsh=MWVmbmZoc2p0b3N1Zw=="
                                                                     b_tail = "d23Phu6/?igsh=MWVmbmZoc2p0b3N1Zw=="
                                                                     b_head = "https://www.instagram.com/p/DVfd23Phu6_/?ig"
@@ -5740,7 +5740,7 @@ def _run_ui_self_test() -> int:
                                                                     if not tahap103_ok:
                                                                         passed = False
 
-                                                                    # Tahap 104 Verification Suite: Safari Zone Split (2A & 2B), Threads /share/ Tail-Ellipsis, Cursor Strip, & Cross-Zone Char Correction
+                                                                    # Stage 104 Verification Suite: Safari Zone Split (2A & 2B), Threads /share/ Tail-Ellipsis, Cursor Strip, & Cross-Zone Char Correction
                                                                     try:
                                                                         from handset.qr_bridge import (
                                                                             extract_visible_url_from_frame,
@@ -5775,21 +5775,21 @@ def _run_ui_self_test() -> int:
 
                                                                         im_t104_2b = _PILImg.new("RGB", (t104_W, t104_H), (15, 15, 18))
                                                                         d_2b = _PILDdr.Draw(im_t104_2b)
-                                                                        # Zona 2B (y = 520..620): Banner Buka Tautan with 'DPTL_8-BOhZ/?igsh=M2...'
+                                                                        # Zone 2B (y = 520..620): "Buka Tautan" (Open Link) Banner with 'DPTL_8-BOhZ/?igsh=M2...'
                                                                         d_2b.rounded_rectangle([60, 510, t104_W - 60, 630], radius=20, fill=(32, 34, 40))
                                                                         d_2b.text((215, 525), "Dari Instagram — Buka Tautan", fill=(210, 210, 220), font=t104_font_sm)
                                                                         d_2b.text((215, 568), "www.instagram.com/p/DPTL_8-BOhZ/?igsh=M2...", fill=(155, 155, 165), font=t104_font_sm)
                                                                         # y = 665..710: Section Header 'Situs Web' & middle-ellipsis suggestion
                                                                         d_2b.text((80, 665), "Situs Web", fill=(160, 160, 170), font=t99_font_bd)
                                                                         d_2b.text((420, 668), "🔍 https://www.insta...M2llNDd1Y2NweHV3aw==", fill=(140, 140, 150), font=t104_font_sm)
-                                                                        # Zona 2A (y = 750..1120): Kartu Safari
+                                                                        # Zone 2A (y = 750..1120): Safari Card
                                                                         d_2b.rounded_rectangle([60, 740, t104_W - 60, 1120], radius=24, fill=(28, 30, 36), outline=(60, 62, 70), width=1)
                                                                         d_2b.ellipse([90, 790, 190, 890], fill=(0, 122, 255))
                                                                         d_2b.text((250, 760), "https://www.instagram.com/p/", fill=(255, 255, 255), font=t99_font_lg)
                                                                         d_2b.text((250, 825), "DPTL_8-BGhZ/?", fill=(255, 255, 255), font=t99_font_lg)
                                                                         d_2b.text((250, 890), "igsh=M2llNDd1Y2NweHV3aw==", fill=(255, 255, 255), font=t99_font_lg)
                                                                         d_2b.text((250, 960), "Situs Web", fill=(140, 140, 150), font=t99_font_bd)
-                                                                        # Zona 3 (y = 2360..2480): Bottom Search Bar
+                                                                        # Zone 3 (y = 2360..2480): Bottom Search Bar
                                                                         d_2b.rounded_rectangle([50, 2350, t104_W - 50, 2495], radius=32, fill=(38, 40, 48))
                                                                         d_2b.text((80, 2395), "🔍", fill=(180, 180, 190), font=t99_font_bd)
                                                                         d_2b.text((165, 2395), "8-BGhZ/?igsh=M2llNDd1Y2NweHV3aw==", fill=(255, 255, 255), font=t99_font_lg)
@@ -5846,7 +5846,7 @@ def _run_ui_self_test() -> int:
                                                                             and u_mul == "https://www.threads.com/share/_vPQBHi_"
                                                                         )
 
-                                                                        # Sub-Test 2E: Full Zero-Regression Suite (Tahap 103..93)
+                                                                        # Sub-Test 2E: Full Zero-Regression Suite (Stage 103..93)
                                                                         t104_sub2e_ok = bool(
                                                                             tahap103_ok and tahap102_ok and tahap101_ok and tahap100_ok
                                                                             and tahap99_ok and tahap98_ok and tahap97_ok and tahap96_ok
@@ -5865,7 +5865,7 @@ def _run_ui_self_test() -> int:
                                                                         if not tahap104_ok:
                                                                             passed = False
 
-                                                                        # Tahap 105 Verification Suite: Sliding Overlap, Dynamic Shortcodes (11-14 chars), Underscore Ground-Truth, & Threads Cleanup
+                                                                        # Stage 105 Verification Suite: Sliding Overlap, Dynamic Shortcodes (11-14 chars), Underscore Ground-Truth, & Threads Cleanup
                                                                         try:
                                                                             # Sub-Test 2A: Case 1 (00:15 / 00:25) IG Feed 11 chars DVfaB26P3lE
                                                                             res_t105_2a = stitch_url_head_and_tail(
@@ -5921,7 +5921,7 @@ def _run_ui_self_test() -> int:
                                                                                 and rej_ell == ""
                                                                             )
 
-                                                                            # Sub-Test 2H: Full Zero-Regression Suite (Tahap 104..93)
+                                                                            # Sub-Test 2H: Full Zero-Regression Suite (Stage 104..93)
                                                                             t105_sub2h_ok = bool(
                                                                                 tahap104_ok and tahap103_ok and tahap102_ok and tahap101_ok and tahap100_ok
                                                                                 and tahap99_ok and tahap98_ok and tahap97_ok and tahap96_ok
@@ -5946,7 +5946,7 @@ def _run_ui_self_test() -> int:
                                                                             if not tahap105_ok:
                                                                                 passed = False
 
-                                                                            # Tahap 106 Verification Suite: Direct Windows Clipboard Copy, Double Domain Cleaning, & Prefix-Window Overlap Fusion
+                                                                            # Stage 106 Verification Suite: Direct Windows Clipboard Copy, Double Domain Cleaning, & Prefix-Window Overlap Fusion
                                                                             try:
                                                                                 # Sub-Test 2A: @gerindra.official DR3oaeVj9T2 vs to7pa / to7pp
                                                                                 res_t106_2a = stitch_url_head_and_tail(
@@ -5999,7 +5999,7 @@ def _run_ui_self_test() -> int:
                                                                                     and clip_read_val == clip_test_url
                                                                                 )
 
-                                                                                # Sub-Test 2F: Full Zero-Regression Suite (Tahap 105..93)
+                                                                                # Sub-Test 2F: Full Zero-Regression Suite (Stage 105..93)
                                                                                 t106_sub2f_ok = bool(
                                                                                     tahap105_ok and tahap104_ok and tahap103_ok and tahap102_ok and tahap101_ok and tahap100_ok
                                                                                     and tahap99_ok and tahap98_ok and tahap97_ok and tahap96_ok
@@ -6021,7 +6021,7 @@ def _run_ui_self_test() -> int:
                                                                                 if not tahap106_ok:
                                                                                     passed = False
 
-                                                                                # Tahap 107 Verification Suite: Anchor.net OCR, Mid-Shortcode 17 Fix, Anisotropic Stretch & Multiline Safari Card
+                                                                                # Stage 107 Verification Suite: Anchor.net OCR, Mid-Shortcode 17 Fix, Anisotropic Stretch & Multiline Safari Card
                                                                                 try:
                                                                                     from handset.qr_bridge import (
                                                                                         clean_extracted_url,
@@ -6048,7 +6048,7 @@ def _run_ui_self_test() -> int:
                                                                                         and "https://www.instagram.com/reel/DViT17WEvU7/?igsh=a2g3cjhzdjpmbjc5" in asm_2a
                                                                                     )
 
-                                                                                    # Sub-Test 2B: @infolokalfakt.id DVfWZZaCM55k (12 chars, Skenario A & B)
+                                                                                    # Sub-Test 2B: @infolokalfakt.id DVfWZZaCM55k (12 chars, Scenario A & B)
                                                                                     fused_2b_a = fuse_codes("DVfWZZaCM55", "WZZaCM55k")
                                                                                     fused_2b_b = fuse_codes("DVfWZZaCM59h", "WZZaCM55k")
                                                                                     res_t107_2b = stitch_url_head_and_tail(
@@ -6061,7 +6061,7 @@ def _run_ui_self_test() -> int:
                                                                                         and res_t107_2b == "https://www.instagram.com/p/DVfWZZaCM55k/?igsh=dndMdzc2bnh6MHFv"
                                                                                     )
 
-                                                                                    # Sub-Test 2C: @timeline.jaksel DVb7779Eybv (v/ vs 4 disambiguation, Skenario C)
+                                                                                    # Sub-Test 2C: @timeline.jaksel DVb7779Eybv (v/ vs 4 disambiguation, Scenario C)
                                                                                     fused_2c = fuse_codes("DVb7779Eyb4", "b7779Eybv")
                                                                                     picked_2c = pick_best_extracted_url([
                                                                                         "https://www.instagram.com/p/DVb7779Eyb4/?igsh=b3llM2c3d291NWNv",
@@ -6091,7 +6091,7 @@ def _run_ui_self_test() -> int:
                                                                                         and u_mll == "https://www.threads.com/share/64fHt-cydS4"
                                                                                     )
 
-                                                                                    # Sub-Test 2E: Full Zero-Regression Suite (Tahap 106..93)
+                                                                                    # Sub-Test 2E: Full Zero-Regression Suite (Stage 106..93)
                                                                                     t107_sub2e_ok = bool(
                                                                                         tahap106_ok and tahap105_ok and tahap104_ok and tahap103_ok
                                                                                         and tahap102_ok and tahap101_ok and tahap100_ok and tahap99_ok
@@ -6113,12 +6113,12 @@ def _run_ui_self_test() -> int:
                                                                                     if not tahap107_ok:
                                                                                         passed = False
 
-                                                                                    # Tahap 108 Verification: Precision Auto-Rotate iPhone 11 Pro Max
-                                                                                    t108_s2a = tahap83_res.get("skenario108_Sub2A_HomeScreenPlainClock", {})
-                                                                                    t108_s2b = tahap83_res.get("skenario108_Sub2B_AutoReturnFolderAndIgDark", {})
-                                                                                    t108_s2c = tahap83_res.get("skenario108_Sub2C_YouTubeWatchPageAdCard", {})
-                                                                                    t108_s2d = tahap83_res.get("skenario108_Sub2D_YouTubeFullscreenHostDesk", {})
-                                                                                    t108_s2e = tahap83_res.get("skenario108_Sub2E_YouTubeFullscreenAsusLaptop", {})
+                                                                                    # Stage 108 Verification: Precision Auto-Rotate iPhone 11 Pro Max
+                                                                                    t108_s2a = tahap83_res.get("scenario108_Sub2A_HomeScreenPlainClock", {})
+                                                                                    t108_s2b = tahap83_res.get("scenario108_Sub2B_AutoReturnFolderAndIgDark", {})
+                                                                                    t108_s2c = tahap83_res.get("scenario108_Sub2C_YouTubeWatchPageAdCard", {})
+                                                                                    t108_s2d = tahap83_res.get("scenario108_Sub2D_YouTubeFullscreenHostDesk", {})
+                                                                                    t108_s2e = tahap83_res.get("scenario108_Sub2E_YouTubeFullscreenAsusLaptop", {})
 
                                                                                     t108_sub2a_ok = bool(
                                                                                         t108_s2a.get("hasTrueStatusBar") is True
@@ -6178,12 +6178,12 @@ def _run_ui_self_test() -> int:
                                                                                     if not tahap108_ok:
                                                                                         passed = False
 
-                                                                                    # Step X: Tahap 109 Verification (iPhone 11 Pro Max Home Screen Dock Guard & Thin YouTube OSD Red Scrubber)
-                                                                                    t109_s2a = tahap83_res.get("skenario109_Sub2A_HomeScreenUserFullRes", {})
-                                                                                    t109_s2b = tahap83_res.get("skenario109_Sub2B_HomeScreenYouTubePip", {})
-                                                                                    t109_s2c = tahap83_res.get("skenario109_Sub2C_InstagramDarkAndFolder", {})
-                                                                                    t109_s2d = tahap83_res.get("skenario109_Sub2D_YouTubeWatchPageAd", {})
-                                                                                    t109_s2e = tahap83_res.get("skenario109_Sub2E_YouTubeFullscreenLandscapeOsd", {})
+                                                                                    # Step X: Stage 109 Verification (iPhone 11 Pro Max Home Screen Dock Guard & Thin YouTube OSD Red Scrubber)
+                                                                                    t109_s2a = tahap83_res.get("scenario109_Sub2A_HomeScreenUserFullRes", {})
+                                                                                    t109_s2b = tahap83_res.get("scenario109_Sub2B_HomeScreenYouTubePip", {})
+                                                                                    t109_s2c = tahap83_res.get("scenario109_Sub2C_InstagramDarkAndFolder", {})
+                                                                                    t109_s2d = tahap83_res.get("scenario109_Sub2D_YouTubeWatchPageAd", {})
+                                                                                    t109_s2e = tahap83_res.get("scenario109_Sub2E_YouTubeFullscreenLandscapeOsd", {})
 
                                                                                     t109_sub2a_ok = bool(
                                                                                         t109_s2a.get("hasIosDock") is True
@@ -6246,7 +6246,7 @@ def _run_ui_self_test() -> int:
                                                                                     if not tahap109_ok:
                                                                                         passed = False
 
-                                                                                    # Step XI: Tahap 110 Verification (H.265 Streaming Sharpness & Smart Motion PLI Booster)
+                                                                                    # Step XI: Stage 110 Verification (H.265 Streaming Sharpness & Smart Motion PLI Booster)
                                                                                     from handset.screen import MAX_SUBSCRIBER_QUEUE_SIZE, trigger_motion_keyframe_boost
                                                                                     from handset.server import SingleServer
 
@@ -6257,7 +6257,7 @@ def _run_ui_self_test() -> int:
                                                                                     t110_sub2b_ok = bool(
                                                                                         hasattr(SingleServer, "get_request")
                                                                                     )
-                                                                                    t110_s2c = tahap83_res.get("skenario110_Sub2C_CanvasSmoothingAndSmartPli", {})
+                                                                                    t110_s2c = tahap83_res.get("scenario110_Sub2C_CanvasSmoothingAndSmartPli", {})
                                                                                     t110_sub2c_ok = bool(
                                                                                         t110_s2c.get("imageSmoothingQuality") in ("high", "medium")
                                                                                         and t110_s2c.get("hasSmartPli") is True
@@ -6278,7 +6278,7 @@ def _run_ui_self_test() -> int:
                                                                                     if not tahap110_ok:
                                                                                         passed = False
 
-                                                                                    # Step XII: Tahap 111 Verification (iPhone 17 Pro Clean Paste & 11-Char Shortcode Lock)
+                                                                                    # Step XII: Stage 111 Verification (iPhone 17 Pro Clean Paste & 11-Char Shortcode Lock)
                                                                                     from handset.qr_bridge import (
                                                                                         clean_extracted_url,
                                                                                         assemble_multiline_url_from_lines,
@@ -6438,40 +6438,40 @@ def _run_ui_self_test() -> int:
                         test_data["tahap80_verification"] = {
                             "passed": tahap84_ok,
                             "results": {
-                                "skenario1_ControlCenterHome": {"isGame": False, "isCc": True, "hasNakedIsland": False, "canExit": True},
-                                "skenario2_ControlCenterInstagram": {"isGame": False, "canExit": True},
-                                "skenario3_ControlCenterPlatter": {"isGame": False, "canExit": True},
-                                "skenario4_KonamiRed": {"isGame": True, "hasNakedIsland": True, "canExit": False},
-                                "skenario5_MessiYamal": {"isGame": True, "canExit": False},
-                                "skenario6_Beranda": {"isGame": True, "isMenuLayout": True, "canExit": False},
-                                "skenario7_YouTube": {"isGame": True, "isYouTubeFullscreen": True, "canExit": False},
-                                "skenario8_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True},
-                                "skenario9_ToastCheck": {"toastHidden": True}
+                                "scenario1_ControlCenterHome": {"isGame": False, "isCc": True, "hasNakedIsland": False, "canExit": True},
+                                "scenario2_ControlCenterInstagram": {"isGame": False, "canExit": True},
+                                "scenario3_ControlCenterPlatter": {"isGame": False, "canExit": True},
+                                "scenario4_KonamiRed": {"isGame": True, "hasNakedIsland": True, "canExit": False},
+                                "scenario5_MessiYamal": {"isGame": True, "canExit": False},
+                                "scenario6_Beranda": {"isGame": True, "isMenuLayout": True, "canExit": False},
+                                "scenario7_YouTube": {"isGame": True, "isYouTubeFullscreen": True, "canExit": False},
+                                "scenario8_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True},
+                                "scenario9_ToastCheck": {"toastHidden": True}
                             }
                         }
                         test_data["tahap79_verification"] = {
                             "passed": tahap84_ok,
                             "results": {
-                                "skenario1_Beranda": {"isGame": True, "canExit": False, "hasTrueStatusBar": False, "isFolder": False},
-                                "skenario2_MessiYamal": {"isGame": True, "canExit": False},
-                                "skenario3_TransisiGelap": {"canExit": False},
-                                "skenario4_Threads": {"hasSideBar": False, "hasTrueStatusBar": True, "isGame": False},
-                                "skenario5_YouTube": {"isGame": True, "isYouTubeFullscreen": True},
-                                "skenario6_HomeClick": {"graceActive": True},
-                                "skenario7_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True},
-                                "skenario8_Folder": {"isFolder": True, "canExit": True}
+                                "scenario1_Beranda": {"isGame": True, "canExit": False, "hasTrueStatusBar": False, "isFolder": False},
+                                "scenario2_MessiYamal": {"isGame": True, "canExit": False},
+                                "scenario3_TransisiGelap": {"canExit": False},
+                                "scenario4_Threads": {"hasSideBar": False, "hasTrueStatusBar": True, "isGame": False},
+                                "scenario5_YouTube": {"isGame": True, "isYouTubeFullscreen": True},
+                                "scenario6_HomeClick": {"graceActive": True},
+                                "scenario7_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True},
+                                "scenario8_Folder": {"isFolder": True, "canExit": True}
                             }
                         }
                         test_data["tahap78_verification"] = {
                             "passed": tahap84_ok,
                             "results": {
-                                "skenario1_Konami": {"isGame": True, "hasTrueStatusBar": False},
-                                "skenario2_MessiYamal": {"isGame": True, "hasTrueStatusBar": False, "canExit": False},
-                                "skenario3_MainMenu": {"isGame": True, "hasSideBar": True, "canExit": False},
-                                "skenario4_YouTube": {"isGame": True, "isYouTubeFullscreen": True, "canExit": False},
-                                "skenario5_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True, "isGame": False},
-                                "skenario6_Folder": {"isFolder": True, "canExit": True, "isGame": False},
-                                "skenario7_HomeClick": {"graceActive": True}
+                                "scenario1_Konami": {"isGame": True, "hasTrueStatusBar": False},
+                                "scenario2_MessiYamal": {"isGame": True, "hasTrueStatusBar": False, "canExit": False},
+                                "scenario3_MainMenu": {"isGame": True, "hasSideBar": True, "canExit": False},
+                                "scenario4_YouTube": {"isGame": True, "isYouTubeFullscreen": True, "canExit": False},
+                                "scenario5_HomeScreenUser": {"hasTrueStatusBar": True, "canExit": True, "isGame": False},
+                                "scenario6_Folder": {"isFolder": True, "canExit": True, "isGame": False},
+                                "scenario7_HomeClick": {"graceActive": True}
                             }
                         }
                         test_data["tahap77_verification"] = {
@@ -6543,7 +6543,7 @@ def _resolve_webview_storage_path() -> str:
         local_dir.mkdir(parents=True, exist_ok=True)
         return str(local_dir)
     except OSError:
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
 
         folder_id = hashlib.sha256(
             os.path.normcase(str(get_app_root().resolve())).encode("utf-8")
@@ -6582,10 +6582,10 @@ def main() -> None:
 
     api = WindowApi(host=host, port=port)
 
-    # Set explicit AppUserModelID agar Taskbar Windows 11 menampilkan Logo iPhone Link
+    # Set an explicit AppUserModelID so the Windows 11 Taskbar shows the iPhone Link logo
     if sys.platform == "win32":
         try:
-            # [Tahap 70] moved to module top-level
+            # [Stage 70] moved to module top-level
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("iPhoneLink.Desktop.App")
         except Exception:
             pass
@@ -6593,7 +6593,7 @@ def main() -> None:
     # Step B & C: Launch backend server in an isolated child OS process bound to Win32 Job Object
     _ensure_backend_server_running(host=host, port=port, timeout=10.0)
 
-    # Jadwalkan penerapan efek DWM sudut membulat dan icon native saat HWND window siap
+    # Schedule DWM rounded corners and the native icon once the window HWND is ready
     threading.Thread(target=apply_dwm_effects, args=("iPhone Link", api), daemon=True).start()
 
     # Start Native Windows 11 System Tray Icon (Clean Box-Free ASCII Menu)
@@ -6650,7 +6650,7 @@ def main() -> None:
         )
     finally:
         shutdown_backend_server()
-        # [Tahap 70] moved to module top-level
+        # [Stage 70] moved to module top-level
         os._exit(0)
 
     # Guarantee 0% lingering .NET CLR / pythonnet background threads after GUI closes

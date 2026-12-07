@@ -223,7 +223,7 @@ DEFAULT_SETTINGS = {
     "customWindowSize": None,
     "autoCheckUpdate": True,
     "updateChannel": "stable",
-    "language": "id",
+    "language": "en",
 }
 
 def get_windows_clipboard_seq() -> int:
@@ -323,10 +323,10 @@ def get_shortcut_setup_info(port: int = 8765) -> dict:
         f'Third action: Get Contents of URL "{template}" followed by the URL Encoded Text.'
     )
     if iphone_ip and iphone_ip != ip:
-        ip_warning_id = f"[GUNAKAN IP PC: {ip}] — Jangan gunakan IP iPhone ({iphone_ip}) di Shortcut!"
+        ip_warning_id = f"[USE PC IP: {ip}] — Do not use iPhone IP ({iphone_ip}) in Shortcut!"
         ip_warning_en = f"[USE PC IP: {ip}] — Do not use iPhone IP ({iphone_ip}) in Shortcut!"
     else:
-        ip_warning_id = f"[GUNAKAN IP PC: {ip}] — Pastikan memakai IP PC di atas (bukan IP iPhone)."
+        ip_warning_id = f"[USE PC IP: {ip}] — Make sure to use the PC IP above (not iPhone IP)."
         ip_warning_en = f"[USE PC IP: {ip}] — Make sure to use the PC IP above (not iPhone IP)."
     return {
         "ok": True,
@@ -669,7 +669,7 @@ _RECLAIM_MEMORY_LOCK = threading.RLock()
 
 
 def reclaim_python_worker_memory(trim_hot_ocr: bool = False) -> dict:
-    """Deterministically free transient PIL/frame caches, compact C heaps, and trim Win32 Working Set (Tahap 214)."""
+    """Deterministically free transient PIL/frame caches, compact C heaps, and trim Win32 Working Set (Stage 214)."""
     import gc
 
     with _RECLAIM_MEMORY_LOCK:
@@ -725,7 +725,7 @@ def _build_hot_ocr_driver_script(ocr_script_path: str) -> str:
         raise RuntimeError("Failed to locate OCR driver markers in ocr_extractor.ps1")
 
     preamble = raw[idx_start:idx_pathlist]
-    # Tahap 214: Dispose WinRT SoftwareBitmap & BitmapDecoder inside Get-OcrParsedLines and reuse $script:HotOcrEngine (0-diff on ocr_extractor.ps1).
+    # Stage 214: Dispose WinRT SoftwareBitmap & BitmapDecoder inside Get-OcrParsedLines and reuse $script:HotOcrEngine (0-diff on ocr_extractor.ps1).
     preamble = preamble.replace(
         "$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()",
         "$engine = if ($null -ne $script:HotOcrEngine) { $script:HotOcrEngine } else { [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages(); $script:HotOcrEngine = $_ }",
@@ -755,7 +755,7 @@ def _build_hot_ocr_driver_script(ocr_script_path: str) -> str:
         '[Console]::WriteLine($allOutputs -join "`r`n---FRAME_SPLIT---`r`n")',
         'return ($allOutputs -join "`r`n---FRAME_SPLIT---`r`n")',
     )
-    # Tahap 213: Ensure no stray `exit <code >` inside Invoke-HotOcrBatch can ever kill the persistent PowerShell process.
+    # Stage 213: Ensure no stray `exit <code >` inside Invoke-HotOcrBatch can ever kill the persistent PowerShell process.
     batch_body = re.sub(r"\bexit\s+\d+\b", 'return ""', batch_body)
 
     return (
@@ -1274,7 +1274,7 @@ def get_hot_ocr_status() -> dict:
 
 
 def get_system_memory_telemetry(reclaim: bool = False) -> dict:
-    """Return exact Win32 physical WorkingSetSize for Python worker and persistent PowerShell Hot OCR worker (Tahap 214)."""
+    """Return exact Win32 physical WorkingSetSize for Python worker and persistent PowerShell Hot OCR worker (Stage 214)."""
     with _RECLAIM_MEMORY_LOCK:
         reclaim_report = None
         if reclaim:
@@ -1304,7 +1304,7 @@ def get_system_memory_telemetry(reclaim: bool = False) -> dict:
 
 
 # ======================================================================
-# Tahap 221: 3uTools-Style Diagnostics, Offline Driver Repair, & 1-Click Unlock Developer Mode
+# Stage 221: 3uTools-Style Diagnostics, Offline Driver Repair, & 1-Click Unlock Developer Mode
 # ======================================================================
 _DIAGNOSTICS_LOCK = threading.RLock()
 _HEVC_STATUS_CACHE: dict = {"ts": 0.0, "installed": None}
@@ -1517,13 +1517,13 @@ def _get_detailed_driver_and_device_diagnostics(
 
     if dev_status == "enabled":
         dev_label_en = "Enabled (Active)"
-        dev_label_id = "Aktif (Enabled)"
+        dev_label_id = "Enabled (Active)"
     elif dev_status == "disabled":
         dev_label_en = "Disabled (Click Unlock)"
-        dev_label_id = "Nonaktif (Klik Unlock)"
+        dev_label_id = "Disabled (Click Unlock)"
     else:
         dev_label_en = "Connect iPhone via USB"
-        dev_label_id = "Hubungkan iPhone via USB"
+        dev_label_id = "Connect iPhone via USB"
 
     return {
         "ok": True,
@@ -1531,16 +1531,16 @@ def _get_detailed_driver_and_device_diagnostics(
         "usb_connected": bool(has_usb),
         "apple_driver_installed": apple_driver_installed,
         "apple_driver_label": "Installed" if apple_driver_installed else "Not Installed",
-        "apple_driver_label_id": "Terpasang" if apple_driver_installed else "Belum Terpasang",
+        "apple_driver_label_id": "Installed" if apple_driver_installed else "Not Installed",
         "apple_service_running": apple_service_running,
         "apple_service_label": "Running (Started)" if apple_service_running else "Stopped",
-        "apple_service_label_id": "Berjalan (Started)" if apple_service_running else "Berhenti",
+        "apple_service_label_id": "Running (Started)" if apple_service_running else "Stopped",
         "tcp_port_27015_normal": tcp_port_27015_normal,
         "tcp_port_label": "Normal" if tcp_port_27015_normal else "Unreachable",
-        "tcp_port_label_id": "Normal" if tcp_port_27015_normal else "Tidak Terjangkau",
+        "tcp_port_label_id": "Normal" if tcp_port_27015_normal else "Unreachable",
         "hevc_codec_installed": hevc_codec_installed,
         "hevc_codec_label": "Installed (60fps)" if hevc_codec_installed else "Missing",
-        "hevc_codec_label_id": "Terpasang (60fps)" if hevc_codec_installed else "Belum Ada",
+        "hevc_codec_label_id": "Installed (60fps)" if hevc_codec_installed else "Missing",
         "developer_mode_status": dev_status,
         "developer_mode_bool": dev_bool,
         "developer_mode_label": dev_label_en,
@@ -1639,9 +1639,9 @@ def _repair_apple_driver_and_service() -> dict:
         "diagnostics": diag,
         "driver": driver_status(),
         "message_id": (
-            "Layanan Apple Mobile Device Service & Driver USB aktif dan siap digunakan."
+            "Apple Mobile Device Service & USB Driver verified and running."
             if ok
-            else "Perbaikan driver selesai dijalankan. Jika belum aktif, jalankan Repair sebagai Administrator atau pasang ulang Setup.exe."
+            else "Driver repair finished. If still inactive, run Repair as Administrator or re-run Setup.exe."
         ),
         "message_en": (
             "Apple Mobile Device Service & USB Driver verified and running."
@@ -1669,7 +1669,7 @@ def _unlock_developer_mode_on_device(udid: str | None = None, arm_enable: bool =
             "revealed": False,
             "developer_mode_status": "disconnected",
             "error": "No USB iPhone connected",
-            "message_id": "Hubungkan iPhone menggunakan kabel data USB terlebih dahulu, buka kunci layar, dan ketuk Trust This Computer.",
+            "message_id": "Connect your iPhone with a USB data cable first, unlock the screen, and tap Trust This Computer.",
             "message_en": "Connect your iPhone with a USB data cable first, unlock the screen, and tap Trust This Computer.",
         }
 
@@ -1700,12 +1700,12 @@ def _unlock_developer_mode_on_device(udid: str | None = None, arm_enable: bool =
         with _DIAGNOSTICS_LOCK:
             _AUTO_REVEALED_DEVMODE_UDIDS.add(resolved_udid)
         if dev_enabled:
-            msg_id = "Developer Mode sudah aktif di iPhone Anda. Siap langsung melakukan mirroring."
+            msg_id = "Developer Mode is already enabled on your iPhone. Ready to start mirroring."
             msg_en = "Developer Mode is already enabled on your iPhone. Ready to start mirroring."
         else:
             msg_id = (
-                "Berhasil! Menu Developer Mode telah dimunculkan di iPhone Anda. "
-                "Buka Settings -> Privacy & Security -> Developer Mode (paling bawah) -> Nyalakan -> Restart iPhone."
+                "Success! Developer Mode menu is now visible on your iPhone. "
+                "Open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone."
             )
             msg_en = (
                 "Success! Developer Mode menu is now visible on your iPhone. "
@@ -1728,7 +1728,7 @@ def _unlock_developer_mode_on_device(udid: str | None = None, arm_enable: bool =
             "revealed": False,
             "developer_mode_status": "disabled",
             "error": str(exc),
-            "message_id": f"Pastikan iPhone dalam keadaan terbuka kuncinya & telah mengetuk Trust This Computer. ({exc})",
+            "message_id": f"Make sure your iPhone is unlocked and Trust This Computer was accepted. ({exc})",
             "message_en": f"Make sure your iPhone is unlocked and Trust This Computer was accepted. ({exc})",
         }
 
@@ -1939,7 +1939,7 @@ def load_user_settings(persist_instance: bool = False) -> dict:
 
     merged["deviceProfile"] = _normalize_device_profile(merged.get("deviceProfile"))
     merged["customWindowSize"] = _normalize_custom_window_size(merged.get("customWindowSize"))
-    merged["language"] = "en" if str(merged.get("language", "id")).strip().lower() == "en" else "id"
+    merged["language"] = "en"  # English is the only UI language
     _IS_FRESH_EXTRACTED_FOLDER = is_fresh
     merged["folderInstanceId"] = app_root_id
     merged["isFreshFolder"] = is_fresh
@@ -1992,7 +1992,7 @@ def save_user_settings(new_settings: dict) -> dict:
         elif k == "updateChannel":
             current["updateChannel"] = "beta" if str(v).strip().lower() == "beta" else "stable"
         elif k == "language":
-            current["language"] = "en" if str(v).strip().lower() == "en" else "id"
+            current["language"] = "en"  # English is the only UI language
         elif k == "customWindowSize":
             current["customWindowSize"] = _normalize_custom_window_size(v)
         elif k in ("crossPlatformShortcuts", "pastePcClipboard", "autoRotate", "lipSync", "audioMuted"):
@@ -2013,7 +2013,7 @@ def _get_current_wallpaper_file_and_signature() -> tuple[Path | None, str]:
     now = time.monotonic()
     if (now - _WALLPAPER_SIG_CACHE["ts"]) < 0.4 and _WALLPAPER_SIG_CACHE["sig"]:
         return _WALLPAPER_SIG_CACHE["path"], _WALLPAPER_SIG_CACHE["sig"]
-    """Tahap 95: Ultra-fast (0.03ms) Windows 11 wallpaper inode & registry signature.
+    """Stage 95: Ultra-fast (0.03ms) Windows 11 wallpaper inode & registry signature.
     NO full-file MD5 reads of multi-megabyte wallpaper files!
     Inspects:
     1. Win32 API SystemParametersInfoW(SPI_GETDESKWALLPAPER=0x0073) or HKCU\\Control Panel\\Desktop\\WallPaper
@@ -2201,7 +2201,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"<!-- {clean_url} clip={int(clip_ok)} -->"
                     "</body></html>"
                 )
-                # Ensure exact ASCII/UTF-8 marker requested by Tahap 202
+                # Ensure exact ASCII/UTF-8 marker requested by Stage 202
                 body = body.replace("&#x2713; Link Copied to PC!", "\u2713 Link Copied to PC!")
                 self._html(body, status=200)
             else:
@@ -2496,7 +2496,7 @@ class Handler(BaseHTTPRequestHandler):
             qr_text = None
             source_tag = "qr_bridge"
 
-            # Tahap 111..194: Completeness verification for Pass 1 clean paste
+            # Stage 111..194: Completeness verification for Pass 1 clean paste
             def _is_url_complete(u: Optional[str]) -> bool:
                 if not u:
                     return False
@@ -2517,7 +2517,7 @@ class Handler(BaseHTTPRequestHandler):
             with _RECLAIM_MEMORY_LOCK:
                 try:
                     sys._iphone_link_in_http_scan_handler = True
-                    # Tahap 98..111: Auto-Spotlight Multi-line URL Assembler & Grabber mode
+                    # Stage 98..111: Auto-Spotlight Multi-line URL Assembler & Grabber mode
                     if tail_frame_data_url and frame_data_url:
                         try:
                             from handset.qr_bridge import (
@@ -2638,7 +2638,7 @@ class Handler(BaseHTTPRequestHandler):
                         "action": "scan-qr",
                         "extractedText": None,
                         "complete": False,
-                        "error": "QR Code atau link belum tampil di layar iPhone",
+                        "error": "No QR code or link is showing on the iPhone screen yet",
                         "source": "qr_bridge",
                         "qrDetected": False,
                         "spotlightEmpty": spotlight_empty,
@@ -2711,7 +2711,7 @@ class Handler(BaseHTTPRequestHandler):
                                             qr_text = decode_qr_from_image(h_url)
                                             if qr_text:
                                                 break
-                                # Priority 2: Tahap 97 Smart Fallback - Direct Unhighlighted URL Scanner
+                                # Priority 2: Stage 97 Smart Fallback - Direct Unhighlighted URL Scanner
                                 if not qr_text:
                                     qr_text = extract_url_or_fragment_from_frame(frame_data_url)
                                     if qr_text:
@@ -2746,7 +2746,7 @@ class Handler(BaseHTTPRequestHandler):
                             "ok": False,
                             "action": "scan-qr",
                             "extractedText": None,
-                            "error": "QR Code atau link belum tampil di layar iPhone",
+                            "error": "No QR code or link is showing on the iPhone screen yet",
                             "source": "qr_bridge",
                             "qrDetected": False,
                         })
@@ -2773,7 +2773,7 @@ class Handler(BaseHTTPRequestHandler):
                     reclaim_python_worker_memory(trim_hot_ocr=True)
                     return
 
-                # Tahap 213: Execute fast Hot-OCR _do_extract directly (< 130ms for short snippets / early-exit)
+                # Stage 213: Execute fast Hot-OCR _do_extract directly (< 130ms for short snippets / early-exit)
                 # without blocking Alt+C on multi-frame QR scanning first. If text extraction yields empty,
                 # _do_extract transparently checks Visual QR Bridge + Hot-OCR URL scanner as fallback.
                 extracted_text = None
@@ -2788,7 +2788,7 @@ class Handler(BaseHTTPRequestHandler):
                         # Single-Pass Batch OCR via persistent Hot WinRT OCR engine (< 130ms)
                         batch_texts = extract_text_batch(frames_to_batch, save_debug=True)
 
-                        # Centralized OCR post-processing pipeline (Tahap 39/40)
+                        # Centralized OCR post-processing pipeline (Stage 39/40)
                         final_text, auto_cleared = process_ocr_batch_results(batch_texts, return_meta=True)
                         src_tag = None
 

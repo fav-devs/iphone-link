@@ -1,7 +1,7 @@
 """Unified Audio Routing Manager for iPhone Link v3.0:
 1. Primary (Default): Zero-Bluetooth USB Cable Audio Pipe (CoreDevice AAC-ELD -> zlaac.dll ->
    AdaptiveJitterBuffer -> PortAudio Windows WASAPI Shared Mode @ 48 kHz Stereo s16le).
-2. Device-Only Mode ('device' / 'Hanya perangkat'): Immediately closes /audio.bin and
+2. Device-Only Mode ('device' / 'Device only'): Immediately closes /audio.bin and
    tears down the CoreDevice audio session so sound plays on the physical iPhone speaker.
 3. Optional Legacy Fallback ('bluetooth'): Windows 11 Bluetooth A2DP Sink via STA WinForms pump.
 """
@@ -35,11 +35,15 @@ _AUDIO_OUT_ALIASES = {
     "pc": "pc",
     "usb": "pc",
     "this_pc": "pc",
+    "on this pc": "pc",
+    "on this pc (usb)": "pc",
+    # Legacy Indonesian UI labels (kept so older saved settings still normalize)
     "di pc ini": "pc",
     "di pc ini (usb)": "pc",
     "device": "device",
     "phone": "device",
     "iphone": "device",
+    "device only": "device",
     "hanya perangkat": "device",
     "perangkat": "device",
     "bluetooth": "bluetooth",
@@ -330,7 +334,7 @@ class AudioManager:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._audio_out: str = "pc"  # Default: 'pc' (Di PC ini via USB)
+        self._audio_out: str = "pc"  # Default: 'pc' (On this PC via USB)
         self._volume: int = 100
         self._muted: bool = False
         self._buffer_preset: str = "normal"

@@ -34,6 +34,7 @@ PRESET_FLOORS: Dict[str, int] = {
 }
 
 _PRESET_ALIASES: Dict[str, str] = {
+    # Indonesian aliases kept for older saved settings
     "low": "low",
     "rendah": "low",
     "normal": "normal",

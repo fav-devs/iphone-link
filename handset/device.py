@@ -1,12 +1,12 @@
 """Status and identity reads for a plugged-in iPhone.
 
-Tahap 59:
+Stage 59:
 - Caches `HandsetInfo` (`_HANDSET_METADATA_CACHE[udid]`), `developer_mode_enabled`
   (`_DEVELOPER_MODE_CACHE[udid]`), and `driver_status()` (`_DRIVER_STATUS_CACHE`) in RAM
   so `GET /api/status` & `GET /api/devices/<udid>` take < 1ms with 0% USB TLS Lockdown
   chatter and 0% `sc.exe` subprocess spawns once a device is plugged in.
 - Unifies initial USB plug-in inspection with `enable_wifi_connections_async(udid)` in
-  a single `create_using_usbmux` session so `EnableWifiConnections` is turned ON (Tahap 132) and
+  a single `create_using_usbmux` session so `EnableWifiConnections` is turned ON (Stage 132) and
   are permanently set to `False` with <= 1 Lockdown session total per plug-in.
 """
 
@@ -199,7 +199,7 @@ def snapshot() -> dict:
         if d.get("udid") and str(d.get("connection", "USB")).upper() == "USB"
     }
 
-    # Tahap 134 (ZenLink parity): if device is unplugged from USB but paired on Wi-Fi,
+    # Stage 134 (ZenLink parity): if device is unplugged from USB but paired on Wi-Fi,
     # present it as a Network device in snapshot so UI never shows "No devices" on Wi-Fi tab!
     with contextlib.suppress(Exception):
         from handset.wifi import wifi_paired_udids, get_device_wifi_state
@@ -298,7 +298,7 @@ def developer_mode_enabled(udid: str) -> bool | None:
 
         lockdown = await create_using_usbmux(serial=udid, autopair=False)
         try:
-            # 1. Tahap 132: turn EnableWifiConnections ON in the SAME single USB session (CoreDevice Wi-Fi)
+            # 1. Stage 132: turn EnableWifiConnections ON in the SAME single USB session (CoreDevice Wi-Fi)
             with contextlib.suppress(Exception):
                 from handset.wifi import enable_wifi_connections_async
 

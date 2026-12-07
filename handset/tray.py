@@ -1,6 +1,6 @@
 """Native Windows 11 System Tray Integration for iPhone Link (Pure Win32 API via ctypes).
 
-Tahap 56:
+Stage 56:
 - Zero external third-party dependencies (works identically in Python venv & PyInstaller .exe).
 - Uses Shell_NotifyIconW (NOTIFYICONDATAW) with official assets/iphone_link.ico.
 - Left-click / Double-click toggles Show/Restore or Hide to System Tray.

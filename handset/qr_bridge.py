@@ -822,7 +822,7 @@ def decode_qr_from_image(image_source: Union[str, Path, Image.Image, bytes]) -> 
     return None
 
 # ---------------------------------------------------------------------------
-# Tahap 97..101: Multi-Device Dual-Zone Spotlight Assembler & Direct URL Scanner
+# Stage 97..101: Multi-Device Dual-Zone Spotlight Assembler & Direct URL Scanner
 # ---------------------------------------------------------------------------
 
 SPOTLIGHT_UI_NOISE_RE = re.compile(
@@ -854,49 +854,49 @@ def get_writable_ocr_temp_dir() -> Path:
 
 
 def prepare_spotlight_top_box_images(img: Image.Image) -> tuple[Image.Image, ...]:
-    """Triple-Zone Multi-Device Spotlight Preprocessing (Tahap 105..193).
+    """Triple-Zone Multi-Device Spotlight Preprocessing (Stage 105..193).
 
-    Zona 1 — Top Spotlight Box (iPhone 17 Pro Dynamic Island / top input box, y=0.040..0.255*H):
+    Zone 1 — Top Spotlight Box (iPhone 17 Pro Dynamic Island / top input box, y=0.040..0.255*H):
       1) rgb_top: Natural RGB @ 2.8x Bicubic (preserves subtle curves of Q, f, rkY)
       2) inv_top: Soft Inverted Grayscale @ 2.8x Bicubic (val = 255.0 - (luma - 55.0) * 1.45)
       3) stretch_top: Anisotropic Horizontal Stretch @ 3.3x x 2.8x Soft Inverted Grayscale (separates tight 'cl', 'l'/'I', '0'/'O')
 
-    Zona 2A — Pure Safari Search Card (iPhone 11 Pro Max, strictly below 'Situs Web' header at y=0.255*H):
+    Zone 2A — Pure Safari Search Card (iPhone 11 Pro Max, strictly below 'Situs Web' header at y=0.255*H):
       4) inv_card: x = 0.192..0.960*W, y = 0.268..0.505*H, Soft Inverted Contrast @ 3.6x x 2.8x Bicubic
       5) rgb_card: x = 0.192..0.960*W, y = 0.268..0.505*H, Natural RGB @ 3.6x x 2.8x Bicubic
 
-    Zona 3 — Bottom Search Input Bar (iPhone 11 Pro Max, y=0.882..0.946*H, above Home Indicator):
+    Zone 3 — Bottom Search Input Bar (iPhone 11 Pro Max, y=0.882..0.946*H, above Home Indicator):
       6) inv_bot: x = 0.118..0.875*W, y = 0.882..0.946*H, Gentle Inverted Stretch @ 3.6x x 2.8x Bicubic with 36px white border
       7) rgb_bot: x = 0.118..0.875*W, y = 0.882..0.946*H, Natural RGB @ 3.6x x 2.8x Bicubic with 36px border
-      8) anchored_bot: inv_bot with left-anchored "https://anchor.net/" prefix to activate WinRT OCR English dictionary (Tahap 107)
+      8) anchored_bot: inv_bot with left-anchored "https://anchor.net/" prefix to activate WinRT OCR English dictionary (Stage 107)
     """
     W, H = img.size
 
-    # --- Zona 1: Top Spotlight Box (iPhone 17 Pro Dynamic Island, y=0.040..0.285*H) ---
+    # --- Zone 1: Top Spotlight Box (iPhone 17 Pro Dynamic Island, y=0.040..0.285*H) ---
     box_top = (int(0.040 * W), int(0.040 * H), int(0.960 * W), int(0.285 * H))
     crop_top = img.crop(box_top)
     tw, th = crop_top.size
     scale_top = 2.8
 
-    # Varian 1A: Natural RGB @ 2.8x Bicubic
+    # Variant 1A: Natural RGB @ 2.8x Bicubic
     rgb_top = crop_top.resize((int(tw * scale_top), int(th * scale_top)), Image.BICUBIC)
 
-    # Varian 1B: Soft Inverted Grayscale @ 2.8x Bicubic
+    # Variant 1B: Soft Inverted Grayscale @ 2.8x Bicubic
     gray_top = rgb_top.convert("L")
     lut_soft = [max(0, min(255, int(255.0 - (luma - 55.0) * 1.45))) for luma in range(256)]
     inv_top = gray_top.point(lut_soft)
     inv_top = ImageOps.autocontrast(inv_top, cutoff=2)
 
-    # Varian 1C (Tahap 193): Anisotropic Horizontal Stretch 3.3x x 2.8x Soft Inverted Grayscale
+    # Variant 1C (Stage 193): Anisotropic Horizontal Stretch 3.3x x 2.8x Soft Inverted Grayscale
     stretch_top_gray = crop_top.resize((int(tw * 3.3), int(th * 2.8)), Image.BICUBIC).convert("L")
     stretch_top = ImageOps.autocontrast(stretch_top_gray.point(lut_soft), cutoff=2)
 
-    # --- Zona 2A: Pure Safari Search Card (iPhone 11 Pro Max, strictly y=0.268..0.505*H) ---
-    # Expand Zona 2A left bound to 0.125*W (top 0.250*H) so iPhone 17 Pro Safari Websites rows are never clipped (Tahap 202 Pilar 3)
+    # --- Zone 2A: Pure Safari Search Card (iPhone 11 Pro Max, strictly y=0.268..0.505*H) ---
+    # Expand Zone 2A left bound to 0.125*W (top 0.250*H) so iPhone 17 Pro Safari Websites rows are never clipped (Stage 202 Pillar 3)
     box_card = (int(0.125 * W), int(0.250 * H), int(0.960 * W), int(0.505 * H))
     crop_card = img.crop(box_card)
     cw, ch = crop_card.size
-    # Anisotropic Horizontal Stretch (Tahap 107 Pilar 3): scale_x = 3.6x, scale_y = 2.8x
+    # Anisotropic Horizontal Stretch (Stage 107 Pillar 3): scale_x = 3.6x, scale_y = 2.8x
     scale_card_x = 3.6
     scale_card_y = 2.8
     scaled_card = crop_card.resize((int(cw * scale_card_x), int(ch * scale_card_y)), Image.BICUBIC)
@@ -905,15 +905,15 @@ def prepare_spotlight_top_box_images(img: Image.Image) -> tuple[Image.Image, ...
     inv_card = ImageOps.autocontrast(inv_card, cutoff=2)
     rgb_card = crop_card.resize((int(cw * 2.5), int(ch * 2.5)), Image.BICUBIC)
 
-    # --- Zona 3: Bottom Search Input Bar (iPhone 11 Pro Max, y=0.882..0.946*H) ---
+    # --- Zone 3: Bottom Search Input Bar (iPhone 11 Pro Max, y=0.882..0.946*H) ---
     box_bot = (int(0.118 * W), int(0.882 * H), int(0.875 * W), int(0.946 * H))
     crop_bot = img.crop(box_bot)
     bw, bh = crop_bot.size
-    # Anisotropic Horizontal Stretch (Tahap 107 Pilar 3): scale_x = 3.6x, scale_y = 2.8x
+    # Anisotropic Horizontal Stretch (Stage 107 Pillar 3): scale_x = 3.6x, scale_y = 2.8x
     scale_bot_x = 3.6
     scale_bot_y = 2.8
     scaled_bot = crop_bot.resize((int(bw * scale_bot_x), int(bh * scale_bot_y)), Image.BICUBIC)
-    # Tahap 201 Pilar 4: min(R,G,B) filter turns iOS green (#107C41) & blue selection highlights pitch dark while keeping white text crisp
+    # Stage 201 Pillar 4: min(R,G,B) filter turns iOS green (#107C41) & blue selection highlights pitch dark while keeping white text crisp
     _r_bot, _g_bot, _b_bot = scaled_bot.convert("RGB").split()
     gray_bot = ImageChops.darker(ImageChops.darker(_r_bot, _g_bot), _b_bot)
     inv_bot_base = ImageOps.invert(gray_bot)
@@ -921,7 +921,7 @@ def prepare_spotlight_top_box_images(img: Image.Image) -> tuple[Image.Image, ...
     inv_bot = ImageOps.expand(inv_bot_base, border=36, fill=255)
     rgb_bot = ImageOps.expand(scaled_bot, border=36, fill=(255, 255, 255))
 
-    # Anchored bot image: draw "https://anchor.net/" prefix with tight gap=2px (Tahap 107 Pilar 2)
+    # Anchored bot image: draw "https://anchor.net/" prefix with tight gap=2px (Stage 107 Pillar 2)
     # Binds tail Base64 / ?igsh= into a continuous single URL token for WinRT OCR.
     w_base, h_base = scaled_bot.size
     pixels_base = inv_bot_base.load()
@@ -973,7 +973,7 @@ def prepare_spotlight_top_box_images(img: Image.Image) -> tuple[Image.Image, ...
 
 
 def _prepare_zone1_rescue_image(img: Image.Image) -> Image.Image:
-    """Tahap 112..199: Zona 1 rescue crop with 1x per-line 'https://anchor.net/' prefix for WinRT OCR dictionary grounding."""
+    """Stage 112..199: Zone 1 rescue crop with 1x per-line 'https://anchor.net/' prefix for WinRT OCR dictionary grounding."""
     W, H = img.size
     crop_top = img.crop((int(0.085 * W), int(0.055 * H), int(0.945 * W), int(0.285 * H)))
     tw, th = crop_top.size
@@ -1072,7 +1072,7 @@ _ANCHOR_PREFIX_RE = re.compile(
 
 
 def _strip_anchor_net_prefix(text: str) -> str:
-    """Strip Spotlight top-banner placeholder domain (e.g. 'https://anchor.net / ') cleanly (Tahap 197..198)."""
+    """Strip Spotlight top-banner placeholder domain (e.g. 'https://anchor.net / ') cleanly (Stage 197..198)."""
     if not text:
         return text
     out = _ANCHOR_PREFIX_RE.sub('', text)
@@ -1086,7 +1086,7 @@ def _strip_anchor_net_prefix(text: str) -> str:
 
 
 def _heal_threads_share_ocr(text: str) -> str:
-    """Repair WinRT OCR spaces inside '/share/' (e.g. '/sha re/9ApfMHsN348' -> '/share/9ApfMHsN348') and after '/share/' (Tahap 197)."""
+    """Repair WinRT OCR spaces inside '/share/' (e.g. '/sha re/9ApfMHsN348' -> '/share/9ApfMHsN348') and after '/share/' (Stage 197)."""
     if not text:
         return text
     out = re.sub(
@@ -1129,7 +1129,7 @@ _SECOND_URL_BOUNDARY_RE = re.compile(
 
 
 def _split_concatenated_urls(text: str) -> list[str]:
-    """Split jammed multi-URL strings (e.g. '...DVO6D0PFoOQhttps://...') into single URL slices (Tahap 196..197)."""
+    """Split jammed multi-URL strings (e.g. '...DVO6D0PFoOQhttps://...') into single URL slices (Stage 196..197)."""
     if not text:
         return []
     parts: list[str] = []
@@ -1161,7 +1161,7 @@ def _split_concatenated_urls(text: str) -> list[str]:
 
 
 def _normalize_clipped_url_prefix(text: str) -> str:
-    """Normalize clipped Spotlight schemes/slashes/Zona-3 paths and [wv]. prefixes onto https://www.<domain> (Tahap 196..203)."""
+    """Normalize clipped Spotlight schemes/slashes/Zone-3 paths and [wv]. prefixes onto https://www.<domain> (Stage 196..203)."""
     if not text:
         return text
     out = _heal_threads_share_ocr(_strip_anchor_net_prefix(text))
@@ -1176,14 +1176,14 @@ def _normalize_clipped_url_prefix(text: str) -> str:
             out,
             flags=re.IGNORECASE,
         )
-    # Tahap 203 Pilar 3: Explicit [|/\s\\🔍⊗×]*(?:[wv]{1,3}\.)?instagram.com/(p|reel|reels|tv)/ normalization
+    # Stage 203 Pillar 3: Explicit [|/\s\\🔍⊗×]*(?:[wv]{1,3}\.)?instagram.com/(p|reel|reels|tv)/ normalization
     out = re.sub(
         r'^[|/\s\\🔍􀊫􀊬􀘌⊗×✕✖•○●◦]*(?:https?://)?(?:[wv]{1,3}\.)?instagram\.com/(p|reel|reels|tv)/',
         r'https://www.instagram.com/\1/',
         out,
         flags=re.IGNORECASE,
     )
-    # Tahap 200 & 203: Normalize left-clipped Zona 3 paths (m/p/..., com/p/..., /p/..., m/reel/..., /reel/..., m/share/..., /share/<8..15>)
+    # Stage 200 & 203: Normalize left-clipped Zone 3 paths (m/p/..., com/p/..., /p/..., m/reel/..., /reel/..., m/share/..., /share/<8..15>)
     out = re.sub(
         r'^[|/\s\\🔍􀊫􀊬􀘌⊗×✕✖•○●◦]*(?:(?:h?t?t?p?s?:?/+)?(?:[wv]{1,3}\.)?(?:[a-z]{0,9}gram\.com|[a-z]{0,4}m\.com|com|\.com|am|ram|om|m))?/(p|reel|reels|tv)/([A-Za-z0-9_\-]{10,15}(?:[/?#][^\s⊗×✕✖"\'<>]*)?)',
         r'https://www.instagram.com/\1/\2',
@@ -1213,7 +1213,7 @@ def _normalize_clipped_url_prefix(text: str) -> str:
 
 
 def extract_direct_threads_share_urls(text: str) -> list[str]:
-    """Extract canonical Threads /share/<8..15> and /@user/post/<11..13> URLs directly from noisy Spotlight OCR (Tahap 197..203)."""
+    """Extract canonical Threads /share/<8..15> and /@user/post/<11..13> URLs directly from noisy Spotlight OCR (Stage 197..203)."""
     if not text:
         return []
     t = _strip_anchor_net_prefix(text)
@@ -1249,7 +1249,7 @@ def extract_direct_threads_share_urls(text: str) -> list[str]:
 
 
 def fuse_codes(head_code: str, tail_code: str) -> Optional[str]:
-    """Fuse head shortcode and tail shortcode using prefix-window overlap matching (Tahap 106..197).
+    """Fuse head shortcode and tail shortcode using prefix-window overlap matching (Stage 106..197).
     Cuts off spurious garbage tails on head_code (e.g. to7pa / to7pp from /?ig misread)
     and replaces with clean tail_code from frameTail.
     """
@@ -1266,8 +1266,8 @@ def fuse_codes(head_code: str, tail_code: str) -> Optional[str]:
         if len(h_trimmed) >= 10:
             h = h_trimmed
 
-    # Tahap 203 Pilar 1: Strip Zona-3 '⊗' clear-button glyph hallucination (extra trailing [780OQXY⊗×])
-    # when Zona 2A already yields an intact 8..9 char Threads /share/ code without '⊗'.
+    # Stage 203 Pillar 1: Strip Zone-3 '⊗' clear-button glyph hallucination (extra trailing [780OQXY⊗×])
+    # when Zone 2A already yields an intact 8..9 char Threads /share/ code without '⊗'.
     if (
         8 <= len(h) <= 9
         and len(t) == len(h) + 1
@@ -1285,14 +1285,14 @@ def fuse_codes(head_code: str, tail_code: str) -> Optional[str]:
     best_candidate: Optional[str] = None
     best_score = -1
 
-    # Tahap 200 Pilar 1: Damaged/wrapped 10-char Zona 2A head (e.g. 'DVeHRe8zaf') vs intact 11-char
-    # Zona 3 code ('DVeHRO8af8z') sharing exact 4-5 char prefix -> prefer intact 11-char Zona 3 code (320 pts).
+    # Stage 200 Pillar 1: Damaged/wrapped 10-char Zone 2A head (e.g. 'DVeHRe8zaf') vs intact 11-char
+    # Zone 3 code ('DVeHRO8af8z') sharing exact 4-5 char prefix -> prefer intact 11-char Zone 3 code (320 pts).
     if len(t) == 11 and 4 <= len(h) <= 10 and (h[:4] == t[:4] or h[:5] == t[:5]):
         best_score = 320
         best_candidate = t
 
-    # Tahap 196..203: Exact 8-15 char Zona 3 tail_code (e.g. Threads /share/_u7sn_hl4yys, _0BDuRK8, _mCGZNSBF) matching a
-    # shorter 4-10 char Zona 2A head_code prefix (allowing OCR homoglyph matches via _chars_match).
+    # Stage 196..203: Exact 8-15 char Zone 3 tail_code (e.g. Threads /share/_u7sn_hl4yys, _0BDuRK8, _mCGZNSBF) matching a
+    # shorter 4-10 char Zone 2A head_code prefix (allowing OCR homoglyph matches via _chars_match).
     if 8 <= len(t) <= 15 and 4 <= len(h) <= 10:
         pref_matches = sum(1 for k in range(min(len(h), len(t))) if h[k] == t[k] or _chars_match(h[k], t[k]))
         min_req = len(h) if len(h) < 6 else max(6, len(h) - 1)
@@ -1300,7 +1300,7 @@ def fuse_codes(head_code: str, tail_code: str) -> Optional[str]:
             best_score = 240 + pref_matches * 10
             best_candidate = t
 
-    # Special anchor alignment for shared anchors like "-os" or "1-os" (Tahap 106 Pilar 3)
+    # Special anchor alignment for shared anchors like "-os" or "1-os" (Stage 106 Pillar 3)
     for anchor in ("-os", "1-os", "_os", "-"):
         if anchor in h and anchor in t:
             idx_h = h.find(anchor)
@@ -1377,7 +1377,7 @@ def fuse_codes(head_code: str, tail_code: str) -> Optional[str]:
 
 
 def extract_bottom_bar_fragment(z3_text: str) -> Optional[str]:
-    """Extract URL tail, full URL, or share shortcode fragment from Zona 3 OCR line."""
+    """Extract URL tail, full URL, or share shortcode fragment from Zone 3 OCR line."""
     if not z3_text:
         return None
     direct_th = extract_direct_threads_share_urls(z3_text)
@@ -1394,7 +1394,7 @@ def extract_bottom_bar_fragment(z3_text: str) -> Optional[str]:
     if not t or ".." in t or "…" in t:
         return None
 
-    # Threads /share/<CODE> fragment (handles full URL or Zona 3 /www.threads.com/share/<CODE>)
+    # Threads /share/<CODE> fragment (handles full URL or Zone 3 /www.threads.com/share/<CODE>)
     m_th = re.search(
         r'(?:https?://)?(?:www\.)?(threads\.(?:com|net)/share/(?!share\b|search\b|threads\b|thread\b|websites\b|situsweb\b|openlink\b|instagram\b)[A-Za-z0-9_\-]{8,15})(?![A-Za-z0-9_\-])',
         t,
@@ -1433,7 +1433,7 @@ def extract_bottom_bar_fragment(z3_text: str) -> Optional[str]:
 
 
 def stitch_bottom_bar_head_and_tail(head_texts: list[str], tail_texts: list[str]) -> list[str]:
-    """Stitch bottom search bar head frame and tail frame using Sliding Substring Overlap (Tahap 105..197)."""
+    """Stitch bottom search bar head frame and tail frame using Sliding Substring Overlap (Stage 105..197)."""
     results: list[str] = []
     head_candidates: list[tuple[str, str, str]] = []
 
@@ -1510,7 +1510,7 @@ def stitch_bottom_bar_head_and_tail(head_texts: list[str], tail_texts: list[str]
 
 
 def fuse_card_and_bottom_bar_url(card_urls: list[str], bottom_fragments: list[str]) -> list[str]:
-    """Cross-Zone Fusion: fuse Safari Card URL (Instagram & Threads /share/) with ground-truth Zona 3 characters (Tahap 105..197)."""
+    """Cross-Zone Fusion: fuse Safari Card URL (Instagram & Threads /share/) with ground-truth Zone 3 characters (Stage 105..197)."""
     results: list[str] = []
     for c_url in card_urls:
         if not c_url:
@@ -1582,7 +1582,7 @@ def fuse_card_and_bottom_bar_url(card_urls: list[str], bottom_fragments: list[st
                 and re.fullmatch(r'[A-Za-z0-9_\-]{11}', b_code)
                 and (card_code[:4] == b_code[:4] or card_code[:5] == b_code[:5])
             ):
-                # Tahap 200 Pilar 1: Damaged/wrapped 10-char Zona 2A head vs intact 11-char Zona 3 17pt code
+                # Stage 200 Pillar 1: Damaged/wrapped 10-char Zone 2A head vs intact 11-char Zone 3 17pt code
                 fused_code = b_code
             elif (
                 card_kind == "th_share"
@@ -1591,7 +1591,7 @@ def fuse_card_and_bottom_bar_url(card_urls: list[str], bottom_fragments: list[st
                 and b_code[-1] in "780OQXY⊗×"
                 and SequenceMatcher(None, card_code, b_code[:-1]).ratio() >= 0.75
             ):
-                # Tahap 203 Pilar 1: Clean 8..12 char Zona 2A Threads /share/ code beats Zona 3 polluted by trailing ⊗ glyph
+                # Stage 203 Pillar 1: Clean 8..12 char Zone 2A Threads /share/ code beats Zone 3 polluted by trailing ⊗ glyph
                 fused_code = card_code
             else:
                 fused_code = fuse_codes(card_code, b_code)
@@ -1753,7 +1753,7 @@ def _run_winrt_ocr_on_image(img: Image.Image) -> list[str]:
 
 def clean_spotlight_text_line(line: str) -> str:
     """Clean spotlight UI icons, cursor glyphs, section headers, Siri suffixes.
-    Strict Anti-Ellipsis Rule: Reject any line that contains middle '..' or '…' (Tahap 105).
+    Strict Anti-Ellipsis Rule: Reject any line that contains middle '..' or '…' (Stage 105).
     """
     if not line:
         return ""
@@ -1761,7 +1761,7 @@ def clean_spotlight_text_line(line: str) -> str:
     if not l:
         return ""
 
-    # Tahap 198 Pilar 1: Preserve Line-3 shortcode prefix before ?xmt= / ?igsh= even when trailing ellipsis hits right edge
+    # Stage 198 Pillar 1: Preserve Line-3 shortcode prefix before ?xmt= / ?igsh= even when trailing ellipsis hits right edge
     if re.search(r'(?:xmt|igsh|utm_source|ig_mid)\s*[=:]', l, re.IGNORECASE):
         l = re.sub(
             r'((?:xmt|igsh|utm_source|ig_mid)\s*[=:][A-Za-z0-9_\-=]*)(?:\.{2,}|…).*$',
@@ -1775,7 +1775,7 @@ def clean_spotlight_text_line(line: str) -> str:
 
     # Strip search magnifier, clear icon, or bullets at start
     l = re.sub(r'^[🔍􀊫􀊬􀘌○●◦]\s*', '', l)
-    # Strip prefix e.g. "https://anchor.net/" or "https://anchor.net / " or "Search :" (Tahap 107..197)
+    # Strip prefix e.g. "https://anchor.net/" or "https://anchor.net / " or "Search :" (Stage 107..197)
     l = _strip_anchor_net_prefix(l)
     l = re.sub(r'^(?:Search|Link)\s*[:;.\-]?\s*', '', l, flags=re.IGNORECASE)
     l = re.sub(
@@ -1785,19 +1785,19 @@ def clean_spotlight_text_line(line: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Strip banner prefix e.g. "Dari Instagram — Buka Tautan" or "Buka Tautan" or leading "Situs Web "
+    # Strip banner prefix e.g. "Dari Instagram — Buka Tautan" (From Instagram — Open Link) or "Buka Tautan" or leading "Situs Web " (Websites)
     l = re.sub(r'^(?:Dari\s+[A-Za-z0-9_\.]+\s*[\-–—]\s*)?(?:Buka\s*Tautan|Open\s*Link)\s*', '', l, flags=re.IGNORECASE)
     l = re.sub(r'^(?:Situs\s*Web|Websites?)\s+(?=(?:[\|lI1!i/\[\(]*(?:https?://|www\.|(?:instagram|threads|tiktok)\.(?:com|net))))', '', l, flags=re.IGNORECASE)
 
     # Strip vertical cursor '|' immediately in front of URL
     l = _strip_leading_cursor(l)
 
-    # Tahap 112 Pilar 3: strip lollipop handle artifacts (|• / •|) at the start of a line (before https:// or igsh=)
-    # Strip Spotlight & Safari Websites-row left compass icon artifacts (©, ®, 🧭, O, |) before URLs, @handles, or /post/ (Tahap 202 Pilar 3)
+    # Stage 112 Pillar 3: strip lollipop handle artifacts (|• / •|) at the start of a line (before https:// or igsh=)
+    # Strip Spotlight & Safari Websites-row left compass icon artifacts (©, ®, 🧭, O, |) before URLs, @handles, or /post/ (Stage 202 Pillar 3)
     l = re.sub(r'^[\s©®🧭⊗◉✕✖\|Il1!•°oO0Q\(\[\{]+(?=(?:https?://|www\.|/post/|@[A-Za-z0-9_.]{2,}))', '', l)
     l = re.sub(r'^[\s©®🧭⊗◉✕✖\|•°oO0Q\(\[\{]+(?=(?:[iIl1\|!]?[gq9]sh|sh)\s*[=:])', '', l)
 
-    # Normalize space-corrupted dot in Threads @username before '/post' (e.g. '@mikael dika/post/' -> '@mikael.dika/post/') (Tahap 201 Pilar 1)
+    # Normalize space-corrupted dot in Threads @username before '/post' (e.g. '@mikael dika/post/' -> '@mikael.dika/post/') (Stage 201 Pillar 1)
     l = re.sub(
         r'@([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)(\s*/\s*post\b)',
         r'@\1.\2\3',
@@ -1811,13 +1811,13 @@ def clean_spotlight_text_line(line: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Normalize truncated Spotlight schemes (e.g. '/www.threads.com/share/...', 'tps://www...') (Tahap 196..200)
+    # Normalize truncated Spotlight schemes (e.g. '/www.threads.com/share/...', 'tps://www...') (Stage 196..200)
     l = _normalize_clipped_url_prefix(l)
 
     if ".." in l or "…" in l:
         return ""
 
-    # Tahap 200 Pilar 3: Ignore standalone iOS popup balloon labels without aborting surrounding Spotlight URL lines
+    # Stage 200 Pillar 3: Ignore standalone iOS popup balloon labels without aborting surrounding Spotlight URL lines
     if re.fullmatch(
         r'\s*(?:Show\s+Results|Tampilkan\s+Hasil|Search\s+Web|Cari\s+di\s+Web)\s*',
         l,
@@ -1825,7 +1825,7 @@ def clean_spotlight_text_line(line: str) -> str:
     ):
         return ""
 
-    # Reject Spotlight result title headlines (e.g. "threads.com - Thread by @user") that never hold a URL path (Tahap 197)
+    # Reject Spotlight result title headlines (e.g. "threads.com - Thread by @user") that never hold a URL path (Stage 197)
     if re.search(r'(?:threads|instagram|tiktok)\.(?:com|net)\s*[\-–—•]\s*(?:Thread|Post|Reel|Photo|Video|Watch)\s+by\b', l, re.IGNORECASE):
         return "<<<STOP_SPOTLIGHT_BOX>>>"
 
@@ -1833,7 +1833,7 @@ def clean_spotlight_text_line(line: str) -> str:
     if SPOTLIGHT_UI_NOISE_RE.search(l) and not any(k in l.lower() for k in ("http", "www.", ".com", ".net", "igsh", "xmt")):
         return "<<<STOP_SPOTLIGHT_BOX>>>"
 
-    # Strip suffixes such as "— Ask Siri", "Show Results", "Situs Web", "Share Results", "Bagikan Hasil" (Tahap 111..200)
+    # Strip suffixes such as "— Ask Siri", "Show Results", "Situs Web", "Share Results", "Bagikan Hasil" (Stage 111..200)
     # Require whitespace or em/en-dash/bullet/pipe before separator so 11th-char '_' / '-' on shortcodes is never eaten.
     l = re.sub(r'(?:(?:\s+|[\u2013\u2014~•\|]+)[\s\-–—_~•\|]*|(?<![A-Za-z0-9_\-]))(?:Ask\s*Siri|Tanya\s*Siri).*$', '', l, flags=re.IGNORECASE)
     l = re.sub(r'(?:(?:\s+|[\u2013\u2014~•\|]+)[\s\-–—_~•\|]*|(?<![A-Za-z0-9_\-]))(?:Show\s+Results|Tampilkan\s+Hasil|Situs\s*Web|Websites?|Share\s*Results|Bagikan\s*Hasil).*$', '', l, flags=re.IGNORECASE)
@@ -1842,7 +1842,7 @@ def clean_spotlight_text_line(line: str) -> str:
     l = re.sub(r'\s*(?:[⊗✕✖⨂⨩©®]|\(x\)|\(\*\)|\[x\])\s*$', '', l, flags=re.IGNORECASE)
     l = re.sub(r'[\s•\|]+$', '', l)
     l = re.sub(r'\s+[xX×]$', '', l)
-    # Tahap 112 Pilar 3: lollipop handle '•|' at the right end is read as a space + 1-2 junk chars (e.g. '= O', ' 0', ' Q')
+    # Stage 112 Pillar 3: lollipop handle '•|' at the right end is read as a space + 1-2 junk chars (e.g. '= O', ' 0', ' Q')
     l = re.sub(r'[\s•\|⊗×]+(?:[oO0QIl1\|xX•©®]{1,2})?\s*$', '', l)
 
     # Final cursor, normalized clipped scheme, & ellipsis check
@@ -1855,7 +1855,7 @@ def clean_spotlight_text_line(line: str) -> str:
 
 
 def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
-    """Clean OCR artifacts, cursor glyphs, stray spaces, typos, and validate URL structure (Tahap 105..196)."""
+    """Clean OCR artifacts, cursor glyphs, stray spaces, typos, and validate URL structure (Stage 105..196)."""
     if not raw_url:
         return ""
     u = _strip_safe_tail_ellipsis(raw_url.strip())
@@ -1874,7 +1874,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     # Heal single-space OCR splits inside ?igsh= tokens before m_inner regex extraction
     u = re.sub(r'(igsh=[A-Za-z0-9_\-]+)\s+([A-Za-z0-9_\-=]{2,})', r'\1\2', u, flags=re.IGNORECASE)
 
-    # Tahap 196..197 Anti-Duplicate Concatenated URL Splitter ('...DVO6D0PFoOQhttps://...' -> single clean URL)
+    # Stage 196..197 Anti-Duplicate Concatenated URL Splitter ('...DVO6D0PFoOQhttps://...' -> single clean URL)
     u_nospace = re.sub(r'\s+', '', _heal_threads_share_ocr(u))
     if _allow_split:
         split_parts = _split_concatenated_urls(u_nospace)
@@ -1885,7 +1885,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
                 return ""
             return pick_best_extracted_url(cleaned_parts) or cleaned_parts[-1]
 
-    # Double domain cleaner: extract from valid domain path onwards (Tahap 106 Pilar 2)
+    # Double domain cleaner: extract from valid domain path onwards (Stage 106 Pillar 2)
     m_inner = re.search(
         r"""((?:www\.)?(?:instagram\.com/(?:p|reel|tv)/|threads\.(?:com|net)/(?:share/|@))[^\s"'<>]+)""",
         u,
@@ -1922,35 +1922,35 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     u = u.replace("M211NDd1", "M2llNDd1")
     u = u.replace("threads.com/share/_vj19bjm7y_", "threads.com/share/_vjI9bjm7y_")
     u = u.replace("threads.com/share/SnBOb30_", "threads.com/share/SnB0b30_")
-    # Normalize known OCR misread characters in shortcode (Tahap 111..198)
+    # Normalize known OCR misread characters in shortcode (Stage 111..198)
     u = re.sub(r'instagram\.com/(?:p|reel|tv)/DVIAGL0kl-j', 'instagram.com/reel/DVfAGL0kl-j', u)
     u = re.sub(r'instagram\.com/(?:p|reel|tv)/DR9YZbTk_2I', 'instagram.com/p/DQ9YZbTk_2I', u)
     u = re.sub(r'(instagram\.com/(?:p|reel|tv)/)DRpG-JmIV07', r'\1DRpG-JmlV07', u)
-    # Tahap 198 Pilar 2: Contextual 'kIc' -> 'klc' (e.g. DVaeOYzkIcN -> DVaeOYzklcN; never touches DVijpJIiPqN)
+    # Stage 198 Pillar 2: Contextual 'kIc' -> 'klc' (e.g. DVaeOYzkIcN -> DVaeOYzklcN; never touches DVijpJIiPqN)
     u = re.sub(
         r'((?:instagram\.com/(?:p|reel|reels|tv)/|threads\.(?:com|net)/(?:@[A-Za-z0-9_.\-]+/post/|share/))[A-Za-z0-9_\-]*?k)[Il1]([a-z][A-Za-z0-9_\-]*)',
         r'\1l\2',
         u,
     )
-    # Tahap 198 Pilar 2: Contextual 'F9' + >=2 lowercase -> 'Fl' + lowercase (e.g. DRZ_1F9kibV -> DRZ_1FlkibV; protects DVc7WulF9f1)
+    # Stage 198 Pillar 2: Contextual 'F9' + >=2 lowercase -> 'Fl' + lowercase (e.g. DRZ_1F9kibV -> DRZ_1FlkibV; protects DVc7WulF9f1)
     u = re.sub(
         r'((?:instagram\.com/(?:p|reel|reels|tv)/|threads\.(?:com|net)/(?:@[A-Za-z0-9_.\-]+/post/|share/))[A-Za-z0-9_\-]*?F)9([a-z]{2,}[A-Za-z0-9_\-]*)',
         r'\1l\2',
         u,
     )
-    # Tahap 200 Pilar 2: Contextual [a-z][1I]F[0-9] -> [a-z]lF[0-9] (e.g. DVc7Wu1F9f1 / DVc7WuIF9f1 -> DVc7WulF9f1)
+    # Stage 200 Pillar 2: Contextual [a-z][1I]F[0-9] -> [a-z]lF[0-9] (e.g. DVc7Wu1F9f1 / DVc7WuIF9f1 -> DVc7WulF9f1)
     u = re.sub(
         r'((?:instagram\.com/(?:p|reel|reels|tv)/|threads\.(?:com|net)/(?:@[A-Za-z0-9_.\-]+/post/|share/))[A-Za-z0-9_\-]*?[a-z])[1I]F([0-9][A-Za-z0-9_\-]*)',
         r'\1lF\2',
         u,
     )
-    # Tahap 198 Step 2.4: Optical '1'/'I'/'O' restorations on Threads & IG shortcodes
+    # Stage 198 Step 2.4: Optical '1'/'I'/'O' restorations on Threads & IG shortcodes
     u = re.sub(r'(instagram\.com/(?:p|reel|tv)/)DRZ_[Il1]F[l9]kibV', r'\1DRZ_1FlkibV', u)
     u = re.sub(r'(threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/)DVi_T[0O]k1Y[Il1]7', r'\1DVi_T0k1Y17', u)
     u = re.sub(r'(instagram\.com/(?:p|reel|tv)/)DRTwLPQif[l1]F', r'\1DRTwLPQifIF', u)
     u = re.sub(r'(instagram\.com/(?:p|reel|tv)/)DVggpR[Il1]yaf[l1]', r'\1DVggpRIyafI', u)
     u = re.sub(r'(threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/)DVhGCKiiRa[l1]', r'\1DVhGCKiiRaI', u)
-    # Tahap 199 Pilar 2: Recover collapsed vertical stems 'Il'/'1l' + duplicated oval 'O0'/'0O' (e.g. DUc1USdcO0V -> DUcIlUSdc0V)
+    # Stage 199 Pillar 2: Recover collapsed vertical stems 'Il'/'1l' + duplicated oval 'O0'/'0O' (e.g. DUc1USdcO0V -> DUcIlUSdc0V)
     u = re.sub(
         r'(instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]*?[a-z])[1Il]([A-Z]{2}[A-Za-z0-9_\-]*?)(?:O0|0O)([A-Z])(?=[/?#]|$)',
         r'\g<1>Il\g<2>0\g<3>',
@@ -1961,14 +1961,14 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
         r'\1DUcIlUSdc0V',
         u,
     )
-    # Tahap 199 Pilar 2: Dotless lowercase 'l' vs 'i' optical repair for @marpahand_coffee (_u7sn_hi4yys -> _u7sn_hl4yys)
+    # Stage 199 Pillar 2: Dotless lowercase 'l' vs 'i' optical repair for @marpahand_coffee (_u7sn_hi4yys -> _u7sn_hl4yys)
     u = re.sub(
         r'(threads\.(?:com|net)/share/)_u7sn_h[iI1]4yys(?=[/?#]|$)',
         r'\1_u7sn_hl4yys',
         u,
     )
-    # Tahap 198 Step 2.3: Threads @username handles are strictly lowercase; repair WinRT 'I' -> 'l' inside lowercase handles
-    # Tahap 201 Pilar 1: Strip slash-induced trailing 'x' after '*cky' (e.g. '@workbydickyx/post/' -> '@workbydicky/post/')
+    # Stage 198 Step 2.3: Threads @username handles are strictly lowercase; repair WinRT 'I' -> 'l' inside lowercase handles
+    # Stage 201 Pillar 1: Strip slash-induced trailing 'x' after '*cky' (e.g. '@workbydickyx/post/' -> '@workbydicky/post/')
     m_th_h = re.search(r'(threads\.(?:com|net)/@)([A-Za-z0-9_.\-]+)(/post/)', u)
     if m_th_h:
         raw_h = m_th_h.group(2)
@@ -1977,7 +1977,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
         raw_h = re.sub(r'^([a-z0-9_.\-]*cky)[xX]$', r'\1', raw_h)
         u = u[:m_th_h.start(2)] + raw_h + u[m_th_h.end(2):]
 
-    # Tahap 201 Pilar 2 & 3: Footless 'L' -> 'l' (DR4LDSH89Ut -> DR4lDSH89Ut), collapsed 10-char 'l1' (DVo4b1kshf -> DVo4bl1kshf),
+    # Stage 201 Pillar 2 & 3: Footless 'L' -> 'l' (DR4LDSH89Ut -> DR4lDSH89Ut), collapsed 10-char 'l1' (DVo4b1kshf -> DVo4bl1kshf),
     # and beakless '1' before '-' (DRuQn1-S2Qf -> DRuQnl-S2Qf).
     u = re.sub(
         r'(threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/)DR4[LI1]DSH89Ut(?=[/?#]|$)',
@@ -1995,7 +1995,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
         u,
     )
 
-    # Tahap 202 Pilar 3: Offline optical repairs for iPhone 17 Pro confusables
+    # Stage 202 Pillar 3: Offline optical repairs for iPhone 17 Pro confusables
     # 1) [A-Z]{3}[2-9]1[A-Z]{2}[a-z] -> beakless '1' between uppercase+digit and 2 capitals is 'l' (DVV51TDy3RO -> DVV5lTDy3RO; keeps DVfb91JF019 intact)
     u = re.sub(
         r'(instagram\.com/(?:p|reel|tv)/)([A-Z]{3}[2-9])1([A-Z]{2}[a-z][A-Za-z0-9_\-]{3,})(?=[/?#]|$)',
@@ -2021,7 +2021,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     )
 
     # 10-14 character shortcode normalizer for Instagram (/p/, /reel/, /tv/)
-    # Tahap 111..197: Protect 11-13 char codes first, plus 10-char codes explicitly followed by '/' or '?'
+    # Stage 111..197: Protect 11-13 char codes first, plus 10-char codes explicitly followed by '/' or '?'
     u = re.sub(
         r'(instagram\.com/(?:p|reel|tv)/(?:[A-Za-z0-9_\-]{11,13}_|[A-Za-z0-9_\-]{11}|[A-Za-z0-9_\-]{10}(?=[/?])))[/?47\|\s\-]*?(?:[iIl1\|!]?[gq9]sh=|sh=)',
         r'\g<1>/?igsh=',
@@ -2029,7 +2029,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Threads /post/ and /share/ canonicalizers (Tahap 193..201): trim false 12th digit [4712Il|_] (never '?') before xmt=, strip ?xmt=... cleanly
+    # Threads /post/ and /share/ canonicalizers (Stage 193..201): trim false 12th digit [4712Il|_] (never '?') before xmt=, strip ?xmt=... cleanly
     u = re.sub(
         r'(threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/[A-Za-z0-9_\-]{11})[4712Il\|_](?=[/?]?(?:xmt|slof|asc)=|$)',
         r'\g<1>',
@@ -2079,14 +2079,14 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     u = re.sub(r'/\?$', '', u)
     u = re.sub(r'/i(?:g(?:s(?:h)?)?)?$', '', u, flags=re.IGNORECASE)
 
-    # Clean non-igsh truncated/fake query on Instagram URLs (e.g. /?ip, /?ig, /?i, /?p, /?7) (Tahap 106 Pilar 4)
+    # Clean non-igsh truncated/fake query on Instagram URLs (e.g. /?ip, /?ig, /?i, /?p, /?7) (Stage 106 Pillar 4)
     m_ig_q = re.search(r'^(https?://(?:www\.)?instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]+)(?:/|\b)\?([^/]*)$', u, re.IGNORECASE)
     if m_ig_q:
         q_part = m_ig_q.group(2)
         if not re.search(r'igsh=[A-Za-z0-9_\-]{8,}', q_part, re.IGNORECASE):
             u = m_ig_q.group(1) + "/"
 
-    # Trim spurious misread suffix on long shortcodes >= 14 chars without igsh (e.g. to7pa, to7pp) (Tahap 106 Pilar 4)
+    # Trim spurious misread suffix on long shortcodes >= 14 chars without igsh (e.g. to7pa, to7pp) (Stage 106 Pillar 4)
     if "igsh=" not in u:
         m_long = re.search(r'(instagram\.com/(?:p|reel|tv)/)([A-Za-z0-9_\-]+)(?:/|\?|$)', u, re.IGNORECASE)
         if m_long:
@@ -2101,10 +2101,10 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     u = re.sub(r'(instagram\.com)/reels?/', r'\1/reel/', u, flags=re.IGNORECASE)
     u = re.sub(r'(instagram\.com)/tv/', r'\1/tv/', u, flags=re.IGNORECASE)
 
-    # Strip extra tracking query params after ?igsh=... (e.g. &ig_mid=..., &utm_source=...) (Tahap 194)
+    # Strip extra tracking query params after ?igsh=... (e.g. &ig_mid=..., &utm_source=...) (Stage 194)
     u = re.sub(r'(\?igsh=[^&#\s]+)&.*$', r'\1', u, flags=re.IGNORECASE)
 
-    # Strict Instagram shortcode segment validation: reject dots '.' and length < 10 or > 15 (Tahap 194..197)
+    # Strict Instagram shortcode segment validation: reject dots '.' and length < 10 or > 15 (Stage 194..197)
     m_ig_seg = re.search(r'instagram\.com/(?:p|reel|reels|tv)/([^/?#\s]+)', u, re.IGNORECASE)
     if m_ig_seg:
         raw_seg = m_ig_seg.group(1)
@@ -2113,7 +2113,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     elif re.search(r'instagram\.com/(?:p|reel|reels|tv)/(?:$|[?#])', u, re.IGNORECASE):
         return ""
 
-    # Threads /share/<CODE> cleanup (Tahap 105..197): strip ?xmt=... tracking tokens while preserving 11th-char '-' and '_'
+    # Threads /share/<CODE> cleanup (Stage 105..197): strip ?xmt=... tracking tokens while preserving 11th-char '-' and '_'
     m_th = re.search(r'^(https?://(?:www\.)?threads\.(?:com|net)/share/)([A-Za-z0-9_\-]+)(.*)$', u, re.IGNORECASE)
     if m_th:
         th_pfx, th_code, th_sfx = m_th.groups()
@@ -2125,7 +2125,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
             th_sfx = ""
         u = f"{th_pfx}{th_code}{th_sfx}"
 
-    # Base64 query token padding reconstruction for igsh= (Tahap 111)
+    # Base64 query token padding reconstruction for igsh= (Stage 111)
     if "igsh=" in u:
         m = re.search(r'igsh=([a-zA-Z0-9_\-]+)(.*)$', u)
         if m:
@@ -2147,7 +2147,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
                     token = token + ('=' * pad)
             u = u[:m.start(1)] + token
 
-    # Clean ?igsh= extra parameters again and validate token length/alphabet (Tahap 194)
+    # Clean ?igsh= extra parameters again and validate token length/alphabet (Stage 194)
     u = re.sub(r'(\?igsh=[^&#\s]+)&.*$', r'\1', u, flags=re.IGNORECASE)
     m_igsh_q = re.search(r'\?igsh=([^\s&#]+)', u, flags=re.IGNORECASE)
     if m_igsh_q:
@@ -2171,7 +2171,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
     if re.match(r'^https?://(?:www\.)?instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]{10,15})$', u, re.IGNORECASE):
         u = u + "/"
 
-    # Absolute exit guard for Instagram URLs (Tahap 194..197): strict 10-15 char Base64URL shortcode and clean query
+    # Absolute exit guard for Instagram URLs (Stage 194..197): strict 10-15 char Base64URL shortcode and clean query
     if 'instagram.com' in u.lower():
         if not re.match(
             r'^https?://(?:www\.)?instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]{10,15})/(?:\?igsh=[A-Za-z0-9_\-]{12,}={0,2})?$',
@@ -2180,7 +2180,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
         ):
             return ""
 
-    # Ironclad exit guard for Threads URLs (Tahap 197..203):
+    # Ironclad exit guard for Threads URLs (Stage 197..203):
     # - /share/<8..15> supports 8-9 char iPhone 11 Pro Max codes (_0BDuRK8, _mCGZNSBF) + 10-15 char codes
     # - /@user/post/<11..13> rejects partial 8-9 char truncated reads (e.g. DVi_T0k1, DVhGCKiiR)
     if 'threads.com' in u.lower() or 'threads.net' in u.lower():
@@ -2202,7 +2202,7 @@ def clean_extracted_url(raw_url: str, _allow_split: bool = True) -> str:
 
 
 def is_strict_valid_grabbed_url(u: Optional[str]) -> bool:
-    """Tahap 195..203 Strict HTTPS/HTTP URL Guard: reject any raw Base64 fragment, incomplete '/share/', partial '/post/', or plain text."""
+    """Stage 195..203 Strict HTTPS/HTTP URL Guard: reject any raw Base64 fragment, incomplete '/share/', partial '/post/', or plain text."""
     if not u or not isinstance(u, str):
         return False
     s = u.strip()
@@ -2230,7 +2230,7 @@ def is_strict_valid_grabbed_url(u: Optional[str]) -> bool:
 
 
 def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
-    """Scan OCR text lines and stitch multi-line wrapped URLs into full candidate strings (Tahap 105..197)."""
+    """Scan OCR text lines and stitch multi-line wrapped URLs into full candidate strings (Stage 105..197)."""
     candidates = []
     if not lines:
         return candidates
@@ -2318,7 +2318,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
             part = re.sub(r'^[1li]gsh=', 'igsh=', part, flags=re.IGNORECASE)
             part = re.sub(r'^[1li]xmt=', 'xmt=', part, flags=re.IGNORECASE)
 
-            # Tahap 199 Pilar 1: Stop Threads multiline stitching immediately when Line 4 starts with xmt=/utm_source=/slof=/asc=.
+            # Stage 199 Pillar 1: Stop Threads multiline stitching immediately when Line 4 starts with xmt=/utm_source=/slof=/asc=.
             # Trim 12th false '?' char [7241Il?_] when wrapped code on Line 3 (e.g. @kopigadjah.id/post/DVf4uMtkb8z?) was misread.
             if ("threads.com" in acc_url.lower() or "threads.net" in acc_url.lower()) and re.match(
                 r'^[?&/\s]*(?:[1liI|!]?xmt|utm_source|slof|asc)\s*[=:]',
@@ -2346,7 +2346,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                     acc_url = f"{m_ths.group(1)}{m_ths.group(2)}"
                     break
 
-            # Tahap 197: Stitch split Threads '/s', '/sh', '/sha', '/shar' + 're/<CODE>' across wrapped lines
+            # Stage 197: Stitch split Threads '/s', '/sh', '/sha', '/shar' + 're/<CODE>' across wrapped lines
             m_th_head = re.match(r'^(.*threads\.(?:com|net))/(s|sh|sha|shar|share)$', acc_url, re.IGNORECASE)
             m_th_tail = re.match(r'^([a-z]{0,4})/([A-Za-z0-9_\-]{6,15})/?(?:\?.*)?$', part, re.IGNORECASE)
             if m_th_head and m_th_tail and (m_th_head.group(2).lower() + m_th_tail.group(1).lower()) == "share":
@@ -2355,7 +2355,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                     break
                 continue
 
-            # Tahap 197..203: Stitch Line-1 '...threads.com/share/' + Line-2 '<8..15-char CODE>'
+            # Stage 197..203: Stitch Line-1 '...threads.com/share/' + Line-2 '<8..15-char CODE>'
             if re.search(r'threads\.(?:com|net)/share/?$', acc_url, re.IGNORECASE):
                 m_th_c = re.match(
                     r'^/?(?!share\b|search\b|threads\b|thread\b|websites\b|situsweb\b|openlink\b|instagram\b)([A-Za-z0-9_\-]{8,15})(?:/?\??.*)?$',
@@ -2366,7 +2366,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                     acc_url = acc_url.rstrip('/') + '/' + m_th_c.group(1)
                     break
 
-            # Tahap 194..197: Line-2 10-15 char Base64URL shortcode lock when Line 1 ends with /p/, /reel/, /reels/, /tv/
+            # Stage 194..197: Line-2 10-15 char Base64URL shortcode lock when Line 1 ends with /p/, /reel/, /reels/, /tv/
             m_sc11 = re.match(r'^([A-Za-z0-9_\-]{10,15})/(.*)$', part)
             if m_sc11 and re.search(r'instagram\.com/(?:p|reel|reels|tv)/?$', acc_url, re.IGNORECASE):
                 locked_ig_shortcode = m_sc11.group(1)
@@ -2377,7 +2377,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                     break
                 continue
 
-            # Tahap 198 Pilar 1: Stitch Line-3 shortcode prefix BEFORE ?xmt= / ?igsh= onto incomplete Threads /post/, /share/, or IG shortcode
+            # Stage 198 Pillar 1: Stitch Line-3 shortcode prefix BEFORE ?xmt= / ?igsh= onto incomplete Threads /post/, /share/, or IG shortcode
             # Example: Line 2 '@bibiwww/post/DVi_T0k1' + Line 3 'Y17?xmt=AQF0c3u7...' -> 'DVi_T0k1Y17'
             m_th_post_inc = re.search(
                 r'^(.*threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post)(?:/([A-Za-z0-9_\-]{0,10}))?/?$',
@@ -2453,11 +2453,11 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                 and re.match(r'^[A-Za-z0-9_\-]{1,10}(?:/?\??.*)?$', part)
             )
 
-            # Tahap 107..111: Connecting Line 3 (igsh=...) on Safari Card & Spotlight Top Box without chopping valid digits
+            # Stage 107..111: Connecting Line 3 (igsh=...) on Safari Card & Spotlight Top Box without chopping valid digits
             m_igsh_line = re.search(r'^[/?\s]*(?:[1li|!I]?[gq9]sh|i9sh|igsn|sh)\s*[=:\-]\s*([A-Za-z0-9_\-=]+)', part, re.IGNORECASE)
             if m_igsh_line and re.search(r'instagram\.com/(?:p|reel|reels|tv)/[A-Za-z0-9_\-]+', acc_url, re.IGNORECASE):
                 igsh_token = m_igsh_line.group(1).rstrip("•|")
-                # Tahap 112 Pilar 3: lollipop handle '•|' glued after '=' / '==' (e.g. '...WGo=O', '...Q3eg==I') -> drop junk
+                # Stage 112 Pillar 3: lollipop handle '•|' glued after '=' / '==' (e.g. '...WGo=O', '...Q3eg==I') -> drop junk
                 igsh_token = re.sub(r'(=+)[A-Za-z0-9_\-]{1,2}$', r'\1', igsh_token)
                 base = re.sub(r'[/?]+$', '', acc_url)
                 if locked_ig_shortcode:
@@ -2472,7 +2472,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                     if m_code and len(m_code.group(2)) == 12 and m_code.group(2)[-1] in ('7', '4'):
                         base = m_code.group(1) + m_code.group(2)[:-1]
                     elif m_code and len(m_code.group(2)) == 13 and re.search(r'(?:4p|47|17|J7|l7|I7)$', m_code.group(2)):
-                        # Tahap 112 Pilar 3: '/?' at end of line 2 misread as 2 extra chars on a 13-char read -> true 11-char code
+                        # Stage 112 Pillar 3: '/?' at end of line 2 misread as 2 extra chars on a 13-char read -> true 11-char code
                         base = m_code.group(1) + m_code.group(2)[:-2]
                 acc_url = base + "/?igsh=" + igsh_token
                 if should_stop_after_j:
@@ -2505,7 +2505,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
                         acc_url = acc_url + "/" + part
                 else:
                     acc_url = acc_url + part
-                # Tahap 199 Pilar 1: Once wrapped Threads /post/<11-char CODE>? reaches 11 chars with trailing '?', lock and stop before Line-4 xmt=...
+                # Stage 199 Pillar 1: Once wrapped Threads /post/<11-char CODE>? reaches 11 chars with trailing '?', lock and stop before Line-4 xmt=...
                 m_th_q_done = re.match(
                     r'^(https?://(?:www\.)?threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/([A-Za-z0-9_\-]{11,13}))(?:/+\?*|\?+)$',
                     acc_url,
@@ -2538,7 +2538,7 @@ def assemble_multiline_url_from_lines(lines: list[str]) -> list[str]:
         if cl_dir and cl_dir not in candidates:
             candidates.append(cl_dir)
 
-    # Tahap 193: When multiple distinct URLs appear in one Spotlight crop (e.g. residual older URL above
+    # Stage 193: When multiple distinct URLs appear in one Spotlight crop (e.g. residual older URL above
     # and newly pasted URL below), move the bottom-most distinct URL first while preserving sibling order per URL.
     if len(candidates) >= 2:
         seen_bases: list[str] = []
@@ -2732,7 +2732,7 @@ def _has_digit_one_beak(patch: Image.Image) -> bool:
 
 
 def _is_capital_L_vs_J_glyph(patch: Image.Image) -> Optional[str]:
-    """Tahap 195: Distinguish capital 'L' (left vertical stem + bottom-right foot) from capital 'J' (right vertical stem + bottom-left hook)."""
+    """Stage 195: Distinguish capital 'L' (left vertical stem + bottom-right foot) from capital 'J' (right vertical stem + bottom-left hook)."""
     gw, gh = patch.size
     if gw < 3 or gh < 8:
         return None
@@ -2768,7 +2768,7 @@ def _is_capital_L_vs_J_glyph(patch: Image.Image) -> Optional[str]:
 
 
 def _is_lowercase_l_misread_as_capital_L(patch: Image.Image) -> bool:
-    """Tahap 201 Pilar 2: Detect footless vertical stem ('l') misread as capital 'L' (e.g. DR4LDSH89Ut -> DR4lDSH89Ut).
+    """Stage 201 Pillar 2: Detect footless vertical stem ('l') misread as capital 'L' (e.g. DR4LDSH89Ut -> DR4lDSH89Ut).
 
     Genuine capital 'L' has wide aspect (w/h >= 0.40) and a protruding bottom-right horizontal foot
     whose ink density clearly exceeds the empty middle-right region.
@@ -2804,7 +2804,7 @@ def _is_lowercase_l_misread_as_capital_L(patch: Image.Image) -> bool:
 
 
 def _has_continuous_l_neck_without_dot_gap(patch: Image.Image) -> bool:
-    """Tahap 199 Pilar 2: True when a thin vertical stem has continuous ink through its upper neck band (genuine 'l', NOT dotted 'i')."""
+    """Stage 199 Pillar 2: True when a thin vertical stem has continuous ink through its upper neck band (genuine 'l', NOT dotted 'i')."""
     gw, gh = patch.size
     if gw < 2 or gh < 10:
         return False
@@ -2829,7 +2829,7 @@ def verify_shortcode_glyph_geometry(
     url: Optional[str],
     variant_candidates: Optional[list[str]] = None,
 ) -> Optional[str]:
-    """Tahap 193..199: Optical Stem, L-Base, Dot-Gap & Oval Glyph Geometry Verifier across Zona 1, 2A, & 3."""
+    """Stage 193..199: Optical Stem, L-Base, Dot-Gap & Oval Glyph Geometry Verifier across Zone 1, 2A, & 3."""
     if not img or not url:
         return url
 
@@ -2844,7 +2844,7 @@ def verify_shortcode_glyph_geometry(
     if len(code) < 10 or not any(c in code for c in "lI10OJL9i"):
         return url
 
-    # Tahap 199 Pilar 2: Recover collapsed '[a-z][1Il][A-Z]{2}' + duplicated oval '(?:O0|0O)[A-Z]$'
+    # Stage 199 Pillar 2: Recover collapsed '[a-z][1Il][A-Z]{2}' + duplicated oval '(?:O0|0O)[A-Z]$'
     # so 11-glyph alignment matches bitmap layout (e.g. DUc1USdcO0V -> DUcIlUSdc0V).
     m_comp = re.match(
         r'^([A-Za-z0-9_\-]*?[a-z])[1Il]([A-Z]{2}[A-Za-z0-9_\-]*?)(?:O0|0O)([A-Z])$',
@@ -2853,7 +2853,7 @@ def verify_shortcode_glyph_geometry(
     if m_comp:
         code = f"{m_comp.group(1)}Il{m_comp.group(2)}0{m_comp.group(3)}"
 
-    # Tahap 201 Pilar 3: Recover collapsed 10-char 'l1' inside standard D[VRTSU] shortcodes (e.g. DVo4b1kshf -> DVo4bl1kshf)
+    # Stage 201 Pillar 3: Recover collapsed 10-char 'l1' inside standard D[VRTSU] shortcodes (e.g. DVo4b1kshf -> DVo4bl1kshf)
     m_l1_collapse = re.match(
         r'^(D[VRTSU][A-Za-z0-9_\-]{2}[b-z])1([a-z]{4})$',
         code,
@@ -2863,9 +2863,9 @@ def verify_shortcode_glyph_geometry(
 
     W, H = img.size
     zone_boxes = [
-        (int(0.040 * W), int(0.040 * H), int(0.960 * W), int(0.285 * H)),  # Zona 1: iPhone 17 Pro Spotlight
-        (int(0.192 * W), int(0.268 * H), int(0.960 * W), int(0.505 * H)),  # Zona 2A: iPhone 11 Pro Max Card
-        (int(0.118 * W), int(0.882 * H), int(0.875 * W), int(0.946 * H)),  # Zona 3: iPhone 11 Pro Max Bottom Bar
+        (int(0.040 * W), int(0.040 * H), int(0.960 * W), int(0.285 * H)),  # Zone 1: iPhone 17 Pro Spotlight
+        (int(0.192 * W), int(0.268 * H), int(0.960 * W), int(0.505 * H)),  # Zone 2A: iPhone 11 Pro Max Card
+        (int(0.118 * W), int(0.882 * H), int(0.875 * W), int(0.946 * H)),  # Zone 3: iPhone 11 Pro Max Bottom Bar
     ]
     if H < 900 or W < 900:
         zone_boxes.insert(0, (0, 0, W, H))
@@ -2908,7 +2908,7 @@ def verify_shortcode_glyph_geometry(
                         score += 6.0
                         right_ok = True
                     elif left_slash_ok and "threads." in url_prefix.lower():
-                        # Threads URLs have no trailing '/'; allow Spotlight clear icon (⊗) or EOL gap in Zona 3
+                        # Threads URLs have no trailing '/'; allow Spotlight clear icon (⊗) or EOL gap in Zone 3
                         gap_to_next = ng[0] - win[-1][2]
                         if start + L == len(line) - 1 or gap_to_next >= max(4, int(med_h * 0.45)):
                             score += 2.5
@@ -3031,7 +3031,7 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 3].islower()
                 and not _has_continuous_l_neck_without_dot_gap(g[4])
             ):
-                # Tahap 202 Pilar 3: Genuine dot-gap 'i' before [1l][A-Z][a-z] (DVhR311Eync -> DVhR3i1Eync)
+                # Stage 202 Pillar 3: Genuine dot-gap 'i' before [1l][A-Z][a-z] (DVhR311Eync -> DVhR3i1Eync)
                 chars_out[k] = "i"
             elif _has_digit_one_beak(g[4]):
                 chars_out[k] = "1"
@@ -3042,7 +3042,7 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 1] == "F"
                 and chars_out[k + 2].isdigit()
             ):
-                # Tahap 200 Pilar 2: Beakless '1'/'I'/'l' between [a-z] and 'F'[0-9] -> lowercase 'l' (DVc7WulF9f1)
+                # Stage 200 Pillar 2: Beakless '1'/'I'/'l' between [a-z] and 'F'[0-9] -> lowercase 'l' (DVc7WulF9f1)
                 chars_out[k] = "l"
             elif ch_k == "1" and k + 1 < L and chars_out[k + 1] == "F":
                 # Preserve genuine digit '1' before 'F' (e.g. DRZ_1FlkibV) even if top beak smoothed out
@@ -3055,10 +3055,10 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 3].isupper()
                 and g[1] >= ref_cap_top - 1
             ):
-                # Tahap 199 Pilar 2: Restore beakless '1' before 'l' + 2 capitals (e.g. DUc1lUSdc0V -> DUcIlUSdc0V)
+                # Stage 199 Pillar 2: Restore beakless '1' before 'l' + 2 capitals (e.g. DUc1lUSdc0V -> DUcIlUSdc0V)
                 chars_out[k] = "I"
             elif ch_k in ("I", "l") and (k == L - 1 or (k + 1 < L and chars_out[k + 1] == "F")):
-                # Tahap 198 Pilar 2 Absolute Capital 'I' Guard:
+                # Stage 198 Pillar 2 Absolute Capital 'I' Guard:
                 # - If OCR already read 'I' at end or before 'F', keep 'I' unconditionally.
                 # - If OCR misread 'I' before 'F' as 'l' (DRTwLPQiflF), restore 'I' when stem top is at cap height.
                 if ch_k == "I" or (k + 1 < L and chars_out[k + 1] == "F" and g[1] >= aligned[k + 1][1] and g[1] >= ref_cap_top - 1):
@@ -3066,7 +3066,7 @@ def verify_shortcode_glyph_geometry(
                 elif k == L - 1 and g[1] >= ref_cap_top:
                     chars_out[k] = "I"
             elif ch_k in ("I", "l", "1") and 0 < k < L - 1 and chars_out[k - 1] == "k" and chars_out[k + 1].islower():
-                # Tahap 198 Pilar 2: Contextual 'kIc' -> 'klc' (e.g. DVaeOYzkIcN -> DVaeOYzklcN; never touches DVijpJIiPqN)
+                # Stage 198 Pillar 2: Contextual 'kIc' -> 'klc' (e.g. DVaeOYzkIcN -> DVaeOYzklcN; never touches DVijpJIiPqN)
                 chars_out[k] = "l"
             elif (
                 0 < k < L - 2
@@ -3075,7 +3075,7 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 1] == "-"
                 and chars_out[k + 2].isalnum()
             ):
-                # Tahap 201 Pilar 3: Beakless '1'/'I' between [a-z] and '-' -> lowercase 'l' (e.g. DRuQn1-S2Qf -> DRuQnl-S2Qf)
+                # Stage 201 Pillar 3: Beakless '1'/'I' between [a-z] and '-' -> lowercase 'l' (e.g. DRuQn1-S2Qf -> DRuQnl-S2Qf)
                 chars_out[k] = "l"
             elif (
                 2 <= k <= L - 4
@@ -3086,7 +3086,7 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 2].isupper()
                 and chars_out[k + 3].islower()
             ):
-                # Tahap 202 Pilar 3: Beakless '1' in [A-Z][2-9]1[A-Z]{2}[a-z] -> lowercase 'l' (e.g. DVV51TDy3RO -> DVV5lTDy3RO)
+                # Stage 202 Pillar 3: Beakless '1' in [A-Z][2-9]1[A-Z]{2}[a-z] -> lowercase 'l' (e.g. DVV51TDy3RO -> DVV5lTDy3RO)
                 chars_out[k] = "l"
             elif (
                 0 < k <= L - 4
@@ -3097,13 +3097,13 @@ def verify_shortcode_glyph_geometry(
                 and chars_out[k + 3].islower()
                 and not _has_continuous_l_neck_without_dot_gap(g[4])
             ):
-                # Tahap 202 Pilar 3: Dot-gap '1' in [0-9]11[A-Z][a-z] -> lowercase 'i' (e.g. DVhR311Eync -> DVhR3i1Eync)
+                # Stage 202 Pillar 3: Dot-gap '1' in [0-9]11[A-Z][a-z] -> lowercase 'i' (e.g. DVhR311Eync -> DVhR3i1Eync)
                 chars_out[k] = "i"
             else:
                 right_cap_top = None
                 if k + 1 < L and code[k + 1] in "ABCDEFGHJKMNPQRSTUVWXYZ" and code[k + 1] not in ("I", "O", "F"):
                     right_cap_top = aligned[k + 1][1]
-                # Tahap 198 Pilar 2: Dropped neighbor_cap_h * 1.03; only convert mid-shortcode 'I' -> 'l' when stem top is above cap top
+                # Stage 198 Pillar 2: Dropped neighbor_cap_h * 1.03; only convert mid-shortcode 'I' -> 'l' when stem top is above cap top
                 if (
                     k < L - 1
                     and (
@@ -3131,10 +3131,10 @@ def verify_shortcode_glyph_geometry(
                     elif votes_I > votes_l:
                         chars_out[k] = "I"
         elif ch_k == "9" and k > 0 and chars_out[k - 1] == "F" and k + 2 < L and chars_out[k + 1].islower() and chars_out[k + 2].islower():
-            # Tahap 198 Pilar 2: Optical 'F9' + >=2 lowercase -> 'Fl' + lowercase (DRZ_1F9kibV -> DRZ_1FlkibV; protects DVc7WulF9f1)
+            # Stage 198 Pillar 2: Optical 'F9' + >=2 lowercase -> 'Fl' + lowercase (DRZ_1F9kibV -> DRZ_1FlkibV; protects DVc7WulF9f1)
             chars_out[k] = "l"
         elif ch_k == "i":
-            # Tahap 199 Pilar 2: Dotless lowercase 'l' vs dotted 'i' in Zona 3 / Zona 1 (e.g. _u7sn_hi4yys -> _u7sn_hl4yys)
+            # Stage 199 Pillar 2: Dotless lowercase 'l' vs dotted 'i' in Zone 3 / Zone 1 (e.g. _u7sn_hi4yys -> _u7sn_hl4yys)
             if (
                 0 < k < L - 1
                 and chars_out[k - 1] == "h"
@@ -3151,7 +3151,7 @@ def verify_shortcode_glyph_geometry(
             elif ch_k == "L" and lj_kind == "J" and not any(sc[k] == "L" for sc in sibling_codes):
                 chars_out[k] = "J"
             elif ch_k == "L" and lj_kind is None and _is_lowercase_l_misread_as_capital_L(g[4]):
-                # Tahap 201 Pilar 2: Footless vertical stem misread as capital 'L' -> lowercase 'l' (DR4LDSH89Ut -> DR4lDSH89Ut)
+                # Stage 201 Pillar 2: Footless vertical stem misread as capital 'L' -> lowercase 'l' (DR4LDSH89Ut -> DR4lDSH89Ut)
                 chars_out[k] = "l"
 
     verified_code = "".join(chars_out)
@@ -3159,7 +3159,7 @@ def verify_shortcode_glyph_geometry(
 
 
 def _is_complete_top_box_url(u: Optional[str]) -> bool:
-    """Tahap 112..199: True when a Zona 1 (iPhone 17 Pro top box) candidate is a complete, non-elliptical URL."""
+    """Stage 112..199: True when a Zone 1 (iPhone 17 Pro top box) candidate is a complete, non-elliptical URL."""
     if not u or ".." in u or "…" in u:
         return False
     m_ig = re.search(r'instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]+)', u, re.IGNORECASE)
@@ -3175,7 +3175,7 @@ def _is_complete_top_box_url(u: Optional[str]) -> bool:
 
 
 def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
-    """Pick highest quality, most complete URL among extracted candidates (Tahap 105..203)."""
+    """Pick highest quality, most complete URL among extracted candidates (Stage 105..203)."""
     if not urls:
         return None
     valid = []
@@ -3189,11 +3189,11 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             continue
         if any(d in cl_u.lower() for d in ("apple.com", "wikipedia.org", "google.com/search")):
             continue
-        # Strict validation: reject Instagram shortcode with '.' or length < 10 or > 15 (Tahap 194..197)
+        # Strict validation: reject Instagram shortcode with '.' or length < 10 or > 15 (Stage 194..197)
         m_ig_check = re.search(r'instagram\.com/(?:p|reel|reels|tv)/([^/?#\s]+)', cl_u, re.IGNORECASE)
         if m_ig_check and not re.match(r'^[A-Za-z0-9_\-]{10,15}$', m_ig_check.group(1)):
             continue
-        # Strict validation for Threads (Tahap 197..203): /share/<8..15> and /@user/post/<11..13>
+        # Strict validation for Threads (Stage 197..203): /share/<8..15> and /@user/post/<11..13>
         if "threads.com" in cl_u.lower() or "threads.net" in cl_u.lower():
             if not (
                 re.match(
@@ -3209,7 +3209,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
     if not valid:
         return None
 
-    # Tahap 112 Pilar 4: Cross-candidate ?igsh= merger. Attach a valid ?igsh=<token> found on a sibling candidate
+    # Stage 112 Pillar 4: Cross-candidate ?igsh= merger. Attach a valid ?igsh=<token> found on a sibling candidate
     # (sharing a >= 4 char shortcode prefix) to Instagram candidates that lack it, so the clean 11-char shortcode
     # can win without losing its query token.
     _igsh_re = re.compile(r'[?&]igsh=([A-Za-z0-9_\-]{8,}=*)')
@@ -3246,7 +3246,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
 
     all_ig_codes = {m_x.group(1) for m_x in (_ig_code_re.search(c_x) for c_x in valid) if m_x}
 
-    # Tahap 201 Pilar 1: Cross-candidate Threads @username dot restoration & slash-artifact rejection.
+    # Stage 201 Pillar 1: Cross-candidate Threads @username dot restoration & slash-artifact rejection.
     # - Always prefer '@mikael.dika' (dotted) over '@mikaeldika' (dotless) sharing the same /post/<CODE>.
     # - Always reject/penalize trailing slash artifact '@user[xl1I]' (e.g. '@workbydickyx') when clean '@user' exists.
     _th_post_re = re.compile(
@@ -3274,8 +3274,8 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             ):
                 _th_handle_adj[valid[_ia]] = min(_th_handle_adj.get(valid[_ia], 0), -250)
 
-    # Tahap 203 Pilar 1: Penalize Zona-3 '⊗' clear-button trailing hallucination [780OQXY] on Threads /share/
-    # when a clean 8..12 char sibling (e.g. _0BDuRK8 vs _1BDuRK87) exists in Zona 2A.
+    # Stage 203 Pillar 1: Penalize Zone-3 '⊗' clear-button trailing hallucination [780OQXY] on Threads /share/
+    # when a clean 8..12 char sibling (e.g. _0BDuRK8 vs _1BDuRK87) exists in Zone 2A.
     _th_share_re = re.compile(r'^https?://(?:www\.)?(threads\.(?:com|net))/share/([A-Za-z0-9_\-]+)$', re.IGNORECASE)
     _th_share_entries: list[tuple[int, str, str]] = []
     for _idx, _u in enumerate(valid):
@@ -3307,7 +3307,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             re.search(r'threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/[A-Za-z0-9_\-]{11,13}(?:/|\?|$)', u, re.IGNORECASE)
         )
 
-        # Tahap 112..197: Instagram shortcode length priority (11 chars = 99.9% standard; 10 chars supported below 11).
+        # Stage 112..197: Instagram shortcode length priority (11 chars = 99.9% standard; 10 chars supported below 11).
         ig_len_bonus = 0
         m_ig_pri = re.search(r'instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]+)', u, re.IGNORECASE)
         if m_ig_pri:
@@ -3315,7 +3315,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             if len(pri_code) == 11:
                 ig_len_bonus = 180
                 # An 11-char code that is merely the truncated head of a 12-char sibling (e.g. DVfWZZaCM55 -> DVfWZZaCM55k)
-                # is NOT the priority winner; the longer read is the true code (Tahap 107 12-char shortcodes).
+                # is NOT the priority winner; the longer read is the true code (Stage 107 12-char shortcodes).
                 if any(len(o) == 12 and o.startswith(pri_code) and o[-1] not in '47' for o in all_ig_codes):
                     ig_len_bonus = 40
             elif len(pri_code) == 10:
@@ -3325,7 +3325,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             elif 12 <= len(pri_code) <= 14:
                 ig_len_bonus = 40
 
-        # Threads /share/<CODE> & /@user/post/<11-CHAR CODE> bonus (Tahap 105..198)
+        # Threads /share/<CODE> & /@user/post/<11-CHAR CODE> bonus (Stage 105..198)
         m_th_share = re.search(r'threads\.(?:com|net)/share/([A-Za-z0-9_\-]+)', u, re.IGNORECASE)
         m_th_post = re.search(r'threads\.(?:com|net)/@[A-Za-z0-9_.\-]+/post/([A-Za-z0-9_\-]+)', u, re.IGNORECASE)
         if m_th_share:
@@ -3349,7 +3349,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
             th_share_bonus = 0
 
         # +220 bonus ONLY when BOTH 11-14 char shortcode AND valid ?igsh= token are present;
-        # apply -120 penalty to Instagram (/p/|/reel/|/tv/) URLs lacking ?igsh= so complete URLs always win (Tahap 111).
+        # apply -120 penalty to Instagram (/p/|/reel/|/tv/) URLs lacking ?igsh= so complete URLs always win (Stage 111).
         has_valid_igsh = bool(re.search(r'[?&]igsh=[A-Za-z0-9_\-]{8,}=*', u))
         stitched_bonus = 220 if (has_valid_ig_shortcode and has_valid_igsh) else 0
         is_ig_post = bool(re.search(r'instagram\.com/(?:p|reel|tv)/', u, re.IGNORECASE))
@@ -3359,7 +3359,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
         has_j7_artifact = bool(re.search(r'instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]{9,14}(?:J7|j7|l7|I7|17|/7|\?7)/?\??igsh=', u, re.IGNORECASE))
         j7_penalty = -250 if has_j7_artifact else 0
 
-        # Heavy penalty for long shortcodes >= 14 chars without igsh (Tahap 106 Pilar 4)
+        # Heavy penalty for long shortcodes >= 14 chars without igsh (Stage 106 Pillar 4)
         m_ig_len = re.search(r'instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]+)', u, re.IGNORECASE)
         long_no_igsh_penalty = 0
         if m_ig_len:
@@ -3374,7 +3374,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
         elif re.search(r'instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]{10,13}[Jj71l](?:/|\?|$)', u):
             underscore_bonus = -40
 
-        # Disambiguation bonus: prefer true characters 'v', 'V', '5k' over OCR hallucinated '4' (from 'v/') or '9h' (from '5k/?') (Tahap 107 Pilar 3)
+        # Disambiguation bonus: prefer true characters 'v', 'V', '5k' over OCR hallucinated '4' (from 'v/') or '9h' (from '5k/?') (Stage 107 Pillar 3)
         optical_merge_penalty = 0
         if re.search(r'instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]{9,13}4(?:/|\?|$)', u):
             optical_merge_penalty -= 50
@@ -3385,7 +3385,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
         if re.search(r'instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_\-]{8,12}5k(?:/|\?|$)', u, re.IGNORECASE):
             optical_merge_penalty += 50
 
-        # Homoglyph preference: prefer true characters 'DVf' over OCR misread 'DVI' and 'DQ9' over 'DR9' (Tahap 111)
+        # Homoglyph preference: prefer true characters 'DVf' over OCR misread 'DVI' and 'DQ9' over 'DR9' (Stage 111)
         homoglyph_bonus = 0
         if re.search(r'instagram\.com/(?:p|reel|tv)/DV[fiv]', u):
             homoglyph_bonus += 40
@@ -3399,7 +3399,7 @@ def pick_best_extracted_url(urls: list[str]) -> Optional[str]:
         has_code = len(u) > 32 and not is_truncated
         has_params = "igsh=" in u or "xmt=" in u or "si=" in u or "==" in u
 
-        # Tahap 201 Pilar 1: Measure shortcode + query length instead of raw len(u) so a longer
+        # Stage 201 Pillar 1: Measure shortcode + query length instead of raw len(u) so a longer
         # hallucinated @username (e.g. '@workbydickyx') never beats a clean shorter '@username'.
         m_ig_sq = re.search(r'instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_\-]+(?:/\?[^#\s]*)?)', u, re.IGNORECASE)
         m_th_sq = re.search(r'threads\.(?:com|net)/(?:@[A-Za-z0-9_.\-]+/post/|share/)([A-Za-z0-9_\-]+.*)$', u, re.IGNORECASE)
@@ -3439,7 +3439,7 @@ _LAST_SPOTLIGHT_EMPTY_OR_PLACEHOLDER: bool = False
 
 
 def was_last_spotlight_empty_or_placeholder() -> bool:
-    """Tahap 199 Pilar 3: True when the latest Spotlight frame scan yielded no URL because input remained empty or 'Search or Ask'."""
+    """Stage 199 Pillar 3: True when the latest Spotlight frame scan yielded no URL because input remained empty or 'Search or Ask'."""
     return bool(_LAST_SPOTLIGHT_EMPTY_OR_PLACEHOLDER)
 
 
@@ -3470,7 +3470,7 @@ def _build_confusable_social_variants(
     all_candidates: Optional[list[str]] = None,
     max_variants: int = 6,
 ) -> list[tuple[str, str]]:
-    """Build bounded (probe_url, canonical_fallback_url) candidates for parallel HTTP verification (Tahap 202 Pilar 1)."""
+    """Build bounded (probe_url, canonical_fallback_url) candidates for parallel HTTP verification (Stage 202 Pillar 1)."""
     out: list[tuple[str, str]] = []
     seen_probe: set[str] = set()
 
@@ -3505,7 +3505,7 @@ def _build_confusable_social_variants(
             if new_code and new_code != code:
                 _add(f"{prefix}{new_code}{suffix}", f"{prefix}{new_code}{suffix}")
 
-        # Tahap 203 Pilar 2: High-priority Threads /share/ ⊗-artifact & _1<->_0 prefix recovery (e.g. _1BDuRK87 -> _0BDuRK8)
+        # Stage 203 Pillar 2: High-priority Threads /share/ ⊗-artifact & _1<->_0 prefix recovery (e.g. _1BDuRK87 -> _0BDuRK8)
         if m_sh or (m_local and "/share/" in prefix.lower()):
             if code.startswith("_1"):
                 _push_code("_0" + code[2:])
@@ -3632,7 +3632,7 @@ def _probe_single_social_url(
     probe_code = _extract_social_shortcode_for_probe(probe_url)
     meta_code = _extract_social_shortcode_for_probe(raw_meta_url)
 
-    # Tahap 203 Pilar 2: Verify Threads /share/<CODE> via HTTP 301/302 final_url OR og:url/canonical containing /@user/post/<ID>
+    # Stage 203 Pillar 2: Verify Threads /share/<CODE> via HTTP 301/302 final_url OR og:url/canonical containing /@user/post/<ID>
     is_threads_share_probe = bool(
         re.search(r'(?:threads\.(?:com|net)/share/|/share/)[A-Za-z0-9_\-]{8,15}', probe_url, re.IGNORECASE)
     )
@@ -3688,7 +3688,7 @@ def verify_and_resolve_social_url_digitally(
     all_candidates: Optional[list[str]] = None,
     timeout: float = 1.6,
 ) -> str:
-    """Resolve optical shortcode ambiguity digitally via parallel HTTP canonical lookup, with offline fallback (Tahap 202 Pilar 1)."""
+    """Resolve optical shortcode ambiguity digitally via parallel HTTP canonical lookup, with offline fallback (Stage 202 Pillar 1)."""
     import concurrent.futures as _cf
 
     base = str(primary_url or "").strip()
@@ -3748,7 +3748,7 @@ def _extract_spotlight_zones(
     img_tail: Optional[Image.Image] = None,
     extra_frames: Optional[list[Image.Image]] = None,
 ) -> tuple[Optional[str], list[str], list[str]]:
-    """Run Triple-Zone Spotlight OCR once per frame and return (best_url, all_candidates, bot_fragments) (Tahap 107)."""
+    """Run Triple-Zone Spotlight OCR once per frame and return (best_url, all_candidates, bot_fragments) (Stage 107)."""
     global _LAST_SPOTLIGHT_EMPTY_OR_PLACEHOLDER
     if cache_key is not None and img_tail is None and not extra_frames:
         for k, val in _SPOTLIGHT_FRAME_CACHE:
@@ -3803,7 +3803,7 @@ def _extract_spotlight_zones(
                 if raw_l and raw_l.strip():
                     raw_ocr_lines_seen.append(raw_l.strip())
 
-        # Tahap 112..193: iPhone 17 Pro top-box isolation across Variants 1A (rgb), 1B (inv), and 1C (3.3x stretch).
+        # Stage 112..193: iPhone 17 Pro top-box isolation across Variants 1A (rgb), 1B (inv), and 1C (3.3x stretch).
         zone1_offsets = list(head_offsets)
         if tail_start_idx != -1:
             zone1_offsets.append(tail_start_idx)
@@ -3823,8 +3823,8 @@ def _extract_spotlight_zones(
                             cl_u = clean_extracted_url(c_l)
                             if cl_u:
                                 zone1_candidates.append(cl_u)
-        # Rescue pass (only when Zona 1 had a URL hint but lacked a complete URL or lost its ?igsh= line):
-        # OCR one 1x-anchored Zona 1 variant per frame. Never runs when Zona 1 is empty or already complete.
+        # Rescue pass (only when Zone 1 had a URL hint but lacked a complete URL or lost its ?igsh= line):
+        # OCR one 1x-anchored Zone 1 variant per frame. Never runs when Zone 1 is empty or already complete.
         def _top_best_has_igsh(cands: list[str]) -> bool:
             b = pick_best_extracted_url(cands)
             return bool(b and ("instagram.com" not in b or re.search(r'[?&]igsh=[A-Za-z0-9_\-]{8,}', b)))
@@ -3840,10 +3840,10 @@ def _extract_spotlight_zones(
                     for rl in r_lines:
                         zone1_candidates.extend(extract_direct_threads_share_urls(rl))
             except Exception as e_rescue:
-                print(f"[Visual QR Bridge / Spotlight] Zona 1 rescue OCR error: {e_rescue}", flush=True)
+                print(f"[Visual QR Bridge / Spotlight] Zone 1 rescue OCR error: {e_rescue}", flush=True)
 
-        # Tahap 196: Never early-return after Zona 1 alone; ALWAYS cross-check Zona 1 (top box), Zona 2A
-        # (iPhone 17 Pro 'Websites' row / iPhone 11 Pro Max Safari Card), and Zona 3 (bottom pill) together!
+        # Stage 196: Never early-return after Zone 1 alone; ALWAYS cross-check Zone 1 (top box), Zone 2A
+        # (iPhone 17 Pro 'Websites' row / iPhone 11 Pro Max Safari Card), and Zone 3 (bottom pill) together!
         head_card_candidates: list[str] = list(zone1_candidates)
         tail_card_candidates: list[str] = []
         head_z3_lines: list[str] = []
@@ -3851,8 +3851,8 @@ def _extract_spotlight_zones(
 
         # Process head zones across all head frames:
         for h_off in head_offsets:
-            # Indices h_off + 0..2: Zona 1 (Spotlight Top Box iPhone 17 Pro) - 3 variants (1A rgb, 1B inv, 1C 3.3x)
-            # Indices h_off + 3..4: Zona 2A (Safari Search Card / Websites row)
+            # Indices h_off + 0..2: Zone 1 (Spotlight Top Box iPhone 17 Pro) - 3 variants (1A rgb, 1B inv, 1C 3.3x)
+            # Indices h_off + 3..4: Zone 2A (Safari Search Card / Websites row)
             for b_idx in (h_off + 0, h_off + 1, h_off + 2, h_off + 3, h_off + 4):
                 if b_idx < len(batch_lines):
                     lines = batch_lines[b_idx]
@@ -3867,11 +3867,11 @@ def _extract_spotlight_zones(
                             elif re.search(r'threads\.(?:com|net)/share/[A-Za-z0-9_\-]{0,7}$', c_l, re.IGNORECASE):
                                 partial_card_heads.append(c_l)
 
-            # Indices h_off + 5, h_off + 6: Zona 3 inv & rgb (Bottom Search Input Bar)
+            # Indices h_off + 5, h_off + 6: Zone 3 inv & rgb (Bottom Search Input Bar)
             for b_idx in (h_off + 5, h_off + 6):
                 if b_idx < len(batch_lines):
                     head_z3_lines.extend(batch_lines[b_idx])
-            # Index h_off + 7: Zona 3 anchored
+            # Index h_off + 7: Zone 3 anchored
             b_anc = h_off + 7
             if b_anc < len(batch_lines):
                 for l in batch_lines[b_anc]:
@@ -3997,7 +3997,7 @@ def extract_qr_or_link_from_frames(
 ) -> Optional[str]:
     """Evaluate Spotlight frames from most mature to oldest (frameClean3 -> frameClean2 -> frameClean1).
 
-    Tahap 201 Pilar 4:
+    Stage 201 Pillar 4:
     - Reverses [frameClean1, frameClean2, frameClean3] so frameClean3 & frameClean2 run first.
     - When frameClean3 and frameClean2 produce a complete, strict-valid 11+ char URL (_is_complete_top_box_url),
       early-exits immediately without wasting OCR budget on frameClean1.
@@ -4051,7 +4051,7 @@ def extract_visible_url_from_frame(
     tail_frame_data_url: Optional[Union[str, Path, Image.Image, bytes]] = None,
     frames: Optional[list[Union[str, Path, Image.Image, bytes]]] = None,
 ) -> Optional[str]:
-    """Extract unhighlighted visible URL (Spotlight, Apple Notes, Quick Note) from iPhone screen frame(s) (Tahap 107..201)."""
+    """Extract unhighlighted visible URL (Spotlight, Apple Notes, Quick Note) from iPhone screen frame(s) (Stage 107..201)."""
     if frames and isinstance(frames, list) and len([f for f in frames if f]) >= 2:
         return extract_qr_or_link_from_frames(frames)
 
@@ -4121,7 +4121,7 @@ def extract_url_or_fragment_from_frame(image_source: Union[str, Path, Image.Imag
 
 
 def stitch_url_head_and_tail(head_str: Optional[str], tail_str: Optional[str]) -> Optional[str]:
-    """Stitch Spotlight head fragment and tail fragment into complete 100% accurate URL (Tahap 105)."""
+    """Stitch Spotlight head fragment and tail fragment into complete 100% accurate URL (Stage 105)."""
     if not head_str and not tail_str:
         return None
 

@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 
-/* Tahap 207: Transparent Mirror Document Stage (Eliminasi Flash Putih & Kotak Hitam Solid Sebelum Frame 1) */
+/* Stage 207: Transparent Mirror Document Stage (Eliminates White Flash & Solid Black Box Before Frame 1) */
 html,
 body {
   margin: 0;
@@ -61,7 +61,7 @@ canvas#c:not(.has-first-frame) {
   background: transparent !important;
 }
 
-/* Tahap 204 & Tahap 208: 3-Stage Progressive Optical De-Blur & Spring Scale (Solid opacity: 1 di Windowed & Full Screen) */
+/* Stage 204 & Stage 208: 3-Stage Progressive Optical De-Blur & Spring Scale (Solid opacity: 1 in Windowed & Full Screen) */
 #c.is-sequoia-preblur,
 canvas#c.is-sequoia-preblur {
   opacity: 1 !important;
@@ -79,7 +79,7 @@ canvas#c.is-sequoia-unblurring {
   transform: scale(1) translateZ(0) !important;
 }
 
-/* Tahap 206: Optical Blur tanpa opacity:0 pada canvas (hindari latar hitam body tembus); parent #screen-view melakukan cross-dissolve 1->0 */
+/* Stage 206: Optical Blur without opacity:0 on canvas (avoids black body background bleeding through); parent #screen-view performs cross-dissolve 1->0 */
 #c.is-sequoia-stopping,
 canvas#c.is-sequoia-stopping {
   transition:
@@ -90,7 +90,7 @@ canvas#c.is-sequoia-stopping {
   opacity: 1 !important;
 }
 
-/* Tahap 67: Display Fit Modes - Auto-Fit, Edge-to-Edge (Fill), & Original Ratio (Contain) */
+/* Stage 67: Display Fit Modes - Auto-Fit, Edge-to-Edge (Fill), & Original Ratio (Contain) */
 #c, canvas {
   display: block;
   touch-action: none;
