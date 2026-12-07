@@ -535,6 +535,8 @@ pub struct DcompPresenter {
     attached_video_sc: usize,
     video_offset_x: f32,
     video_offset_y: f32,
+    /// iphone-link: `IDCompositionMatrixTransform3D` used as the root visual's effect for 3D tilt.
+    tilt_transform: Option<ComPtr>,
 }
 
 unsafe impl Send for DcompPresenter {}
@@ -636,6 +638,7 @@ impl DcompPresenter {
                 attached_video_sc: 0,
                 video_offset_x: f32::NAN,
                 video_offset_y: f32::NAN,
+                tilt_transform: None,
             };
 
             presenter.present_transparent_clear()?;
@@ -773,6 +776,55 @@ impl DcompPresenter {
                 std::mem::transmute(*vt.add(17));
             let _ = rem_vis(parent.as_ptr(), child.as_ptr());
         }
+    }
+
+    /// iphone-link: tilts the whole window content (video and UI, as one flattened plane)
+    /// with a 4x4 matrix (row vectors, D3DMATRIX layout), or removes the tilt with `None`.
+    /// Uses `IDCompositionDevice::CreateMatrixTransform3D` (slot 21), its `SetMatrix`
+    /// (slot 3, not overloaded) and `IDCompositionVisual::SetEffect` (slot 10).
+    pub fn set_tilt(&mut self, matrix: Option<&[f32; 16]>) -> Result<(), String> {
+        let (Some(dev), Some(root)) = (self.dcomp_device.as_ref(), self.root_visual.as_ref()) else {
+            return Err("DirectComposition device dropped".to_string());
+        };
+        unsafe {
+            let set_effect: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32 =
+                std::mem::transmute(*root.vtable().add(10));
+            let Some(m) = matrix else {
+                if self.tilt_transform.is_some() {
+                    let hr = set_effect(root.as_ptr(), std::ptr::null_mut());
+                    if hr < 0 {
+                        return Err(format!("SetEffect(null) failed: 0x{:08X}", hr as u32));
+                    }
+                    self.tilt_transform = None;
+                    self.commit()?;
+                }
+                return Ok(());
+            };
+            if self.tilt_transform.is_none() {
+                let create: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+                    std::mem::transmute(*dev.vtable().add(21));
+                let mut p: *mut c_void = std::ptr::null_mut();
+                let hr = create(dev.as_ptr(), &mut p);
+                if hr < 0 || p.is_null() {
+                    return Err(format!("CreateMatrixTransform3D failed: 0x{:08X}", hr as u32));
+                }
+                let t = ComPtr::from_raw(p).ok_or("null IDCompositionMatrixTransform3D")?;
+                let hr = set_effect(root.as_ptr(), t.as_ptr());
+                if hr < 0 {
+                    return Err(format!("SetEffect(transform) failed: 0x{:08X}", hr as u32));
+                }
+                self.tilt_transform = Some(t);
+            }
+            if let Some(t) = self.tilt_transform.as_ref() {
+                let set_matrix: unsafe extern "system" fn(*mut c_void, *const f32) -> i32 =
+                    std::mem::transmute(*t.vtable().add(3));
+                let hr = set_matrix(t.as_ptr(), m.as_ptr());
+                if hr < 0 {
+                    return Err(format!("SetMatrix failed: 0x{:08X}", hr as u32));
+                }
+            }
+        }
+        self.commit()
     }
 
     /// Commits pending DirectComposition visual tree mutations atomically.
@@ -1400,6 +1452,60 @@ struct ActiveHostState {
 }
 
 thread_local! {
+    /// iphone-link: the tilt matrix in effect, for mapping pointer input back through it.
+    static ACTIVE_TILT: std::cell::Cell<Option<[f32; 16]>> = const { std::cell::Cell::new(None) };
+}
+
+/// Maps a client-area point on the tilted image back to the untilted content.
+fn untilt_point(x: i32, y: i32) -> (i32, i32) {
+    match ACTIVE_TILT.with(|t| t.get()) {
+        Some(m) => crate::tilt::unproject(&m, x as f32, y as f32)
+            .map(|(ux, uy)| (ux.round() as i32, uy.round() as i32))
+            .unwrap_or((x, y)),
+        None => (x, y),
+    }
+}
+
+/// iphone-link: applies a 3D tilt (`Some((yaw_deg, pitch_deg))`) to the active window, or
+/// removes it. Returns an error if DirectComposition refused the transform.
+pub fn set_active_tilt(angles: Option<(f32, f32)>) -> Result<(), String> {
+    let Some(host) = active_host() else { return Ok(()) };
+    let Ok(mut guard) = host.dcomp.try_borrow_mut() else { return Ok(()) };
+    let Some(dc) = guard.as_mut() else { return Ok(()) };
+    let flat = angles.is_none_or(|(y, p)| y.abs() < 0.05 && p.abs() < 0.05);
+    let matrix = (!flat).then(|| {
+        let (w, h) = dc.ui_size();
+        let (yaw, pitch) = angles.unwrap_or((0.0, 0.0));
+        crate::tilt::tilt_matrix(w as f32, h as f32, yaw, pitch)
+    });
+    let res = dc.set_tilt(matrix.as_ref());
+    ACTIVE_TILT.with(|t| t.set(if res.is_ok() { matrix } else { None }));
+    if res.is_err() {
+        let _ = dc.set_tilt(None);
+    }
+    res
+}
+
+/// The client size of the active window in pixels, and the cursor position in it.
+pub fn active_cursor_in_window() -> Option<((u32, u32), (i32, i32))> {
+    let host = active_host()?;
+    let size = host.dcomp.borrow().as_ref().map(|d| d.ui_size())?;
+    let fns = dcomp_win32();
+    let mut pt = PtWin32 { x: 0, y: 0 };
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetCursorPos(p: *mut PtWin32) -> i32;
+    }
+    unsafe {
+        if GetCursorPos(&mut pt) == 0 {
+            return None;
+        }
+        let _ = (fns.screen_to_client)(host.hwnd as *mut c_void, &mut pt);
+    }
+    Some((size, (pt.x, pt.y)))
+}
+
+thread_local! {
     static LAST_CREATED_SW_WINDOW: RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { RefCell::new(None) };
     static ACTIVE_DCOMP_HOST: RefCell<Option<Rc<ActiveHostState>>> = const { RefCell::new(None) };
 }
@@ -1743,6 +1849,7 @@ unsafe extern "system" fn dcomp_host_wnd_proc(
             }
             let cx = (lparam & 0xFFFF) as i16 as i32;
             let cy = ((lparam >> 16) & 0xFFFF) as i16 as i32;
+            let (cx, cy) = untilt_point(cx, cy);
             let consumed = host
                 .hooks
                 .borrow()
@@ -1765,6 +1872,7 @@ unsafe extern "system" fn dcomp_host_wnd_proc(
         WM_LBUTTONDOWN_MSG => {
             let cx = (lparam & 0xFFFF) as i16 as i32;
             let cy = ((lparam >> 16) & 0xFFFF) as i16 as i32;
+            let (cx, cy) = untilt_point(cx, cy);
             let _ = (fns.set_capture)(hwnd_ptr);
             let consumed = host
                 .hooks
@@ -1785,6 +1893,7 @@ unsafe extern "system" fn dcomp_host_wnd_proc(
         WM_LBUTTONUP_MSG => {
             let cx = (lparam & 0xFFFF) as i16 as i32;
             let cy = ((lparam >> 16) & 0xFFFF) as i16 as i32;
+            let (cx, cy) = untilt_point(cx, cy);
             let _ = (fns.release_capture)();
             let consumed = host
                 .hooks

@@ -55,3 +55,4 @@ rust-v4/.cargo/
 rust-v4/vendor/
 *.dpapi
 
+!ios-companion/MotionLink/Info.plist

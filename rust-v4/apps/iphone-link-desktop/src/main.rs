@@ -11,6 +11,7 @@ pub mod native_video_pipeline;
 pub mod tray_native;
 pub mod agent_api;
 pub mod dev_panel;
+pub mod tilt;
 pub mod ocr_engine;
 pub mod server_v4;
 pub mod updater;

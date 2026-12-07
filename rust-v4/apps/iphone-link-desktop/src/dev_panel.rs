@@ -22,6 +22,97 @@ thread_local! {
     static LOG_SEQ: Cell<u64> = const { Cell::new(0) };
     static LOG_FILTER: RefCell<String> = const { RefCell::new(String::new()) };
     static LOG_LINES: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
+    static TILT_MODE: RefCell<String> = RefCell::new("off".to_string());
+    static TILT: Cell<crate::tilt::TiltSmoother> = Cell::new(crate::tilt::TiltSmoother::default());
+    static TILT_APPLIED: Cell<(f32, f32)> = const { Cell::new((0.0, 0.0)) };
+    static MOTION_BASE: Cell<Option<(f64, f64)>> = const { Cell::new(None) };
+}
+
+/// Target tilt for this frame, in degrees (yaw, pitch).
+fn tilt_target(mode: &str) -> (f32, f32) {
+    match mode {
+        "mouse" => {
+            let Some(((w, h), (x, y))) = crate::dcomp_presenter::active_cursor_in_window() else {
+                return (0.0, 0.0);
+            };
+            if w == 0 || h == 0 || x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
+                return (0.0, 0.0);
+            }
+            let dx = (x as f32 - w as f32 / 2.0) / (w as f32 / 2.0);
+            let dy = (y as f32 - h as f32 / 2.0) / (h as f32 / 2.0);
+            // The side under the cursor comes towards the viewer.
+            (-dx.clamp(-1.0, 1.0) * 12.0, dy.clamp(-1.0, 1.0) * 12.0)
+        }
+        "motion" => {
+            let Some(att) = iphone_link_apple::motion::latest(Duration::from_millis(600))
+                .and_then(|m| m.attitude)
+            else {
+                return TILT.with(|t| t.get().value());
+            };
+            let base = MOTION_BASE.with(|b| {
+                let v = b.get().unwrap_or((att[0], att[1]));
+                b.set(Some(v));
+                v
+            });
+            crate::tilt::attitude_to_tilt(att[0], att[1], base)
+        }
+        _ => (0.0, 0.0),
+    }
+}
+
+fn tilt_frame() {
+    let mode = TILT_MODE.with(|m| m.borrow().clone());
+    if mode == "off" && TILT_APPLIED.with(Cell::get) == (0.0, 0.0) {
+        return;
+    }
+    let target = tilt_target(&mode);
+    let (yaw, pitch) = TILT.with(|t| {
+        let mut sm = t.get();
+        let v = sm.update(target.0, target.1, 0.22);
+        t.set(sm);
+        v
+    });
+    let (yaw, pitch) = if yaw.abs() < 0.05 && pitch.abs() < 0.05 { (0.0, 0.0) } else { (yaw, pitch) };
+    let last = TILT_APPLIED.with(Cell::get);
+    if (yaw - last.0).abs() < 0.03 && (pitch - last.1).abs() < 0.03 {
+        return;
+    }
+    let res = crate::dcomp_presenter::set_active_tilt(Some((yaw, pitch)));
+    TILT_APPLIED.with(|a| a.set(if res.is_ok() { (yaw, pitch) } else { (0.0, 0.0) }));
+    if let Err(e) = res {
+        iphone_link_apple::diag_log::record("tilt", &format!("disabled: {e}"));
+        TILT_MODE.with(|m| *m.borrow_mut() = "off".to_string());
+    }
+}
+
+fn motion_summary() -> String {
+    let st = iphone_link_apple::motion::status();
+    if !st.enabled {
+        return String::new();
+    }
+    if !st.connected {
+        return st.last_error.unwrap_or_else(|| "Looking for the Motion app on the iPhone...".into());
+    }
+    let mut parts = vec![format!("Motion app connected ({})", st.via)];
+    if let Some(m) = iphone_link_apple::motion::latest(Duration::from_secs(2)) {
+        if let Some(a) = m.attitude {
+            parts.push(format!(
+                "roll {:.0}\u{b0} pitch {:.0}\u{b0}",
+                a[0].to_degrees(),
+                a[1].to_degrees()
+            ));
+        }
+        if let Some(h) = m.heading_deg {
+            parts.push(format!("heading {h:.0}\u{b0}"));
+        }
+        if let Some(p) = m.pressure_kpa {
+            parts.push(format!("{:.1} hPa", p * 10.0));
+        }
+        if let Some(alt) = m.relative_altitude_m {
+            parts.push(format!("{alt:+.1} m"));
+        }
+    }
+    parts.join(" \u{b7} ")
 }
 
 fn set_status(ui: &Weak<MainWindow>, text: String, is_err: bool) {
@@ -402,6 +493,20 @@ pub fn wire(ui: &MainWindow) {
             }
         }
     });
+    ui.on_set_tilt_mode({
+        let weak = ui.as_weak();
+        move |mode| {
+            let mode = mode.to_string();
+            iphone_link_apple::motion::set_enabled(mode == "motion");
+            MOTION_BASE.with(|b| b.set(None));
+            TILT_MODE.with(|m| *m.borrow_mut() = mode.clone());
+            if let Some(u) = weak.upgrade() {
+                u.set_tilt_mode(SharedString::from(mode.as_str()));
+                u.set_motion_text(SharedString::from(motion_summary()));
+            }
+        }
+    });
+    ui.on_recenter_tilt(|| MOTION_BASE.with(|b| b.set(None)));
     ui.on_connect_wifi_ip({
         let weak = ui.as_weak();
         move |ip| {
@@ -423,8 +528,15 @@ pub fn wire(ui: &MainWindow) {
                 refresh_recording_label(&u);
             }
             poll_logs(&u);
+            if u.get_tilt_mode() == "motion" {
+                u.set_motion_text(SharedString::from(motion_summary()));
+            }
         }
     });
+
+    // 3D tilt runs at display rate only while a tilt mode is on (or easing back to flat).
+    let tilt_timer: &'static Timer = Box::leak(Box::new(Timer::default()));
+    tilt_timer.start(TimerMode::Repeated, Duration::from_millis(16), tilt_frame);
 }
 
 #[cfg(test)]

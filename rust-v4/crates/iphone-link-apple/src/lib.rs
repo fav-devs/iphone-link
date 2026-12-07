@@ -13,6 +13,7 @@ pub mod devtools;
 pub mod wda_agent;
 pub mod mp4_mux;
 pub mod recorder;
+pub mod motion;
 pub mod physical_stream;
 pub mod rp_wifi_tls;
 pub mod stream;

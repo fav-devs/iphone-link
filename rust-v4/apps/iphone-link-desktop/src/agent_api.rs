@@ -281,7 +281,8 @@ Start with `describe_screen` to get a screenshot plus numbered text elements wit
 (by element id, visible text, or x/y pixels of the latest full screenshot), `swipe`, `type_text` and `press_button`. \
 Take a new screenshot after each action to check the result. `open_app` launches apps by name or bundle id. \
 `get_logs` reads the iPhone's system log. Over USB, `start_wda` (once per session) switches describe_screen \
-from OCR to the real accessibility tree, which also lists icons and buttons without text.";
+from OCR to the real accessibility tree, which also lists icons and buttons without text. \
+`get_sensors` reads the iPhone's gyroscope, barometer and compass when the Link Motion app is open.";
 
 // ---------------------------------------------------------------------------
 // Tools
@@ -306,12 +307,44 @@ impl ToolOutput {
     }
 }
 
+fn sensors_text() -> String {
+    use iphone_link_apple::motion;
+    let st = motion::status();
+    if !st.enabled {
+        // Connect on first use so an agent needs no button press.
+        motion::set_enabled(true);
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+    }
+    let st = motion::status();
+    let Some(m) = motion::latest(std::time::Duration::from_secs(2)) else {
+        return format!(
+            "No sensor data. {}",
+            st.last_error
+                .unwrap_or_else(|| "Open the iPhone Link Motion app on the iPhone.".into())
+        );
+    };
+    let deg = |v: [f64; 3]| v.map(|r| (r.to_degrees() * 10.0).round() / 10.0);
+    json!({
+        "via": st.via,
+        "attitudeDeg": m.attitude.map(|a| json!({"roll": deg(a)[0], "pitch": deg(a)[1], "yaw": deg(a)[2]})),
+        "gravity": m.gravity,
+        "rotationRateRadS": m.rotation_rate,
+        "userAccelerationG": m.user_accel,
+        "pressureHpa": m.pressure_kpa.map(|p| (p * 100.0).round() / 10.0),
+        "relativeAltitudeM": m.relative_altitude_m,
+        "headingDeg": m.heading_deg,
+        "battery": m.battery,
+    })
+    .to_string()
+}
+
 fn tool_names() -> Vec<&'static str> {
     vec![
         "screenshot", "describe_screen", "find_text", "tap", "long_press", "swipe", "type_text",
         "press_button", "open_app", "list_apps", "list_processes", "kill_process", "get_logs",
         "rotate", "set_location", "clear_location", "get_clipboard", "set_clipboard", "wait",
         "start_wda",
+        "get_sensors",
     ]
 }
 
@@ -454,6 +487,11 @@ fn tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": { "ms": { "type": "integer", "description": "Up to 10000" } }, "required": ["ms"] }
         },
         {
+            "name": "get_sensors",
+            "description": "Read the iPhone's motion sensors through the Link Motion companion app: attitude (roll, pitch, yaw in degrees), gravity, rotation rate, air pressure (barometer), relative altitude and compass heading. The app must be open on the iPhone.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
             "name": "start_wda",
             "description": "Start WebDriverAgent on the iPhone (USB only) so describe_screen returns the real accessibility tree: every button, icon, cell and field with its label, even without visible text. Needs WebDriverAgentRunner installed and Settings > Developer > Enable UI Automation on. Takes up to a minute the first time.",
             "inputSchema": { "type": "object", "properties": {
@@ -514,6 +552,7 @@ fn call_tool(name: &str, args: &Value) -> ToolOutput {
             std::thread::sleep(Duration::from_millis(ms));
             Ok(ToolOutput::text(format!("Waited {ms} ms.")))
         }
+        "get_sensors" => Ok(ToolOutput::text(sensors_text())),
         "start_wda" => iphone_link_apple::wda_agent::start(arg_str(args, "runner_bundle_id")).map(|b| {
             ToolOutput::text(format!(
                 "WebDriverAgent is running ({b}). describe_screen now lists accessibility elements."

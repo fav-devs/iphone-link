@@ -1,0 +1,21 @@
+# XcodeGen spec: `brew install xcodegen && xcodegen` creates MotionLink.xcodeproj.
+name: MotionLink
+options:
+  bundleIdPrefix: com.example.iphonelink
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  MotionLink:
+    type: application
+    platform: iOS
+    sources: [MotionLink]
+    info:
+      path: MotionLink/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonelink.motion
+        PRODUCT_NAME: Link Motion
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic

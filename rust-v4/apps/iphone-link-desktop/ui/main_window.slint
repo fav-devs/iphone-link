@@ -1221,6 +1221,10 @@ export component MainWindow inherits Window {
     callback dev-copy-mcp();
     callback dev-page-shown(bool);
     callback connect-wifi-ip(string);
+    in-out property <string> tilt-mode: "off";
+    in-out property <string> motion-text: "";
+    callback set-tilt-mode(string);
+    callback recenter-tilt();
 
     FocusScope {
         width: 100%;
@@ -4649,6 +4653,54 @@ export component MainWindow inherits Window {
                                             HwKey { label: "Rotate L"; icon-name: "rotate-left"; clicked => { root.dev-rotate("left"); } }
                                             HwKey { label: "Rotate R"; icon-name: "rotate"; clicked => { root.dev-rotate("right"); } }
                                             HwKey { label: "Siri"; icon-name: "sparkles"; clicked => { root.hardware-button("siri"); } }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "3D phone";
+                                        dark-mode: root.dark-mode;
+                                        Rectangle {
+                                            height: 32px;
+                                            border-radius: Theme.radius-md + 2px;
+                                            background: root.seg-track;
+                                            HorizontalLayout {
+                                                padding: 2px;
+                                                spacing: 2px;
+                                                SegPill {
+                                                    label: "Flat";
+                                                    pill-height: 28px;
+                                                    active: root.tilt-mode == "off";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-tilt-mode("off"); }
+                                                }
+                                                SegPill {
+                                                    label: "Mouse";
+                                                    pill-height: 28px;
+                                                    active: root.tilt-mode == "mouse";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-tilt-mode("mouse"); }
+                                                }
+                                                SegPill {
+                                                    label: "iPhone";
+                                                    pill-height: 28px;
+                                                    active: root.tilt-mode == "motion";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-tilt-mode("motion"); }
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            text: root.motion-text != "" ? root.motion-text
+                                                : "Tilts the mirrored phone in 3D. iPhone needs the Link Motion app (in ios-companion) open on the phone.";
+                                            color: root.text-muted;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
+                                        }
+                                        if root.tilt-mode == "motion" : ActionBtn {
+                                            label: "Re-centre (hold the iPhone, then press)";
+                                            icon-name: "refresh";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.recenter-tilt(); }
                                         }
                                     }
 
