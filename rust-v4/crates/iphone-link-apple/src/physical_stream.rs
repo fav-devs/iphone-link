@@ -3414,6 +3414,27 @@ async fn send_consumer_uhid_event(
     Ok(())
 }
 
+/// Touch and button channels open through the same tunnel as the video. Over
+/// USB that takes milliseconds; over Wi-Fi, with video already flowing, it can
+/// take a few seconds, so Wi-Fi sessions get a longer limit.
+static HID_OVER_WIFI: AtomicBool = AtomicBool::new(false);
+static HID_DIAG_LINES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn hid_open_timeout(usb_ms: u64) -> Duration {
+    if HID_OVER_WIFI.load(Ordering::Relaxed) {
+        Duration::from_millis(usb_ms.max(1200) * 4)
+    } else {
+        Duration::from_millis(usb_ms)
+    }
+}
+
+/// Records a touch-channel problem, at most a few lines per session.
+fn hid_diag(msg: &str) {
+    if HID_DIAG_LINES.fetch_add(1, Ordering::Relaxed) < 8 {
+        crate::diag_log::record("hid", msg);
+    }
+}
+
 async fn send_xpc_oneway_auto_heal(
     router: &CdTunnelRouter,
     port: u16,
@@ -3424,7 +3445,7 @@ async fn send_xpc_oneway_auto_heal(
 ) -> Result<(), String> {
     if session_opt.is_none() && port > 0 {
         *session_opt = tokio::time::timeout(
-            Duration::from_millis(1200),
+            hid_open_timeout(1200),
             XpcH2Session::open(router, port),
         )
         .await
@@ -3445,11 +3466,15 @@ async fn send_xpc_oneway_auto_heal(
         return Err(format!("{label} port unavailable"));
     }
     let mut reopened = tokio::time::timeout(
-        Duration::from_millis(1200),
+        hid_open_timeout(1200),
         XpcH2Session::open(router, port),
     )
     .await
-    .map_err(|_| format!("{label} reconnect timeout"))??;
+    .map_err(|_| {
+        hid_diag(&format!("{label} reconnect timed out"));
+        format!("{label} reconnect timeout")
+    })?
+    .inspect_err(|e| hid_diag(&format!("{label} reconnect failed: {e}")))?;
     if label.contains("indigo") {
         settle_fresh_indigo_xpc(&mut reopened).await;
     }
@@ -3473,7 +3498,7 @@ fn spawn_physical_hid_worker(
                 let auth_ready_at = Instant::now() + Duration::from_millis(TOUCH_AUTH_SETTLE_MS);
                 let mut indigo_xpc: Option<XpcH2Session> = if indigo_port > 0 {
                     let mut opened = tokio::time::timeout(
-                        Duration::from_millis(1500),
+                        hid_open_timeout(1500),
                         XpcH2Session::open(&router, indigo_port),
                     )
                     .await
@@ -3488,7 +3513,7 @@ fn spawn_physical_hid_worker(
                 };
                 let mut uhid_xpc: Option<XpcH2Session> = if uhid_port > 0 {
                     tokio::time::timeout(
-                        Duration::from_millis(1500),
+                        hid_open_timeout(1500),
                         XpcH2Session::open(&router, uhid_port),
                     )
                     .await
@@ -3497,6 +3522,15 @@ fn spawn_physical_hid_worker(
                 } else {
                     None
                 };
+                crate::diag_log::record(
+                    "hid",
+                    &format!(
+                        "channels indigo={} uhid={} wifi={}",
+                        if indigo_port == 0 { "no_port" } else if indigo_xpc.is_some() { "open" } else { "open_failed" },
+                        if uhid_port == 0 { "no_port" } else if uhid_xpc.is_some() { "open" } else { "open_failed" },
+                        HID_OVER_WIFI.load(Ordering::Relaxed),
+                    ),
+                );
                 let mut kb_service_id: Option<u64> = None;
                 let mut consumer_service_id: Option<u64> = None;
                 let mut pending_next: Option<PhysicalHidEnvelope> = None;
@@ -3765,7 +3799,7 @@ fn spawn_physical_hid_worker(
                                 }
                                 if indigo_xpc.is_none() && indigo_port > 0 {
                                     let mut opened = tokio::time::timeout(
-                                        Duration::from_millis(1200),
+                                        hid_open_timeout(1200),
                                         XpcH2Session::open(&router, indigo_port),
                                     )
                                     .await
@@ -3792,7 +3826,7 @@ fn spawn_physical_hid_worker(
                                 }
                                 if !down_ok && indigo_xpc.is_none() && indigo_port > 0 {
                                     let mut reopened = tokio::time::timeout(
-                                        Duration::from_millis(1200),
+                                        hid_open_timeout(1200),
                                         XpcH2Session::open(&router, indigo_port),
                                     )
                                     .await
@@ -3825,7 +3859,7 @@ fn spawn_physical_hid_worker(
                                             indigo_xpc = None;
                                             if indigo_port > 0 {
                                                 let mut rel_sess = tokio::time::timeout(
-                                                    Duration::from_millis(600),
+                                                    hid_open_timeout(600),
                                                     XpcH2Session::open(&router, indigo_port),
                                                 )
                                                 .await
@@ -5043,6 +5077,12 @@ async fn run_physical_tunnel_display_async(
         *g = Some(hid_tx);
     }
     let hid_ready = indigo_port > 0 || uhid_port > 0;
+    HID_OVER_WIFI.store(is_wifi_transport, Ordering::SeqCst);
+    HID_DIAG_LINES.store(0, Ordering::SeqCst);
+    crate::diag_log::record(
+        "hid",
+        &format!("ports indigo={indigo_port} uhid={uhid_port} wifi={is_wifi_transport} gate_only={gate_only}"),
+    );
     PHYSICAL_HID_ACTIVE.store(hid_ready, Ordering::SeqCst);
     if gate_only {
         crate::mirror::set_hybrid_hid_available(session_gen, hid_ready);

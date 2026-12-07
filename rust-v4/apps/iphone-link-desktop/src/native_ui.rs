@@ -2975,10 +2975,14 @@ fn perf_log_tick(running: bool, tel: &crate::native_video_pipeline::PipelineTele
             let pres = tel.presented_frames.saturating_sub(pres0) as f64 / secs;
             iphone_link_apple::diag_log::record(
                 "perf",
-                &format!(
-                    "decoded_fps={dec:.1} presented_fps={pres:.1} res={}x{} codec={}",
-                    tel.width, tel.height, tel.codec
-                ),
+                &{
+                    let (hid_sent, hid_err, hid_on) =
+                        iphone_link_apple::physical_stream::physical_hid_telemetry();
+                    format!(
+                        "decoded_fps={dec:.1} presented_fps={pres:.1} res={}x{} codec={} hid_on={hid_on} hid_sent={hid_sent} hid_err={hid_err}",
+                        tel.width, tel.height, tel.codec
+                    )
+                },
             );
             l.set(Some((Instant::now(), tel.decoded_frames, tel.presented_frames)));
         }
