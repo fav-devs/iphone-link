@@ -526,6 +526,17 @@ pub fn wire(ui: &MainWindow) {
             }
         }
     });
+    ui.on_dev_probe_audio({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            run_bg(&u, "Asking the iPhone (startaudiooutput)...", || {
+                iphone_link_apple::physical_stream::probe_coredevice_feature(
+                    "com.apple.coredevice.feature.startaudiooutput",
+                )
+            });
+        }
+    });
     ui.on_dev_start_wda({
         let weak = ui.as_weak();
         move || {

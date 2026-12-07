@@ -2234,6 +2234,141 @@ pub(crate) fn live_rsd() -> Option<(LiveRsdProvider, idevice::rsd::RsdHandshake)
     ))
 }
 
+/// The live session's full RSD service list (with each service's features).
+static LIVE_PEER_INFO: Mutex<Option<XpcVal>> = Mutex::new(None);
+
+/// Short readable form of an XPC value for logs (data shown as its size).
+fn xpc_compact(v: &XpcVal, out: &mut String, depth: usize) {
+    use std::fmt::Write as _;
+    if out.len() > 6000 {
+        return;
+    }
+    match v {
+        XpcVal::Null => out.push_str("null"),
+        XpcVal::Bool(b) => { let _ = write!(out, "{b}"); }
+        XpcVal::Int64(i) => { let _ = write!(out, "{i}"); }
+        XpcVal::Uint64(u) => { let _ = write!(out, "{u}"); }
+        XpcVal::Double(d) => { let _ = write!(out, "{d}"); }
+        XpcVal::Date(d) => { let _ = write!(out, "date({d})"); }
+        XpcVal::Data(b) => { let _ = write!(out, "<{} bytes>", b.len()); }
+        XpcVal::Str(t) => { let _ = write!(out, "{t:?}"); }
+        XpcVal::Uuid(_) => out.push_str("<uuid>"),
+        XpcVal::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 { out.push_str(", "); }
+                if depth > 8 { out.push_str("..."); break; }
+                xpc_compact(x, out, depth + 1);
+            }
+            out.push(']');
+        }
+        XpcVal::Dict(d) => {
+            out.push('{');
+            for (i, (k, x)) in d.iter().enumerate() {
+                if i > 0 { out.push_str(", "); }
+                if depth > 8 { out.push_str("..."); break; }
+                let _ = write!(out, "{k}: ");
+                xpc_compact(x, out, depth + 1);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// Every `com.apple.coredevice.feature.*` string anywhere inside `v`.
+fn collect_feature_ids(v: &XpcVal, out: &mut Vec<String>) {
+    match v {
+        XpcVal::Str(t) if t.starts_with("com.apple.coredevice.feature.") => out.push(t.clone()),
+        XpcVal::Array(a) => a.iter().for_each(|x| collect_feature_ids(x, out)),
+        XpcVal::Dict(d) => d.iter().for_each(|(_, x)| collect_feature_ids(x, out)),
+        _ => {}
+    }
+}
+
+/// Experiment: calls a CoreDevice feature (for example
+/// `com.apple.coredevice.feature.startaudiooutput`) on the live mirroring
+/// tunnel with an empty input, and returns the iPhone's reply. Used to learn
+/// how the phone's own speaker can be silenced while audio goes to the PC.
+pub fn probe_coredevice_feature(feature: &str) -> Result<String, String> {
+    let router = {
+        let g = LIVE_RSD.lock().map_err(|_| "lock".to_string())?;
+        let (_, router, _) = g.as_ref().ok_or("Start mirroring first.")?;
+        router.clone()
+    };
+    let peer_info = LIVE_PEER_INFO
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .ok_or("Start mirroring first.")?;
+    let Some(XpcVal::Dict(services)) = peer_info.dict_get("Services") else {
+        return Err("The iPhone sent no service list.".into());
+    };
+    let mut audio_features = Vec::new();
+    let mut target: Option<(String, u16)> = None;
+    let mut display_port = 0u16;
+    for (name, svc) in services {
+        let port = svc.dict_get("Port").and_then(XpcVal::as_u64).unwrap_or(0) as u16;
+        if name == "com.apple.coredevice.displayservice" {
+            display_port = port;
+        }
+        let mut feats = Vec::new();
+        collect_feature_ids(svc, &mut feats);
+        for f in &feats {
+            if f.contains("audio") {
+                audio_features.push(format!("{} ({name})", f.trim_start_matches("com.apple.coredevice.feature.")));
+            }
+        }
+        if target.is_none() && port != 0 && feats.iter().any(|f| f == feature) {
+            target = Some((name.clone(), port));
+        }
+    }
+    let (svc_name, port) = target
+        .or_else(|| (display_port != 0).then(|| ("com.apple.coredevice.displayservice (fallback)".to_string(), display_port)))
+        .ok_or("No service advertises that feature and DisplayService has no port.")?;
+    let header = format!(
+        "audio features advertised: [{}]; calling {} on {svc_name}",
+        audio_features.join(", "),
+        feature.trim_start_matches("com.apple.coredevice.feature."),
+    );
+    crate::diag_log::record("audio_probe", &header);
+
+    let feature = feature.to_string();
+    let reply = crate::link::block_on(async move {
+        let mut sess = tokio::time::timeout(Duration::from_secs(6), XpcH2Session::open(&router, port))
+            .await
+            .map_err(|_| "open timed out".to_string())??;
+        let (_, inv_id_str) = new_random_uuid_bytes_and_str();
+        let (_, dev_id_str) = new_random_uuid_bytes_and_str();
+        let req = XpcVal::Dict(vec![
+            ("CoreDevice.CoreDeviceDDIProtocolVersion".into(), XpcVal::Int64(2)),
+            (
+                "CoreDevice.coreDeviceVersion".into(),
+                XpcVal::Dict(vec![
+                    ("components".into(), XpcVal::Array(vec![XpcVal::Uint64(629), XpcVal::Uint64(3)])),
+                    ("originalComponentsCount".into(), XpcVal::Int64(2)),
+                    ("stringValue".into(), XpcVal::Str("629.3".into())),
+                ]),
+            ),
+            ("CoreDevice.deviceIdentifier".into(), XpcVal::Str(dev_id_str)),
+            ("CoreDevice.featureIdentifier".into(), XpcVal::Str(feature)),
+            ("CoreDevice.action".into(), XpcVal::Dict(Vec::new())),
+            ("CoreDevice.input".into(), XpcVal::Dict(Vec::new())),
+            ("CoreDevice.invocationIdentifier".into(), XpcVal::Str(inv_id_str)),
+        ]);
+        sess.rpc_with_timeout(&req, true, Duration::from_secs(8)).await
+    })?;
+    let mut text = String::new();
+    xpc_compact(&reply, &mut text, 0);
+    for chunk in text.as_bytes().chunks(400) {
+        crate::diag_log::record("audio_probe", &format!("reply: {}", String::from_utf8_lossy(chunk)));
+    }
+    let mut shown: String = text.chars().take(700).collect();
+    if shown.len() < text.len() {
+        shown.push_str("... (full reply in the diagnostic report)");
+    }
+    Ok(format!("{header}. Reply: {shown}"))
+}
+
 /// Clears `LIVE_RSD` when the session that set it ends.
 struct LiveRsdGuard(u64);
 
@@ -4939,6 +5074,9 @@ async fn run_physical_tunnel_display_async(
     // Publish the tunnel for the developer tools (apps, logs, screenshots...).
     if let Ok(mut g) = LIVE_RSD.lock() {
         *g = Some((session_gen, router.clone(), rsd_handshake_from_peer_info(&peer_info)));
+    }
+    if let Ok(mut g) = LIVE_PEER_INFO.lock() {
+        *g = Some(peer_info.clone());
     }
     let _live_rsd_guard = LiveRsdGuard(session_gen);
 

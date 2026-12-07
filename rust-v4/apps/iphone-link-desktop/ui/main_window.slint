@@ -1218,6 +1218,7 @@ export component MainWindow inherits Window {
     callback dev-log-filter-changed(string);
     callback dev-open-app(string);
     callback dev-start-wda();
+    callback dev-probe-audio();
     callback dev-copy-mcp();
     callback dev-page-shown(bool);
     callback connect-wifi-ip(string);
@@ -4858,6 +4859,24 @@ export component MainWindow inherits Window {
                                                     clicked => { root.dev-clear-logs(); }
                                                 }
                                             }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "Audio experiment";
+                                        dark-mode: root.dark-mode;
+
+                                        Text {
+                                            text: "Asks the iPhone to switch its sound output (startaudiooutput) while mirroring, to find a way to silence the phone's speaker. The reply is shown above and saved in the diagnostic report. Mirroring may stop; reconnect if it does.";
+                                            color: root.text-muted;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
+                                        }
+                                        ActionBtn {
+                                            label: "Try audio switch";
+                                            icon-name: "volume-up";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.dev-probe-audio(); }
                                         }
                                     }
 
