@@ -163,8 +163,25 @@ impl<R: ReadWrite> Http2Client<R> {
             // either window is exhausted, pump inbound frames until the peer grants
             // more room with a WINDOW_UPDATE. (Matters for large payloads like
             // pasteboard images; small ones fit in the initial 64 KiB window.)
+            // iphone-link: report waits for a WINDOW_UPDATE longer than 2 s.
+            let wait_started = std::time::Instant::now();
+            let mut reported = false;
             while self.conn_send_window < need || self.stream_send_window(stream_id) < need {
+                if !reported && wait_started.elapsed() > std::time::Duration::from_secs(2) {
+                    reported = true;
+                    let stream_window = self.stream_send_window(stream_id);
+                    crate::trace::trace(&format!(
+                        "http2: waiting for window on stream {stream_id} (conn {}, stream {stream_window})",
+                        self.conn_send_window,
+                    ));
+                }
                 self.pump().await?;
+            }
+            if reported {
+                crate::trace::trace(&format!(
+                    "http2: window opened after {} ms",
+                    wait_started.elapsed().as_millis()
+                ));
             }
             let frame = frame::DataFrame {
                 stream_id,

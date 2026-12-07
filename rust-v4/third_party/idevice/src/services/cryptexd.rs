@@ -318,9 +318,11 @@ impl<R: ReadWrite> CryptexdClient<R> {
             "argv": XPCObject::Dictionary(argv)
         });
         self.inner.send_object(req, true).await?;
+        crate::trace::trace("cryptexd: install request sent");
 
         for (transfer_id, (key, payload)) in transfers.iter().enumerate() {
             let label: &'static str = key;
+            crate::trace::trace(&format!("cryptexd: sending {label} ({} bytes)", payload.len()));
             self.inner
                 .send_file_transfer_with_progress(
                     transfer_id as u64 + 1,
@@ -334,7 +336,9 @@ impl<R: ReadWrite> CryptexdClient<R> {
         }
 
         on_progress(DdiInstallProgress::WaitingMountReply);
+        crate::trace::trace("cryptexd: all files sent, waiting for the mount reply");
         let res = self.inner.recv().await?;
+        crate::trace::trace("cryptexd: mount reply received");
         unwrap_reply("install", res)?;
         Ok(())
     }
@@ -568,8 +572,10 @@ pub async fn install_ddi_with_progress(
         .ok_or(CryptexdError::MissingField("Cryptex1,Ticket"))?
         .to_vec();
 
-    client(provider, handshake)
-        .await?
+    crate::trace::trace(&format!("TSS ticket received ({} bytes); connecting to cryptexd", im4m.len()));
+    let installer = client(provider, handshake).await?;
+    crate::trace::trace("cryptexd: connected");
+    installer
         .install_with_progress(
             CryptexInstallRequest::new(
                 assets.image.clone(),

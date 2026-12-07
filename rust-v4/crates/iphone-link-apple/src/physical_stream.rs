@@ -1577,6 +1577,7 @@ impl CdTcpConn {
             u32::from(seg.window) << self.peer_wscale
         };
         self.peer_window_bytes = new_win;
+        TCP_RW_PEER_WINDOW.store(u64::from(new_win), Ordering::Relaxed);
         if new_win > 0 {
             self.zwp_last_at = None;
             self.zwp_probes = 0;
@@ -1585,6 +1586,7 @@ impl CdTcpConn {
         let adv = seg.ack_num.wrapping_sub(self.snd_una) as i32;
         let not_future = seg.ack_num.wrapping_sub(self.seq) as i32;
         if adv > 0 && not_future <= 0 {
+            TCP_RW_BYTES_ACKED.fetch_add(adv as u64, Ordering::Relaxed);
             self.snd_una = seg.ack_num;
             self.dup_ack_seq = seg.ack_num;
             self.dup_ack_count = 0;
@@ -1633,6 +1635,7 @@ impl CdTcpConn {
                     if self.tx_pkt.send(pkt).is_ok() {
                         front.sent_at = Instant::now();
                         front.retransmits = front.retransmits.saturating_add(1);
+                        TCP_RW_RETRANSMITS.fetch_add(1, Ordering::Relaxed);
                     }
                 }
             }
@@ -1676,6 +1679,8 @@ impl CdTcpConn {
             self.seq = self.seq.wrapping_add(chunk.len() as u32);
             sent += chunk.len();
         }
+        TCP_RW_BYTES_SENT.fetch_add(sent as u64, Ordering::Relaxed);
+        TCP_RW_UNACKED.store(u64::from(self.seq.wrapping_sub(self.snd_una)), Ordering::Relaxed);
         Ok(sent)
     }
 
@@ -1712,6 +1717,7 @@ impl CdTcpConn {
                 })?;
                 front.sent_at = now;
                 front.retransmits = front.retransmits.saturating_add(1);
+                TCP_RW_RETRANSMITS.fetch_add(1, Ordering::Relaxed);
                 self.rto = (self.rto * 2).min(Duration::from_millis(2000));
                 return Ok(Some(self.rto));
             }
@@ -2086,6 +2092,11 @@ impl tokio::io::AsyncRead for CdTcpRw {
             }
             return Poll::Ready(Ok(()));
         }
+        if !guard.unacked.is_empty() {
+            if let Ok(Some(next)) = guard.check_retransmit_or_zwp(Instant::now(), false) {
+                wake_after(cx.waker().clone(), next.min(Duration::from_millis(250)));
+            }
+        }
         Poll::Pending
     }
 }
@@ -2142,7 +2153,9 @@ impl tokio::io::AsyncWrite for CdTcpRw {
             }
             return Poll::Ready(Ok(sent_retry));
         }
-        let _ = guard.check_retransmit_or_zwp(Instant::now(), true)?;
+        if let Some(next) = guard.check_retransmit_or_zwp(Instant::now(), true)? {
+            wake_after(cx.waker().clone(), next.min(Duration::from_millis(250)));
+        }
         Poll::Pending
     }
 
@@ -2182,7 +2195,9 @@ impl tokio::io::AsyncWrite for CdTcpRw {
                 "TCP peer closed before ACK flush completed",
             )));
         }
-        let _ = guard.check_retransmit_or_zwp(Instant::now(), false)?;
+        if let Some(next) = guard.check_retransmit_or_zwp(Instant::now(), false)? {
+            wake_after(cx.waker().clone(), next.min(Duration::from_millis(250)));
+        }
         Poll::Pending
     }
 
@@ -2628,6 +2643,38 @@ static PHYSICAL_HID_ERRORS: AtomicU64 = AtomicU64::new(0);
 static H2_PING_ACKS_SENT: AtomicU64 = AtomicU64::new(0);
 static H2_WINDOW_UPDATES_SENT: AtomicU64 = AtomicU64::new(0);
 static TCP_ACKS_SENT: AtomicU64 = AtomicU64::new(0);
+// Bulk-upload counters for the userspace TCP streams (`CdTcpRw`), reported in
+// the diagnostics while the Developer Disk Image uploads.
+static TCP_RW_BYTES_SENT: AtomicU64 = AtomicU64::new(0);
+static TCP_RW_BYTES_ACKED: AtomicU64 = AtomicU64::new(0);
+static TCP_RW_RETRANSMITS: AtomicU64 = AtomicU64::new(0);
+static TCP_RW_TIMER_WAKES: AtomicU64 = AtomicU64::new(0);
+static TCP_RW_PEER_WINDOW: AtomicU64 = AtomicU64::new(0);
+static TCP_RW_UNACKED: AtomicU64 = AtomicU64::new(0);
+
+/// One line of userspace TCP upload counters for the diagnostic log.
+pub(crate) fn tunnel_tcp_upload_stats() -> String {
+    format!(
+        "sent {} KB, acked {} KB, in flight {} KB, peer window {} KB, retransmits {}, timer wakes {}",
+        TCP_RW_BYTES_SENT.load(Ordering::Relaxed) / 1024,
+        TCP_RW_BYTES_ACKED.load(Ordering::Relaxed) / 1024,
+        TCP_RW_UNACKED.load(Ordering::Relaxed) / 1024,
+        TCP_RW_PEER_WINDOW.load(Ordering::Relaxed) / 1024,
+        TCP_RW_RETRANSMITS.load(Ordering::Relaxed),
+        TCP_RW_TIMER_WAKES.load(Ordering::Relaxed),
+    )
+}
+
+/// Wakes `waker` after `after` on the shared runtime. `CdTcpRw` uses it when it
+/// returns `Pending` with data in flight: a lost segment produces no inbound
+/// packet, so without this nothing would poll again to retransmit it.
+fn wake_after(waker: std::task::Waker, after: Duration) {
+    crate::link::runtime().spawn(async move {
+        tokio::time::sleep(after).await;
+        TCP_RW_TIMER_WAKES.fetch_add(1, Ordering::Relaxed);
+        waker.wake();
+    });
+}
 static RTCP_SR_RECEIVED: AtomicU64 = AtomicU64::new(0);
 static RTCP_RR_WITH_LSR_SENT: AtomicU64 = AtomicU64::new(0);
 static RTCP_BW_FEEDBACK_SENT: AtomicU64 = AtomicU64::new(0);

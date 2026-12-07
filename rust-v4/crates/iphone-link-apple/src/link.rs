@@ -94,8 +94,8 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
     TOKIO_RT.get_or_init(|| {
         // Pair records this app creates (after the user taps Trust) live here.
         idevice::provider::set_pair_record_dir(crate::compat::app_pair_record_dir());
-        // Each HTTP milestone (DNS, connect, response) goes to the diagnostic log.
-        idevice::http::set_trace_hook(|m| crate::diag_log::record("http", m));
+        // idevice milestones (HTTP, DDI install steps) go to the diagnostic log.
+        idevice::trace::set_trace_hook(|m| crate::diag_log::record("idevice", m));
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("iphone-link-apple")
@@ -423,6 +423,32 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
             let mut last_ui_bytes: usize = 0;
             let mut upload_started_at: Option<std::time::Instant> = None;
 
+            // Every 5 s while mounting, log the tunnel's upload counters so a
+            // stall shows whether data is moving and being acknowledged.
+            let stats_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            {
+                let done = stats_done.clone();
+                runtime().spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        if done.load(std::sync::atomic::Ordering::Acquire) {
+                            break;
+                        }
+                        crate::diag_log::record(
+                            "ddi",
+                            &format!("upload: {}", crate::physical_stream::tunnel_tcp_upload_stats()),
+                        );
+                    }
+                });
+            }
+            struct StatsStop(std::sync::Arc<std::sync::atomic::AtomicBool>);
+            impl Drop for StatsStop {
+                fn drop(&mut self) {
+                    self.0.store(true, std::sync::atomic::Ordering::Release);
+                }
+            }
+            let _stats_stop = StatsStop(stats_done);
+
             tokio::time::timeout(
                 Duration::from_secs(90),
                 install_ddi_with_progress(rsd_provider, rsd, &assets, true, |prog| match prog {
@@ -451,6 +477,12 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         );
                     }
                     DdiInstallProgress::UploadingAsset { label, sent, total } => {
+                        if sent == 0 {
+                            crate::diag_log::record(
+                                "ddi",
+                                &format!("Step 4/5: Uploading {label} ({total} bytes)"),
+                            );
+                        }
                         if label == "image" && total > 0 {
                             let started = *upload_started_at.get_or_insert_with(std::time::Instant::now);
                             if sent == 0 || sent == total || sent.saturating_sub(last_ui_bytes) >= 512 * 1024 {

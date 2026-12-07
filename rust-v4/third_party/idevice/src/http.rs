@@ -319,20 +319,9 @@ async fn send_once(
     resp
 }
 
-// iphone-link: optional hook that receives one line per request milestone, so
-// the app can show where an HTTP request (such as the TSS request) stalls.
-static TRACE_HOOK: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
-
-/// Installs a hook that receives a short line for each request milestone.
-pub fn set_trace_hook(hook: fn(&str)) {
-    let _ = TRACE_HOOK.set(hook);
-}
-
-pub(crate) fn trace(msg: &str) {
-    if let Some(hook) = TRACE_HOOK.get() {
-        hook(msg);
-    }
-}
+// iphone-link: request milestones go to the crate-wide trace hook.
+pub use crate::trace::set_trace_hook;
+pub(crate) use crate::trace::trace;
 
 fn push_header(buf: &mut Vec<u8>, name: &str, value: &str) {
     buf.extend_from_slice(name.as_bytes());

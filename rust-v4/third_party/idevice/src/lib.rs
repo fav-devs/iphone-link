@@ -6,6 +6,7 @@
 #[cfg(feature = "pair")]
 mod ca;
 pub mod cursor;
+pub mod trace;
 pub mod darwin_errno;
 #[cfg(feature = "_http")]
 pub mod http;
