@@ -1,6 +1,6 @@
 """GitHub OTA Auto-Updater for iPhone Link.
 
-Checks for releases on GitHub (kelvindaniyar/iphone-link), compares semantic
+Checks for releases on GitHub (fav-devs/iphone-link), compares semantic
 versions across stable and beta channels, downloads update packages,
 protects user configuration files from being overwritten, and prepares
 detached background installation.
@@ -25,8 +25,8 @@ import urllib.request
 from handset import get_app_root
 
 CURRENT_VERSION = "4.0.0"
-GITHUB_REPO = "kelvindaniyar/iphone-link"
-RELEASES_API_URL = "https://api.github.com/repos/kelvindaniyar/iphone-link/releases"
+GITHUB_REPO = "fav-devs/iphone-link"
+RELEASES_API_URL = "https://api.github.com/repos/fav-devs/iphone-link/releases"
 
 PROTECTED_CONFIG_FILENAMES = (
     "user_settings.json",
@@ -214,7 +214,7 @@ def check_for_updates(
     timeout: float = 6.0,
     mock_releases: list[dict] | None = None,
 ) -> dict[str, Any]:
-    """Check for new releases on GitHub repository kelvindaniyar/iphone-link.
+    """Check for new releases on GitHub repository fav-devs/iphone-link.
     Supports 'stable' and 'beta' channels with semver comparison.
     """
     active_channel = "beta" if str(channel).strip().lower() == "beta" else "stable"

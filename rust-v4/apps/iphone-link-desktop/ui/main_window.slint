@@ -4652,7 +4652,7 @@ export component MainWindow inherits Window {
                                         }
                                     }
 
-                                    // OFFICIAL v4.0.0 SAWERIA CREATOR FOOTER BLOCK
+                                    // ABOUT FOOTER: source link and attribution (GPL-3.0)
                                     Rectangle {
                                         border-radius: Theme.radius-lg;
                                         border-width: 1px;
@@ -4661,47 +4661,43 @@ export component MainWindow inherits Window {
 
                                         VerticalLayout {
                                             padding-top: 8px;
-                                            padding-bottom: 6px;
+                                            padding-bottom: 8px;
                                             padding-left: 4px;
                                             padding-right: 4px;
-                                            spacing: 8px;
+                                            spacing: 6px;
 
-                                            // Warm Amber Glass Saweria Button
+                                            // Source on GitHub
                                             Rectangle {
                                                 height: 36px;
                                                 border-radius: Theme.radius-md;
                                                 border-width: 1px;
-                                                border-color: sw-ta.has-hover ? Theme.warning : Theme.warning-border;
-                                                background: sw-ta.has-hover
-                                                    ? Theme.warning-soft
-                                                    : Theme.warning-soft;
-                                                animate background { duration: 160ms; easing: cubic-bezier(0.16, 1.0, 0.3, 1.0); }
-                                                animate border-color { duration: 160ms; easing: cubic-bezier(0.16, 1.0, 0.3, 1.0); }
-
+                                                border-color: src-ta.has-hover ? Theme.accent-border : root.border-chrome;
+                                                background: src-ta.has-hover ? Theme.control-hover : Theme.control;
+                                                animate background { duration: Theme.fast; }
                                                 HorizontalLayout {
                                                     alignment: center;
                                                     spacing: 7px;
                                                     FluentIcon {
                                                         y: (parent.height - self.height) / 2;
-                                                        name: "coffee-cup";
+                                                        name: "link";
                                                         icon-size: 14px;
-                                                        icon-color: Theme.warning-text;
+                                                        icon-color: Theme.text-primary;
                                                     }
                                                     Text {
-                                                        text: "Support the creator on Saweria";
-                                                        color: Theme.warning-text;
+                                                        text: "Source on GitHub";
+                                                        color: Theme.text-primary;
                                                         font-size: Theme.text-md;
                                                         font-weight: 600;
                                                         vertical-alignment: center;
                                                     }
                                                 }
-                                                sw-ta := TouchArea {
+                                                src-ta := TouchArea {
                                                     mouse-cursor: pointer;
-                                                    clicked => { root.open-external-url("https://saweria.co/kelvindaniyar"); }
+                                                    clicked => { root.open-external-url("https://github.com/fav-devs/iphone-link"); }
                                                 }
                                             }
 
-                                            // Clean Creator Attribution Row: "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
+                                            // "iPhone Link v5.0.2 by Favour · GPL-3.0"
                                             HorizontalLayout {
                                                 alignment: center;
                                                 spacing: 0px;
@@ -4713,12 +4709,12 @@ export component MainWindow inherits Window {
                                                     vertical-alignment: center;
                                                 }
                                                 TouchArea {
-                                                    width: auth-txt.preferred-width;
+                                                    width: me-txt.preferred-width;
                                                     height: 18px;
                                                     mouse-cursor: pointer;
-                                                    clicked => { root.open-external-url("https://github.com/kelvindaniyar"); }
-                                                    auth-txt := Text {
-                                                        text: "Kelvin Daniyar";
+                                                    clicked => { root.open-external-url("https://github.com/fav-devs"); }
+                                                    me-txt := Text {
+                                                        text: "Favour";
                                                         color: Theme.accent-text;
                                                         font-size: Theme.text-xs;
                                                         font-weight: 600;
@@ -4731,6 +4727,30 @@ export component MainWindow inherits Window {
                                                     font-size: Theme.text-xs;
                                                     font-weight: 600;
                                                     vertical-alignment: center;
+                                                }
+                                            }
+
+                                            // "Based on iPhone Link by Kelvin Daniyar" (the original project)
+                                            HorizontalLayout {
+                                                alignment: center;
+                                                spacing: 0px;
+                                                Text {
+                                                    text: "Based on iPhone Link by ";
+                                                    color: Theme.text-muted;
+                                                    font-size: Theme.text-xs;
+                                                    vertical-alignment: center;
+                                                }
+                                                TouchArea {
+                                                    width: auth-txt.preferred-width;
+                                                    height: 18px;
+                                                    mouse-cursor: pointer;
+                                                    clicked => { root.open-external-url("https://github.com/kelvindaniyar/iphone-link"); }
+                                                    auth-txt := Text {
+                                                        text: "Kelvin Daniyar";
+                                                        color: Theme.accent-text;
+                                                        font-size: Theme.text-xs;
+                                                        vertical-alignment: center;
+                                                    }
                                                 }
                                             }
                                         }

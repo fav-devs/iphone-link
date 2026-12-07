@@ -9,7 +9,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Canonical public GitHub repository URL (single source of truth for runtime API derivation).
-pub const PUBLIC_GITHUB_REPO_URL: &str = "https://github.com/kelvindaniyar/iphone-link";
+pub const PUBLIC_GITHUB_REPO_URL: &str = "https://github.com/fav-devs/iphone-link";
 
 /// Current desktop application semantic version synchronized with iPhone Link v5.0.2.
 pub const CURRENT_VERSION: &str = "5.0.2";
@@ -1114,7 +1114,8 @@ mod tests {
         // Allowlist URL security & v4.0.0 ZIP asset naming parity
         assert!(is_allowed_github_release_url(&format!("{rel_base}/tag/v5.0.0")));
         assert!(is_allowed_github_release_url(&format!("{obj_base}/12345")));
-        assert!(!is_allowed_github_release_url("http://github.com/kelvindaniyar/iphone-link/releases"));
+        assert!(!is_allowed_github_release_url("http://github.com/fav-devs/iphone-link/releases"));
+        assert!(!is_allowed_github_release_url("https://github.com/kelvindaniyar/iphone-link/releases"));
         assert!(!is_allowed_github_release_url("https://evil.example/releases/v5.1.0"));
         assert!(!is_allowed_github_release_url("file:///C:/Windows/System32/calc.exe"));
         assert!(github_releases_api_url().starts_with("https://api.github.com/repos/"));

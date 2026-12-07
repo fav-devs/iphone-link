@@ -1891,8 +1891,8 @@ fn validate_public_external_url(url: &str) -> bool {
     let trimmed = url.trim();
     matches!(
         trimmed,
-        "https://saweria.co/kelvindaniyar"
-            | "https://github.com/kelvindaniyar"
+        "https://github.com/fav-devs/iphone-link"
+            | "https://github.com/fav-devs"
             | "https://github.com/kelvindaniyar/iphone-link"
             | "https://github.com/teyboxv1/pane-iphone-mirror-windows"
             | "https://www.icloud.com/shortcuts/bbb096d97e174c1386f15e31aedef8ff"
@@ -10552,15 +10552,17 @@ pub fn run_native_ui_selftest() -> i32 {
                             .iter()
                             .all(|b| b.fits_346px);
                             let topbar_auto_ok = ar_on && ar_off && budgets_ok && main_src.contains("text: \"AUTO\";");
-                            let saweria_ok = main_src.contains("Support the creator on Saweria")
-                                // Superseded by Stage 288 V3 / Stage 293: clean single-row footer "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
+                            // About footer (fork): source link, maintainer and original-author credit.
+                            let saweria_ok = main_src.contains("Source on GitHub")
                                 && main_src.contains("iPhone Link v5.0.2 by")
+                                && main_src.contains("Based on iPhone Link by ")
                                 && main_src.contains("Kelvin Daniyar")
                                 && main_src.contains(" · GPL-3.0")
                                 && !main_src.contains("Forked from")
+                                && !main_src.contains("saweria")
                                 && !main_src.contains("teyboxv1/pane-iphone-mirror-windows")
-                                && validate_public_external_url("https://saweria.co/kelvindaniyar")
-                                && validate_public_external_url("https://github.com/kelvindaniyar")
+                                && validate_public_external_url("https://github.com/fav-devs/iphone-link")
+                                && validate_public_external_url("https://github.com/kelvindaniyar/iphone-link")
                                 && validate_public_external_url("https://github.com/teyboxv1/pane-iphone-mirror-windows")
                                 && !validate_public_external_url("https://example.com/untrusted");
                             let standby_chunk = main_src
@@ -12759,27 +12761,29 @@ mod tests {
     }
 
     #[test]
-    fn test_tahap282_saweria_footer_dark_light_tokens_and_public_url_allowlist() {
+    fn test_tahap282_about_footer_and_public_url_allowlist() {
         let main_src = include_str!("../ui/main_window.slint");
-        // Superseded by Stage 288 V3 / Stage 293: footer simplified cleanly to "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
+        // Fork footer: "Source on GitHub", "iPhone Link v5.0.2 by Favour · GPL-3.0" and
+        // "Based on iPhone Link by Kelvin Daniyar" (credit to the original project).
         for needle in [
-            "Support the creator on Saweria",
+            "Source on GitHub",
+            "https://github.com/fav-devs/iphone-link",
             "iPhone Link v5.0.2 by",
-            "Kelvin Daniyar",
-            "https://saweria.co/kelvindaniyar",
-            "https://github.com/kelvindaniyar",
+            "text: \"Favour\";",
+            "https://github.com/fav-devs",
             " · GPL-3.0",
-            "#F59E0B",
-            "#38BDF8",
+            "Based on iPhone Link by ",
+            "Kelvin Daniyar",
+            "https://github.com/kelvindaniyar/iphone-link",
         ] {
-            assert!(
-                main_src.contains(needle),
-                "Official Saweria footer token missing: {needle}"
-            );
+            assert!(main_src.contains(needle), "About footer token missing: {needle}");
         }
+        assert!(!main_src.to_ascii_lowercase().contains("saweria"));
         assert!(!main_src.contains("Forked from") && !main_src.contains("teyboxv1/pane-iphone-mirror-windows"));
-        assert!(validate_public_external_url("https://saweria.co/kelvindaniyar"));
-        assert!(validate_public_external_url("https://github.com/kelvindaniyar"));
+        assert!(validate_public_external_url("https://github.com/fav-devs/iphone-link"));
+        assert!(validate_public_external_url("https://github.com/fav-devs"));
+        assert!(validate_public_external_url("https://github.com/kelvindaniyar/iphone-link"));
+        assert!(!validate_public_external_url("https://saweria.co/kelvindaniyar"));
         assert!(validate_public_external_url("https://github.com/teyboxv1/pane-iphone-mirror-windows"));
         assert!(validate_public_external_url("https://www.icloud.com/shortcuts/bbb096d97e174c1386f15e31aedef8ff"));
         assert!(!validate_public_external_url("http://localhost:8765/api/settings"));
@@ -14167,7 +14171,7 @@ mod tests {
     }
 
     #[test]
-    fn test_tahap288_v3_footer_clean_no_forked_from_exact_kelvin_daniyar_gpl3_and_saweria_intact() {
+    fn test_tahap288_v3_footer_clean_no_forked_from_with_maintainer_and_original_credit() {
         let slint_src = include_str!("../ui/main_window.slint");
         assert_eq!(slint_src.matches("Forked from").count(), 0);
         assert_eq!(
@@ -14176,11 +14180,11 @@ mod tests {
         );
         for req in [
             "iPhone Link v5.0.2 by ",
-            "Kelvin Daniyar",
+            "Favour",
             " · GPL-3.0",
-            "Support the creator on Saweria",
-            "https://saweria.co/kelvindaniyar",
-            "https://github.com/kelvindaniyar",
+            "Based on iPhone Link by ",
+            "Kelvin Daniyar",
+            "Source on GitHub",
         ] {
             assert!(slint_src.contains(req), "Missing footer token `{req}`");
         }
