@@ -1063,11 +1063,24 @@ export component MainWindow inherits Window {
                         }
 
                         if root.topbar-wide : Text {
-                            text: "iPhone Link";
+                            text: root.is-streaming-or-starting ? root.device-model-name : "iPhone Link";
+                            max-width: 180px;
+                            overflow: elide;
                             color: root.text-primary;
                             font-size: 13px;
                             font-weight: 600;
                             vertical-alignment: center;
+                        }
+
+                        // While mirroring the bar names the device; the controls live in the dock.
+                        if !root.topbar-wide && root.is-streaming-or-starting : Text {
+                            text: root.device-model-name;
+                            max-width: 84px;
+                            color: root.text-primary;
+                            font-size: Theme.text-md;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
                         }
 
                         // Status chip (HUD style): tinted by session state.
@@ -1075,7 +1088,7 @@ export component MainWindow inherits Window {
                             y: (parent.height - self.height) / 2;
                             height: 22px;
                             max-width: root.topbar-wide ? 220px
-                                : (root.is-streaming-or-starting ? (root.auto-rotate ? 84px : 108px) : (root.auto-rotate ? 112px : 142px));
+                                : (root.is-streaming-or-starting ? 140px : (root.auto-rotate ? 112px : 142px));
                             border-radius: Theme.radius-sm;
                             border-width: 1px;
                             border-color: (root.phase == "running" && root.first-frame-ready) ? Theme.success-border
@@ -1102,7 +1115,9 @@ export component MainWindow inherits Window {
                                         : Theme.idle-dot;
                                 }
                                 Text {
-                                    text: (!root.topbar-wide && root.status-pill-compact != "") ? root.status-pill-compact : root.status-pill;
+                                    text: root.is-streaming-or-starting
+                                        ? root.status-pill + (root.live-fps > 0 ? " · " + root.live-fps + " fps" : "")
+                                        : ((!root.topbar-wide && root.status-pill-compact != "") ? root.status-pill-compact : root.status-pill);
                                     color: (root.phase == "running" && root.first-frame-ready) ? Theme.success-text
                                         : root.is-streaming-or-starting ? Theme.accent-text
                                         : root.device-ready ? Theme.success-text
@@ -1122,54 +1137,15 @@ export component MainWindow inherits Window {
                         background: transparent;
                     }
 
-                    // Right Control Cluster (Fluent SVG icons only, 6 standby / 8 streaming, 0px collision at 346px)
+                    // Right Control Cluster: mute, settings, rotate and window buttons when idle;
+                    // only the window buttons while mirroring (session controls are in the dock).
                     HorizontalLayout {
                         spacing: 2px;
                         horizontal-stretch: 0;
-                        property <length> bsize: !root.topbar-wide ? (root.is-streaming-or-starting ? 21px : 23px) : (root.is-streaming-or-starting ? 24px : 25px);
-                        property <length> bicon: (!root.topbar-wide && root.is-streaming-or-starting) ? 12px : 13px;
+                        property <length> bsize: !root.topbar-wide ? 23px : 25px;
+                        property <length> bicon: 13px;
 
-                        if root.is-streaming-or-starting : TopIconBtn {
-                            y: (parent.height - self.height) / 2;
-                            btn-size: bsize;
-                            icon-px: bicon;
-                            icon-name: "restart";
-                            dark-mode: root.dark-mode;
-                            clicked => { root.restart-mirror(); }
-                        }
-
-                        if root.is-streaming-or-starting : Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            width: root.topbar-wide ? 56px : bsize;
-                            height: bsize;
-                            border-radius: Theme.radius-sm;
-                            background: stop-ta.has-hover ? Theme.danger-hover : Theme.danger;
-                            animate width { duration: 150ms; easing: cubic-bezier(0.16, 1.0, 0.3, 1.0); }
-                            animate background { duration: Theme.fast; easing: ease-out; }
-                            HorizontalLayout {
-                                alignment: center;
-                                spacing: 4px;
-                                FluentIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    name: "stop";
-                                    icon-size: 10px;
-                                    icon-color: #FFFFFF;
-                                }
-                                if root.topbar-wide : Text {
-                                    text: "Stop";
-                                    color: #FFFFFF;
-                                    font-size: Theme.text-xs;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            stop-ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.stop-mirror(); }
-                            }
-                        }
-
-                        TopIconBtn {
+                        if !root.is-streaming-or-starting : TopIconBtn {
                             y: (parent.height - self.height) / 2;
                             btn-size: bsize;
                             icon-px: bicon;
@@ -1180,7 +1156,7 @@ export component MainWindow inherits Window {
                             clicked => { root.toggle-audio-mute(); }
                         }
 
-                        TopIconBtn {
+                        if !root.is-streaming-or-starting : TopIconBtn {
                             y: (parent.height - self.height) / 2;
                             btn-size: bsize;
                             icon-px: bicon;
@@ -1191,7 +1167,7 @@ export component MainWindow inherits Window {
                         }
 
                         // Rotate / Dynamic 2-Layer Nested [AUTO] Capsule
-                        Rectangle {
+                        if !root.is-streaming-or-starting : Rectangle {
                             y: (parent.height - self.height) / 2;
                             width: root.auto-rotate ? (!root.topbar-wide ? 58px : 64px) : bsize;
                             height: bsize;
@@ -2080,11 +2056,9 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // BOTTOM QUICK NAV BAR (44px — < Swipe | • Home | □ Recent | Swipe >)
+                    // BOTTOM QUICK NAV BAR (44px dock, mirroring only): iPhone nav | session controls | Stop
                     quick-nav := Rectangle {
-                        // Swipe / Home / Recent only make sense while mirroring; the home
-                        // screen uses this space for its dock. Rust sizes the video rect
-                        // against the 44 px bar only while streaming.
+                        // Rust sizes the video rect against this 44 px row while streaming.
                         height: root.is-streaming-or-starting ? 44px : 0px;
                         visible: root.is-streaming-or-starting;
                         clip: true;
@@ -2106,123 +2080,173 @@ export component MainWindow inherits Window {
                             height: parent.height - 1px;
                             padding-left: 8px;
                             padding-right: 8px;
-                            padding-top: 6px;
-                            padding-bottom: 6px;
                             spacing: 6px;
 
+                            // iPhone navigation: swipe back, Home, Recents, swipe forward
                             Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: Theme.radius-md;
-                                background: q1-ta.pressed ? Theme.control-pressed
-                                    : (q1-ta.has-hover ? Theme.control-hover : transparent);
-                                animate background { duration: Theme.fast; easing: ease-out; }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    spacing: 4px;
-                                    FluentIcon {
-                                        y: (parent.height - self.height) / 2;
-                                        name: "chevron-left";
-                                        icon-size: 12px;
-                                        icon-color: Theme.text-secondary;
+                                y: (parent.height - self.height) / 2;
+                                width: dock-nav-row.preferred-width;
+                                height: 32px;
+                                border-radius: 16px;
+                                background: Theme.control;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                dock-nav-row := HorizontalLayout {
+                                    padding-left: 3px;
+                                    padding-right: 3px;
+                                    spacing: 1px;
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 12px;
+                                        icon-name: "chevron-left";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-swipe-back(); }
                                     }
-                                    Text {
-                                        text: "Swipe";
-                                        color: Theme.text-secondary;
-                                        font-size: Theme.text-sm;
-                                        font-weight: 500;
-                                        vertical-alignment: center;
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 14px;
+                                        icon-name: "home-dot";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-home(); }
                                     }
-                                }
-                                q1-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.nav-swipe-back(); }
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "recent";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-recent(); }
+                                    }
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 12px;
+                                        icon-name: "chevron-right";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.nav-swipe-right(); }
+                                    }
                                 }
                             }
 
+                            Rectangle { horizontal-stretch: 1; }
+
+                            // Session: mute, rotate, restart, settings
                             Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: Theme.radius-md;
-                                background: q2-ta.pressed ? Theme.control-pressed
-                                    : (q2-ta.has-hover ? Theme.control-hover : transparent);
+                                y: (parent.height - self.height) / 2;
+                                width: dock-session-row.preferred-width;
+                                height: 32px;
+                                border-radius: 16px;
+                                background: Theme.control;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                dock-session-row := HorizontalLayout {
+                                    padding-left: 3px;
+                                    padding-right: 3px;
+                                    spacing: 1px;
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: (root.audio-live-state == "muted" || root.audio-live-state == "device" || root.audio-live-state == "error") ? "audio-off" : "audio-on";
+                                        accent-green: root.audio-live-active;
+                                        active: root.audio-live-state == "connecting";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-audio-mute(); }
+                                    }
+                                    // Rotate with the AUTO badge while game auto-rotate is on
+                                    Rectangle {
+                                        y: 3px;
+                                        width: root.auto-rotate ? 58px : 26px;
+                                        height: 26px;
+                                        border-radius: 13px;
+                                        background: (root.is-landscape || root.auto-rotate)
+                                            ? Theme.accent-soft
+                                            : (dock-rot-ta.pressed ? Theme.control-pressed : (dock-rot-ta.has-hover ? Theme.control-hover : transparent));
+                                        animate width { duration: 160ms; easing: cubic-bezier(0.16, 1.0, 0.3, 1.0); }
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            spacing: 3px;
+                                            FluentIcon {
+                                                y: (parent.height - self.height) / 2;
+                                                name: "rotate";
+                                                icon-size: 12px;
+                                                icon-color: (root.is-landscape || root.auto-rotate) ? Theme.accent-text
+                                                    : (dock-rot-ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+                                            }
+                                            if root.auto-rotate : Rectangle {
+                                                y: (parent.height - self.height) / 2;
+                                                height: 14px;
+                                                border-radius: Theme.radius-xs;
+                                                background: Theme.accent;
+                                                HorizontalLayout {
+                                                    padding-left: 3px;
+                                                    padding-right: 3px;
+                                                    Text {
+                                                        text: "AUTO";
+                                                        color: Theme.on-accent;
+                                                        font-size: 8.5px;
+                                                        font-weight: 600;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        dock-rot-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.toggle-landscape(); }
+                                        }
+                                    }
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "restart";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.restart-mirror(); }
+                                    }
+                                    TopIconBtn {
+                                        y: 3px;
+                                        btn-size: 26px;
+                                        icon-px: 13px;
+                                        icon-name: "settings";
+                                        active: root.drawer-open;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.toggle-drawer(); }
+                                    }
+                                }
+                            }
+
+                            // Stop: round when narrow, labelled when the window is wide
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: root.topbar-wide ? 72px : 32px;
+                                height: 32px;
+                                border-radius: 16px;
+                                background: stop-ta.has-hover ? Theme.danger-hover : Theme.danger;
+                                animate width { duration: 150ms; easing: cubic-bezier(0.16, 1.0, 0.3, 1.0); }
                                 animate background { duration: Theme.fast; easing: ease-out; }
                                 HorizontalLayout {
                                     alignment: center;
                                     spacing: 5px;
                                     FluentIcon {
                                         y: (parent.height - self.height) / 2;
-                                        name: "home-dot";
-                                        icon-size: 9px;
-                                        icon-color: Theme.text-secondary;
+                                        name: "stop";
+                                        icon-size: 11px;
+                                        icon-color: #FFFFFF;
                                     }
-                                    Text {
-                                        text: "Home";
-                                        color: Theme.text-secondary;
+                                    if root.topbar-wide : Text {
+                                        text: "Stop";
+                                        color: #FFFFFF;
                                         font-size: Theme.text-sm;
-                                        font-weight: 500;
+                                        font-weight: 600;
                                         vertical-alignment: center;
                                     }
                                 }
-                                q2-ta := TouchArea {
+                                stop-ta := TouchArea {
                                     mouse-cursor: pointer;
-                                    clicked => { root.nav-home(); }
-                                }
-                            }
-
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: Theme.radius-md;
-                                background: q3-ta.pressed ? Theme.control-pressed
-                                    : (q3-ta.has-hover ? Theme.control-hover : transparent);
-                                animate background { duration: Theme.fast; easing: ease-out; }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    spacing: 5px;
-                                    FluentIcon {
-                                        y: (parent.height - self.height) / 2;
-                                        name: "recent";
-                                        icon-size: 12px;
-                                        icon-color: Theme.text-secondary;
-                                    }
-                                    Text {
-                                        text: "Recent";
-                                        color: Theme.text-secondary;
-                                        font-size: Theme.text-sm;
-                                        font-weight: 500;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                q3-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.nav-recent(); }
-                                }
-                            }
-
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: Theme.radius-md;
-                                background: q4-ta.pressed ? Theme.control-pressed
-                                    : (q4-ta.has-hover ? Theme.control-hover : transparent);
-                                animate background { duration: Theme.fast; easing: ease-out; }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    spacing: 4px;
-                                    Text {
-                                        text: "Swipe";
-                                        color: Theme.text-secondary;
-                                        font-size: Theme.text-sm;
-                                        font-weight: 500;
-                                        vertical-alignment: center;
-                                    }
-                                    FluentIcon {
-                                        y: (parent.height - self.height) / 2;
-                                        name: "chevron-right";
-                                        icon-size: 12px;
-                                        icon-color: Theme.text-secondary;
-                                    }
-                                }
-                                q4-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.nav-swipe-right(); }
+                                    clicked => { root.stop-mirror(); }
                                 }
                             }
                         }

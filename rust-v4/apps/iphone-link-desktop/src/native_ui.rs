@@ -1502,34 +1502,37 @@ fn compute_topbar_346px_layout_budget(
     auto_rotate: bool,
     wide: bool,
 ) -> TopbarLayoutBudget {
-    let bsize = if !wide {
-        if streaming { 21 } else { 23 }
-    } else if streaming {
-        24
-    } else {
-        25
-    };
+    // Mirroring moves mute / rotate / restart / settings / Stop into the bottom
+    // dock, so the streaming bar is identity + status chip + 3 window buttons.
+    let bsize = if wide { 25 } else { 23 };
     let pill_max = if wide {
         220
     } else if streaming {
-        if auto_rotate { 84 } else { 108 }
+        140
     } else if auto_rotate {
         112
     } else {
         142
     };
-    let title_px = if wide { 68 } else { 0 };
-    let left_cluster_px = 20 + 4 + title_px + if wide { 4 } else { 0 } + pill_max;
+    let title_px = if wide {
+        if streaming { 180 } else { 68 }
+    } else if streaming {
+        84
+    } else {
+        0
+    };
+    let left_cluster_px = 20 + 4 + title_px + if title_px > 0 { 4 } else { 0 } + pill_max;
     let rotate_px = if auto_rotate {
         if wide { 64 } else { 58 }
     } else {
         bsize
     };
-    let stop_px = if streaming { if wide { 56 } else { bsize } } else { 0 };
-    let right_btn_count = if streaming { 8 } else { 6 };
-    let fixed_small_count = right_btn_count - 1 - if streaming { 1 } else { 0 };
-    let right_cluster_px =
-        fixed_small_count * bsize + stop_px + rotate_px + (right_btn_count - 1) * 2;
+    let right_cluster_px = if streaming {
+        3 * bsize + 2 * 2
+    } else {
+        // mute, settings, rotate, fullscreen, minimize, close
+        5 * bsize + rotate_px + 5 * 2
+    };
     let total_px = 5 + left_cluster_px + 4 + right_cluster_px + 4;
     let viewport_w = if wide { 706 } else { 346 };
     let spacer_px = (viewport_w - total_px).max(0);
@@ -1753,7 +1756,8 @@ pub fn compute_top_bar_nchittest(
     if client_y < 0 || client_y >= top_bar_px || client_x < 0 {
         return HTCLIENT;
     }
-    let right_buttons_logical = if is_streaming_or_starting { 216.0 } else { 174.0 };
+    // While mirroring only fullscreen / minimize / close sit on the right.
+    let right_buttons_logical = if is_streaming_or_starting { 90.0 } else { 174.0 };
     let right_buttons_px = (right_buttons_logical * s).ceil() as i32;
     if client_x < client_w.saturating_sub(right_buttons_px) {
         HTCAPTION
@@ -10592,11 +10596,12 @@ mod tests {
             }
         }
         assert!(main_src.contains(r#"@image-url("assets/logo.png")"#));
-        // Top Bar geometry budget at 346px portrait: left identity <= 120px, right icons <= 174px idle / <= 216px streaming
+        // Top Bar geometry budget at 346px portrait: left identity <= 120px, right icons <= 174px idle;
+        // while mirroring the right cluster is only the 3 window buttons (<= 90px).
         let idle_spacer = NATIVE_PORTRAIT_WIDTH - 120.0 - 174.0;
-        let stream_spacer = NATIVE_PORTRAIT_WIDTH - 106.0 - 216.0;
+        let stream_drag = NATIVE_PORTRAIT_WIDTH - 90.0;
         assert!(idle_spacer >= 40.0, "idle drag spacer too small: {idle_spacer}");
-        assert!(stream_spacer >= 20.0, "stream drag spacer too small: {stream_spacer}");
+        assert!(stream_drag >= 240.0, "stream drag area too small: {stream_drag}");
     }
 
     #[test]
@@ -10651,10 +10656,15 @@ mod tests {
                 compute_top_bar_nchittest(cw - (10.0 * scale).round() as i32, mid_y, cw, scale, false, false),
                 HTCLIENT
             );
-            // Right-side Rotate/Stop/Mute extra icons when streaming -> MUST stay HTCLIENT!
+            // Window buttons while streaming -> MUST stay HTCLIENT!
             assert_eq!(
-                compute_top_bar_nchittest(cw - (205.0 * scale).round() as i32, mid_y, cw, scale, false, true),
+                compute_top_bar_nchittest(cw - (70.0 * scale).round() as i32, mid_y, cw, scale, false, true),
                 HTCLIENT
+            );
+            // Device name / status chip while streaming -> drag (session controls live in the dock)
+            assert_eq!(
+                compute_top_bar_nchittest(cw - (150.0 * scale).round() as i32, mid_y, cw, scale, false, true),
+                HTCAPTION
             );
             // Below Top Bar -> HTCLIENT
             assert_eq!(
