@@ -326,10 +326,9 @@ component DrawerCard inherits Rectangle {
             padding-right: 4px;
             Text {
                 text: root.title;
-                color: Theme.text-muted;
-                font-size: Theme.text-xs;
+                color: Theme.text-secondary;
+                font-size: Theme.text-sm;
                 font-weight: 600;
-                letter-spacing: 0.6px;
                 wrap: word-wrap;
             }
         }
@@ -1829,11 +1828,10 @@ export component MainWindow inherits Window {
                                         padding-top: 4px;
                                         padding-bottom: 4px;
                                         Text {
-                                            text: "DEVICES";
+                                            text: "Devices";
                                             color: Theme.text-muted;
                                             font-size: Theme.text-xs;
                                             font-weight: 600;
-                                            letter-spacing: 0.6px;
                                         }
                                     }
                                     for dev in root.devices : Rectangle {
@@ -2394,7 +2392,7 @@ export component MainWindow inherits Window {
                                         released => { root.save-trackpad-speed(); }
                                     }
                                     DrawerCard {
-                                        title: "IPHONE BUTTONS";
+                                        title: "iPhone buttons";
                                         dark-mode: root.dark-mode;
                                         HorizontalLayout {
                                             spacing: 2px;
@@ -2407,7 +2405,7 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                     DrawerCard {
-                                        title: "CLIPBOARD";
+                                        title: "Clipboard";
                                         dark-mode: root.dark-mode;
                                         GridLayout {
                                             spacing: 6px;
@@ -2464,7 +2462,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 1: APPEARANCE
                                     DrawerCard {
-                                        title: "APPEARANCE";
+                                        title: "Appearance";
                                         dark-mode: root.dark-mode;
 
                                         Rectangle {
@@ -2496,7 +2494,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 2: DISPLAY RATIO & SIZE
                                     DrawerCard {
-                                        title: "DISPLAY RATIO & SIZE";
+                                        title: "Display ratio & size";
                                         dark-mode: root.dark-mode;
 
                                         Rectangle {
@@ -2619,14 +2617,14 @@ export component MainWindow inherits Window {
                                                 padding: 3px;
                                                 spacing: 3px;
                                                 SegPill {
-                                                    label: "OFF";
+                                                    label: "Off";
                                                     pill-height: 26px;
                                                     active: !root.auto-rotate;
                                                     dark-mode: root.dark-mode;
                                                     clicked => { root.set-auto-rotate(false); }
                                                 }
                                                 SegPill {
-                                                    label: "ON";
+                                                    label: "On";
                                                     pill-height: 26px;
                                                     active: root.auto-rotate;
                                                     dark-mode: root.dark-mode;
@@ -2707,9 +2705,9 @@ export component MainWindow inherits Window {
                                                         icon-color: root.text-muted;
                                                     }
                                                     Text {
-                                                        text: "EDGE CROP (0-24 PX)";
-                                                        color: root.text-muted;
-                                                        font-size: Theme.text-xs;
+                                                        text: "Edge crop (0-24 px)";
+                                                        color: Theme.text-secondary;
+                                                        font-size: Theme.text-sm;
                                                         font-weight: 600;
                                                         horizontal-stretch: 1;
                                                     }
@@ -2784,7 +2782,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 3: AUDIO (IPHONE -> PC)
                                     DrawerCard {
-                                        title: "AUDIO (IPHONE -> PC)";
+                                        title: "Audio from iPhone";
                                         dark-mode: root.dark-mode;
 
                                         Rectangle {
@@ -2981,7 +2979,7 @@ export component MainWindow inherits Window {
                                                 horizontal-stretch: 1;
                                             }
                                             Text {
-                                                text: root.airplay-lip-sync ? "ON" : "OFF";
+                                                text: root.airplay-lip-sync ? "On" : "Off";
                                                 color: root.airplay-lip-sync ? Theme.success : root.text-muted;
                                                 font-size: Theme.text-xs;
                                                 font-weight: 600;
@@ -2996,7 +2994,7 @@ export component MainWindow inherits Window {
                                                 padding: 2px;
                                                 spacing: 2px;
                                                 SegPill {
-                                                    label: "OFF";
+                                                    label: "Off";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: !root.airplay-lip-sync;
@@ -3004,7 +3002,7 @@ export component MainWindow inherits Window {
                                                     clicked => { root.set-airplay-lip-sync(false); }
                                                 }
                                                 SegPill {
-                                                    label: "ON";
+                                                    label: "On";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: root.airplay-lip-sync;
@@ -3051,7 +3049,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 4: TRACKPAD GESTURE SPEED
                                     DrawerCard {
-                                        title: "TRACKPAD GESTURE SPEED";
+                                        title: "Trackpad gesture speed";
                                         dark-mode: root.dark-mode;
 
                                         Rectangle {
@@ -3111,7 +3109,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 5: KEYBOARD & SHORTCUTS (shortcut chips + URL bridge)
                                     DrawerCard {
-                                        title: "KEYBOARD & SHORTCUTS";
+                                        title: "Keyboard & shortcuts";
                                         dark-mode: root.dark-mode;
 
                                         HorizontalLayout {
@@ -3143,7 +3141,7 @@ export component MainWindow inherits Window {
                                                 padding: 2px;
                                                 spacing: 2px;
                                                 SegPill {
-                                                    label: "ON";
+                                                    label: "On";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: root.cross-platform-shortcuts;
@@ -3151,7 +3149,7 @@ export component MainWindow inherits Window {
                                                     clicked => { root.set-cross-platform-shortcuts(true); }
                                                 }
                                                 SegPill {
-                                                    label: "OFF";
+                                                    label: "Off";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: !root.cross-platform-shortcuts;
@@ -3190,7 +3188,7 @@ export component MainWindow inherits Window {
                                                 padding: 2px;
                                                 spacing: 2px;
                                                 SegPill {
-                                                    label: "ON";
+                                                    label: "On";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: root.paste-pc-clipboard;
@@ -3198,7 +3196,7 @@ export component MainWindow inherits Window {
                                                     clicked => { root.set-paste-pc-clipboard(true); }
                                                 }
                                                 SegPill {
-                                                    label: "OFF";
+                                                    label: "Off";
                                                     font-px: 10.5px;
                                                     pill-height: 26px;
                                                     active: !root.paste-pc-clipboard;
@@ -3425,7 +3423,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 6: IPHONE SCREEN & STEALTH MODE
                                     DrawerCard {
-                                        title: "IPHONE SCREEN & STEALTH CONTROL";
+                                        title: "iPhone screen & stealth";
                                         dark-mode: root.dark-mode;
 
                                         HorizontalLayout {
@@ -3466,7 +3464,7 @@ export component MainWindow inherits Window {
                                                 horizontal-stretch: 1;
                                             }
                                             Text {
-                                                text: root.stealth-active ? "ON" : "OFF";
+                                                text: root.stealth-active ? "On" : "Off";
                                                 color: root.stealth-active ? Theme.success : root.text-muted;
                                                 font-size: Theme.text-xs;
                                                 font-weight: 600;
@@ -3475,8 +3473,8 @@ export component MainWindow inherits Window {
 
                                         ActionBtn {
                                             label: root.stealth-active
-                                                ? "Stealth Dim Mode: ON"
-                                                : "Stealth Dim Mode: OFF";
+                                                ? "Stealth dim: On"
+                                                : "Stealth dim: Off";
                                             icon-name: "moon";
                                             active: root.stealth-active;
                                             fb-state: root.fb-stealth-state;
@@ -3615,7 +3613,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 7: CONNECTION & MIRRORING
                                     DrawerCard {
-                                        title: "CONNECTION & MIRRORING CONTROL";
+                                        title: "Connection & mirroring";
                                         dark-mode: root.dark-mode;
 
                                         Rectangle {
@@ -3724,9 +3722,9 @@ export component MainWindow inherits Window {
                                         }
 
                                         Text {
-                                            text: "5-POINT DIAGNOSTICS";
-                                            color: root.text-muted;
-                                            font-size: Theme.text-xs;
+                                            text: "5-point diagnostics";
+                                            color: Theme.text-secondary;
+                                            font-size: Theme.text-sm;
                                             font-weight: 600;
                                         }
 
@@ -3818,9 +3816,9 @@ export component MainWindow inherits Window {
                                         }
 
                                         Text {
-                                            text: "HARDWARE KEYS";
-                                            color: root.text-muted;
-                                            font-size: Theme.text-xs;
+                                            text: "Hardware keys";
+                                            color: Theme.text-secondary;
+                                            font-size: Theme.text-sm;
                                             font-weight: 600;
                                         }
 
@@ -3881,7 +3879,7 @@ export component MainWindow inherits Window {
 
                                     // CARD 8: SOFTWARE UPDATES
                                     DrawerCard {
-                                        title: "SOFTWARE UPDATES";
+                                        title: "Software updates";
                                         dark-mode: root.dark-mode;
 
                                         DrawerAccordion {
