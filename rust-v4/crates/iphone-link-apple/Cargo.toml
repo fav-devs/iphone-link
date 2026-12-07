@@ -20,6 +20,7 @@ idevice = { version = "=0.1.68", path = "../../third_party/idevice", default-fea
     "notification_proxy",
     "house_arrest",
     "installation_proxy",
+    "pair",
 ] }
 iphone-link-audio = { path = "../iphone-link-audio" }
 iphone-link-video = { path = "../iphone-link-video" }

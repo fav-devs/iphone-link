@@ -4253,6 +4253,35 @@ async fn run_physical_usb_display_async_ex(
     let addr = UsbmuxdAddr::from_env_var().unwrap_or_default();
     let provider = dev.to_provider(addr, "iphone-link");
 
+    // Get (or create) the pair record first, with its own long wait: when no
+    // record exists the iPhone shows "Trust This Computer?" and pairing waits
+    // for the tap, which would not fit in the tunnel's 10 s timeout below.
+    {
+        use idevice::provider::IdeviceProvider as _;
+        if !gate_only {
+            crate::mirror::update_stage_status(
+                session_gen,
+                2,
+                "Pairing",
+                "If your iPhone asks \"Trust This Computer?\", unlock it and tap Trust.",
+            );
+        }
+        match tokio::time::timeout(Duration::from_secs(120), provider.get_pairing_file()).await {
+            Ok(Ok(_)) => crate::diag_log::record("usb_tunnel", "pair record ready"),
+            Ok(Err(e)) => {
+                let es = format!("{e}");
+                crate::diag_log::record("usb_tunnel", &format!("pair record error: {es}"));
+                return Err(format!(
+                    "Could not pair with the iPhone: {es}. Unlock the iPhone, tap Trust when asked, then try again."
+                ));
+            }
+            Err(_) => {
+                crate::diag_log::record("usb_tunnel", "pairing timed out (>120s)");
+                return Err("Pairing timed out. Unlock the iPhone, tap Trust when asked, then try again.".to_string());
+            }
+        }
+    }
+
     if !gate_only {
         crate::diag_log::record("usb_tunnel", "CoreDeviceProxy connecting...");
         crate::mirror::update_stage_status(

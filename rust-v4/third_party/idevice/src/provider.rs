@@ -160,22 +160,50 @@ impl IdeviceProvider for UsbmuxdProvider {
         let addr = self.addr.clone();
         let tag = self.tag;
         let udid = self.udid.clone();
+        let device_id = self.device_id;
 
         Box::pin(async move {
+            // iphone-link: look in several places, then pair if allowed.
+            let mut reasons = Vec::new();
             let from_mux = async {
                 let mut usbmuxd = addr.connect(tag).await?;
                 usbmuxd.get_pair_record(&udid).await
             }
             .await;
             match from_mux {
-                Ok(pf) => Ok(pf),
-                // iphone-link: fall back to the record file in the system
-                // lockdown folder (where Apple's Windows service stores it).
-                Err(e) => match lockdown_pair_record_path(&udid) {
-                    Some(path) => PairingFile::read_from_file(&path).map_err(|_| e),
-                    None => Err(e),
-                },
+                Ok(pf) => return Ok(pf),
+                Err(e) => reasons.push(format!("usbmuxd: {e}")),
             }
+            for path in [app_pair_record_path(&udid), lockdown_pair_record_path(&udid)]
+                .into_iter()
+                .flatten()
+            {
+                match std::fs::read(&path) {
+                    Ok(bytes) => match PairingFile::from_bytes(&bytes) {
+                        Ok(pf) => return Ok(pf),
+                        Err(e) => reasons.push(format!("{}: {e}", path.display())),
+                    },
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => reasons.push(format!("{}: {e}", path.display())),
+                }
+            }
+            if pair_record_dir().is_some() {
+                let provider = UsbmuxdProvider {
+                    addr: addr.clone(),
+                    tag,
+                    udid: udid.clone(),
+                    device_id,
+                    label: "iphone-link-pair".into(),
+                };
+                match pair_and_save(&provider, &addr, tag).await {
+                    Ok(pf) => return Ok(pf),
+                    Err(e) => reasons.push(format!("pairing: {e}")),
+                }
+            }
+            Err(IdeviceError::UnexpectedResponse(format!(
+                "no pair record for this iPhone ({})",
+                reasons.join("; ")
+            )))
         })
     }
 }
@@ -210,5 +238,73 @@ fn lockdown_pair_record_path(udid: &str) -> Option<std::path::PathBuf> {
     #[cfg(not(any(windows, target_os = "macos")))]
     let dir = std::path::PathBuf::from("/var/lib/lockdown");
     let path = dir.join(format!("{udid}.plist"));
-    path.is_file().then_some(path)
+    Some(path)
+}
+
+// iphone-link: app-owned pair records. When the app sets a directory, records
+// it creates by pairing are stored there as `<udid>.plist`.
+#[cfg(feature = "usbmuxd")]
+static PAIR_RECORD_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Sets the directory for app-owned pair records and enables pairing with the
+/// device (the user taps Trust) when no other record is available.
+#[cfg(feature = "usbmuxd")]
+pub fn set_pair_record_dir(dir: impl Into<std::path::PathBuf>) {
+    let _ = PAIR_RECORD_DIR.set(dir.into());
+}
+
+#[cfg(feature = "usbmuxd")]
+fn pair_record_dir() -> Option<&'static std::path::PathBuf> {
+    PAIR_RECORD_DIR.get()
+}
+
+#[cfg(feature = "usbmuxd")]
+fn app_pair_record_path(udid: &str) -> Option<std::path::PathBuf> {
+    let udid = udid.trim();
+    if udid.is_empty() || udid.contains(['/', '\\', '.']) {
+        return None;
+    }
+    pair_record_dir().map(|d| d.join(format!("{udid}.plist")))
+}
+
+/// Pairs with the device over lockdown (the device shows "Trust This
+/// Computer?") and saves the record in the app's pair record directory.
+#[cfg(all(feature = "usbmuxd", feature = "pair"))]
+async fn pair_and_save(
+    provider: &UsbmuxdProvider,
+    addr: &UsbmuxdAddr,
+    tag: u32,
+) -> Result<PairingFile, IdeviceError> {
+    use crate::IdeviceService as _;
+    let path = app_pair_record_path(&provider.udid)
+        .ok_or_else(|| IdeviceError::UnexpectedResponse("no pair record directory".into()))?;
+    let system_buid = match addr.connect(tag).await {
+        Ok(mut mux) => mux.get_buid().await.ok(),
+        Err(_) => None,
+    }
+    .unwrap_or_else(|| uuid::Uuid::new_v4().to_string().to_uppercase());
+    let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
+    let host_name = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "iPhone Link".into());
+    let mut lockdown = crate::lockdown::LockdownClient::connect(provider).await?;
+    let mut pf = lockdown.pair(host_id, system_buid, Some(&host_name)).await?;
+    pf.udid = Some(provider.udid.clone());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let bytes = pf.clone().serialize()?;
+    let tmp = path.with_extension("plist.part");
+    std::fs::write(&tmp, &bytes)?;
+    std::fs::rename(&tmp, &path)?;
+    Ok(pf)
+}
+
+#[cfg(all(feature = "usbmuxd", not(feature = "pair")))]
+async fn pair_and_save(
+    _provider: &UsbmuxdProvider,
+    _addr: &UsbmuxdAddr,
+    _tag: u32,
+) -> Result<PairingFile, IdeviceError> {
+    Err(IdeviceError::UnexpectedResponse("pairing support not built in".into()))
 }

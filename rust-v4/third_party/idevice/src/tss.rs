@@ -16,6 +16,9 @@ const TSS_CLIENT_VERSION_STRING: &str = "libauthinstall-1033.0.2";
 /// Apple's TSS endpoint URL
 const TSS_CONTROLLER_ACTION_URL: &str = "http://gs.apple.com/TSS/controller?action=2";
 
+// iphone-link: HTTPS form of the TSS endpoint, used as a fallback.
+const TSS_CONTROLLER_ACTION_URL_HTTPS: &str = "https://gs.apple.com/TSS/controller?action=2";
+
 // iphone-link: environment variable that overrides the TSS URL (used by tests).
 pub const ENV_TSS_URL: &str = "IPHONE_LINK_TSS_URL";
 
@@ -83,15 +86,50 @@ impl TSSRequest {
             "Sending TSS request: {}",
             crate::pretty_print_dictionary(&self.inner)
         );
-        // The TSS controller is plain HTTP, so no TLS/crypto provider is needed.
-        let res = crate::http::HttpRequest::post(tss_url())
-            .header("Cache-Control", "no-cache")
-            .header("Content-type", "text/xml; charset=\"utf-8\"")
-            .header("User-Agent", "InetURL/1.0")
-            .body(plist_to_xml_bytes(&self.inner))
-            .send()
-            .await?
-            .text();
+        // iphone-link: each attempt has its own timeout, and the second attempt
+        // uses HTTPS in case plain HTTP is intercepted or stalls on the way.
+        let body = plist_to_xml_bytes(&self.inner);
+        let primary = tss_url();
+        let urls = if std::env::var(ENV_TSS_URL).is_ok() {
+            vec![primary.clone()]
+        } else {
+            vec![primary.clone(), TSS_CONTROLLER_ACTION_URL_HTTPS.to_string(), primary]
+        };
+        let mut last_err = None;
+        let mut res = None;
+        for (i, url) in urls.iter().enumerate() {
+            crate::http::trace(&format!("TSS attempt {} of {}: {url}", i + 1, urls.len()));
+            let req = crate::http::HttpRequest::post(url.clone())
+                .header("Cache-Control", "no-cache")
+                .header("Content-type", "text/xml; charset=\"utf-8\"")
+                .header("User-Agent", "InetURL/1.0")
+                .body(body.clone())
+                .send();
+            match crate::time::timeout(std::time::Duration::from_secs(12), req).await {
+                Ok(Ok(r)) => {
+                    res = Some(r.text());
+                    break;
+                }
+                Ok(Err(e)) => {
+                    crate::http::trace(&format!("TSS attempt {} failed: {e}", i + 1));
+                    last_err = Some(e);
+                }
+                Err(_) => {
+                    crate::http::trace(&format!("TSS attempt {} timed out (>12s)", i + 1));
+                    last_err = Some(IdeviceError::Http(
+                        "Apple's signing server (gs.apple.com) did not answer in time".into(),
+                    ));
+                }
+            }
+        }
+        let res = match res {
+            Some(r) => r,
+            None => {
+                return Err(last_err.unwrap_or_else(|| {
+                    IdeviceError::Http("TSS request failed".into())
+                }))
+            }
+        };
 
         debug!("Apple responded with {res}");
         let trimmed = res.trim_start_matches("STATUS=0&");

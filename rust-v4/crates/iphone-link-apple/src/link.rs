@@ -92,6 +92,10 @@ static TOKIO_RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 
 pub fn runtime() -> &'static tokio::runtime::Runtime {
     TOKIO_RT.get_or_init(|| {
+        // Pair records this app creates (after the user taps Trust) live here.
+        idevice::provider::set_pair_record_dir(crate::compat::app_pair_record_dir());
+        // Each HTTP milestone (DNS, connect, response) goes to the diagnostic log.
+        idevice::http::set_trace_hook(|m| crate::diag_log::record("http", m));
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("iphone-link-apple")

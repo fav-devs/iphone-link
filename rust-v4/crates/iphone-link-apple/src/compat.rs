@@ -36,11 +36,20 @@ pub fn lockdown_dir() -> std::path::PathBuf {
     }
 }
 
-/// Loads the pair record for `udid` from the system lockdown folder.
+/// Folder for pair records this app creates by pairing with an iPhone.
+pub fn app_pair_record_dir() -> std::path::PathBuf {
+    crate::app_paths::resolve_app_data_dir().join("pair_records")
+}
+
+/// Loads the pair record for `udid` from the app's own records, then from the
+/// system lockdown folder.
 pub fn load_lockdown_pairing(udid: &str) -> Option<PairingFile> {
     let udid = udid.trim();
     if udid.is_empty() || udid.contains(['/', '\\', '.']) {
         return None;
     }
-    PairingFile::read_from_file(lockdown_dir().join(format!("{udid}.plist"))).ok()
+    let name = format!("{udid}.plist");
+    PairingFile::read_from_file(app_pair_record_dir().join(&name))
+        .or_else(|_| PairingFile::read_from_file(lockdown_dir().join(&name)))
+        .ok()
 }

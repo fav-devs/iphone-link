@@ -238,7 +238,47 @@ async fn send_once(
     let parsed = parse_url(url)?;
     debug!("{} {} ({} body bytes)", method.as_str(), url, body.len());
 
-    let tcp = tokio::net::TcpStream::connect((parsed.host.as_str(), parsed.port)).await?;
+    // iphone-link: connect address by address, IPv4 first, with a per-address
+    // timeout, so a broken IPv6 route cannot stall the request for minutes.
+    trace(&format!("resolving {}", parsed.host));
+    let mut addrs: Vec<std::net::SocketAddr> =
+        tokio::net::lookup_host((parsed.host.as_str(), parsed.port)).await?.collect();
+    addrs.sort_by_key(|a| a.is_ipv6());
+    trace(&format!("resolved {} address(es)", addrs.len()));
+    let mut tcp = None;
+    let mut last_err: Option<IdeviceError> = None;
+    for addr in &addrs {
+        let started = std::time::Instant::now();
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(6),
+            tokio::net::TcpStream::connect(addr),
+        )
+        .await
+        {
+            Ok(Ok(s)) => {
+                let fam = if addr.is_ipv6() { "IPv6" } else { "IPv4" };
+                trace(&format!("connected over {fam} in {} ms", started.elapsed().as_millis()));
+                tcp = Some(s);
+                break;
+            }
+            Ok(Err(e)) => {
+                trace(&format!("connect failed: {e}"));
+                last_err = Some(e.into());
+            }
+            Err(_) => {
+                trace("connect timed out (>6s)");
+                last_err = Some(IdeviceError::Http("connect timed out".into()));
+            }
+        }
+    }
+    let tcp = match tcp {
+        Some(t) => t,
+        None => {
+            return Err(last_err.unwrap_or_else(|| {
+                IdeviceError::Http(format!("no address found for {}", parsed.host))
+            }))
+        }
+    };
     let mut stream: Box<dyn ReadWrite> = if parsed.https {
         tls_connect(tcp, &parsed.host).await?
     } else {
@@ -269,8 +309,29 @@ async fn send_once(
 
     stream.write_all(&req).await?;
     stream.flush().await?;
+    trace("request sent, waiting for response");
 
-    read_response(&mut stream).await
+    let resp = read_response(&mut stream).await;
+    match &resp {
+        Ok(r) => trace(&format!("HTTP {} ({} body bytes)", r.status, r.body.len())),
+        Err(e) => trace(&format!("response error: {e}")),
+    }
+    resp
+}
+
+// iphone-link: optional hook that receives one line per request milestone, so
+// the app can show where an HTTP request (such as the TSS request) stalls.
+static TRACE_HOOK: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+
+/// Installs a hook that receives a short line for each request milestone.
+pub fn set_trace_hook(hook: fn(&str)) {
+    let _ = TRACE_HOOK.set(hook);
+}
+
+pub(crate) fn trace(msg: &str) {
+    if let Some(hook) = TRACE_HOOK.get() {
+        hook(msg);
+    }
 }
 
 fn push_header(buf: &mut Vec<u8>, name: &str, value: &str) {
@@ -308,10 +369,16 @@ async fn read_response(stream: &mut Box<dyn ReadWrite>) -> Result<HttpResponse, 
         .and_then(|(_, v)| v.trim().parse::<usize>().ok());
 
     let body = if chunked {
-        // Connection: close means the peer closes after the final chunk, so read
-        // to end-of-stream and decode the complete chunked body.
-        while read_more(stream, &mut buf).await? {}
-        decode_chunked(&buf[body_start..])?
+        // iphone-link: stop at the last chunk instead of waiting for the peer
+        // to close; some servers and proxies keep the connection open.
+        loop {
+            if let Ok(body) = decode_chunked(&buf[body_start..]) {
+                break body;
+            }
+            if !read_more(stream, &mut buf).await? {
+                break decode_chunked(&buf[body_start..])?;
+            }
+        }
     } else if let Some(len) = content_length {
         while buf.len() < body_start + len {
             if !read_more(stream, &mut buf).await? {
@@ -532,5 +599,36 @@ mod tests {
     fn decodes_chunked_with_extension() {
         let body = b"3;name=value\r\nabc\r\n0\r\n\r\n";
         assert_eq!(decode_chunked(body).unwrap(), b"abc");
+    }
+}
+
+// iphone-link: a chunked response must finish without the peer closing.
+#[cfg(test)]
+mod keep_alive_tests {
+    #[tokio::test]
+    async fn chunked_response_completes_while_connection_stays_open() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf).await.unwrap();
+            s.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
+                .await
+                .unwrap();
+            // Keep the connection open well past the client timeout.
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        });
+        let res = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            super::HttpRequest::post(format!("http://127.0.0.1:{port}/x")).body(b"a".to_vec()).send(),
+        )
+        .await
+        .expect("request must not wait for the connection to close")
+        .unwrap();
+        assert_eq!(res.status, 200);
+        assert_eq!(res.body, b"hello");
+        server.abort();
     }
 }
