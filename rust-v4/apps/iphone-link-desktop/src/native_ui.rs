@@ -102,6 +102,65 @@ fn sync_immersive_chrome_hidden(hidden: bool) -> bool {
     IMMERSIVE_CHROME_HIDDEN.swap(hidden, Ordering::SeqCst) != hidden
 }
 
+// Zoom to fill (optional): in landscape the video covers the whole stage and the
+// renderer crops what overflows, which removes the black side bars a 16:9 video has
+// inside the iPhone's wider frame. Touches are remapped through the same crop.
+
+/// `true` while the setting is on and a session is streaming or starting. Each helper
+/// applies it only in landscape, so an orientation flip needs no extra sync.
+static ZOOM_FILL_ON: AtomicBool = AtomicBool::new(false);
+/// Fraction of the picture cut from each side (x and y) x 1_000_000, refreshed with the
+/// video rect, for the pointer hooks.
+static ZOOM_CUT_X_MICRO: AtomicU32 = AtomicU32::new(0);
+static ZOOM_CUT_Y_MICRO: AtomicU32 = AtomicU32::new(0);
+/// Landscape stage height while zooming: 16:9 of the 840 px landscape width (473 px).
+pub const NATIVE_ZOOM_FILL_STAGE_H: f32 = NATIVE_LANDSCAPE_WIDTH * 9.0 / 16.0;
+
+pub fn zoom_fill_on() -> bool {
+    ZOOM_FILL_ON.load(Ordering::Relaxed)
+}
+
+/// Stores the wanted zoom state; returns `true` when it changed.
+fn sync_zoom_fill_on(on: bool) -> bool {
+    ZOOM_FILL_ON.swap(on, Ordering::SeqCst) != on
+}
+
+/// Fraction `(x, y)` of the picture cut from each side when a `pic_w x pic_h` picture
+/// (as displayed, after rotation) covers a `rect_w x rect_h` rect, centred.
+pub fn zoom_cover_cut(rect_w: u32, rect_h: u32, pic_w: f64, pic_h: f64) -> (f64, f64) {
+    if rect_w == 0 || rect_h == 0 || pic_w <= 0.0 || pic_h <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let s = (rect_w as f64 / pic_w).max(rect_h as f64 / pic_h);
+    let dw = pic_w * s;
+    let dh = pic_h * s;
+    (
+        ((dw - rect_w as f64) / 2.0 / dw).clamp(0.0, 0.45),
+        ((dh - rect_h as f64) / 2.0 / dh).clamp(0.0, 0.45),
+    )
+}
+
+fn zoom_cut_now() -> (f64, f64) {
+    (
+        ZOOM_CUT_X_MICRO.load(Ordering::Relaxed) as f64 / 1_000_000.0,
+        ZOOM_CUT_Y_MICRO.load(Ordering::Relaxed) as f64 / 1_000_000.0,
+    )
+}
+
+fn store_zoom_cut(cut: (f64, f64)) {
+    ZOOM_CUT_X_MICRO.store((cut.0 * 1_000_000.0).round() as u32, Ordering::Relaxed);
+    ZOOM_CUT_Y_MICRO.store((cut.1 * 1_000_000.0).round() as u32, Ordering::Relaxed);
+}
+
+/// Fit mode the renderer should use: zoom to fill covers (`EdgeToEdge`) in landscape.
+fn effective_pipeline_fit(ui_fit_key: &str, zoom_in_landscape: bool) -> FitMode {
+    if zoom_in_landscape {
+        FitMode::EdgeToEdge
+    } else {
+        fit_mode_to_enum(ui_fit_key)
+    }
+}
+
 /// Logical `(top, bottom)` insets the bars take from the stage.
 pub fn chrome_insets_logical(chrome_hidden: bool) -> (f32, f32) {
     if chrome_hidden {
@@ -692,11 +751,12 @@ pub fn compute_native_window_target_logical_size_for_profile(
     is_landscape: bool,
     device_profile: &str,
 ) -> (f32, f32) {
-    compute_native_window_target_logical_size_with_chrome(
+    compute_native_window_target_logical_size_full(
         drawer_open,
         is_landscape,
         device_profile,
         immersive_chrome_hidden(),
+        zoom_fill_on(),
     )
 }
 
@@ -708,6 +768,24 @@ pub fn compute_native_window_target_logical_size_with_chrome(
     is_landscape: bool,
     device_profile: &str,
     chrome_hidden: bool,
+) -> (f32, f32) {
+    compute_native_window_target_logical_size_full(
+        drawer_open,
+        is_landscape,
+        device_profile,
+        chrome_hidden,
+        false,
+    )
+}
+
+/// Same as [`compute_native_window_target_logical_size_with_chrome`]; with zoom to fill
+/// on, the landscape stage becomes 16:9 so a full-screen video fills it exactly.
+pub fn compute_native_window_target_logical_size_full(
+    drawer_open: bool,
+    is_landscape: bool,
+    device_profile: &str,
+    chrome_hidden: bool,
+    zoom_fill: bool,
 ) -> (f32, f32) {
     let base_w = if is_landscape {
         NATIVE_LANDSCAPE_WIDTH
@@ -721,7 +799,10 @@ pub fn compute_native_window_target_logical_size_with_chrome(
     } else {
         NATIVE_PORTRAIT_HEIGHT
     };
-    let base_h = if chrome_hidden {
+    let (top_l, nav_l) = chrome_insets_logical(chrome_hidden);
+    let base_h = if is_landscape && zoom_fill {
+        NATIVE_ZOOM_FILL_STAGE_H.round() + top_l + nav_l
+    } else if chrome_hidden {
         base_h - NATIVE_TOP_BAR_HEIGHT - NATIVE_QUICK_NAV_HEIGHT
     } else {
         base_h
@@ -959,7 +1040,7 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
     is_airplay_mode: bool,
 ) -> ActiveVideoPhysicalRect {
     let (top_l, nav_l) = chrome_insets_logical(immersive_chrome_hidden());
-    compute_active_video_physical_rect_with_insets(
+    compute_active_video_physical_rect_with_insets_and_zoom(
         client_w,
         client_h,
         scale_factor,
@@ -973,6 +1054,7 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
         is_airplay_mode,
         top_l,
         nav_l,
+        zoom_fill_on(),
     )
 }
 
@@ -993,6 +1075,43 @@ pub fn compute_active_video_physical_rect_with_insets(
     is_airplay_mode: bool,
     top_inset_logical: f32,
     bottom_inset_logical: f32,
+) -> ActiveVideoPhysicalRect {
+    compute_active_video_physical_rect_with_insets_and_zoom(
+        client_w,
+        client_h,
+        scale_factor,
+        drawer_w_logical,
+        is_fullscreen,
+        is_landscape,
+        video_src_w,
+        video_src_h,
+        rotation_deg,
+        fit_mode,
+        is_airplay_mode,
+        top_inset_logical,
+        bottom_inset_logical,
+        false,
+    )
+}
+
+/// Core of the active-rect helpers. With `zoom_fill` in landscape (and a landscape
+/// picture) the rect is the whole stage; the renderer covers it and crops the overflow.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_active_video_physical_rect_with_insets_and_zoom(
+    client_w: u32,
+    client_h: u32,
+    scale_factor: f32,
+    drawer_w_logical: f32,
+    is_fullscreen: bool,
+    is_landscape: bool,
+    video_src_w: u32,
+    video_src_h: u32,
+    rotation_deg: u16,
+    fit_mode: FitMode,
+    is_airplay_mode: bool,
+    top_inset_logical: f32,
+    bottom_inset_logical: f32,
+    zoom_fill: bool,
 ) -> ActiveVideoPhysicalRect {
     let scale = if scale_factor.is_finite() && scale_factor > 0.25 {
         scale_factor
@@ -1054,7 +1173,11 @@ pub fn compute_active_video_physical_rect_with_insets(
             || airplay_landscape_autofit_fill
             || ((target_aspect - stage_aspect).abs() / stage_aspect) < 0.04);
 
-    let (vx, vy, vw, vh) = if is_fullscreen && !is_landscape {
+    let zoom_cover = zoom_fill && is_landscape && eff_w > eff_h && !orientation_mismatched;
+
+    let (vx, vy, vw, vh) = if zoom_cover {
+        (0, stage_y, stage_w, stage_h)
+    } else if is_fullscreen && !is_landscape {
         // Stage 276 (Pillar 3): Portrait Full Screen ALWAYS fills full stage height cleanly (with
         // zero bottom gap and zero leftward shift even on repeat toggles or Drawer open/close).
         let port_w = eff_w.min(eff_h).max(1.0);
@@ -1211,6 +1334,28 @@ pub fn map_client_px_to_ios_hid_from_rect_with_crop(
     active_dims: (u32, u32),
     crop: (u32, u32, u32, u32),
 ) -> Option<(u16, u16)> {
+    map_client_px_to_ios_hid_from_rect_with_crop_and_zoom(
+        client_x,
+        client_y,
+        rect,
+        rotation_deg,
+        active_dims,
+        crop,
+        zoom_cut_now(),
+    )
+}
+
+/// [`map_client_px_to_ios_hid_from_rect_with_crop`] with the zoom-to-fill cut explicit:
+/// `zoom_cut` is the fraction of the displayed picture hidden on each side `(x, y)`.
+pub fn map_client_px_to_ios_hid_from_rect_with_crop_and_zoom(
+    client_x: i32,
+    client_y: i32,
+    rect: ActiveVideoPhysicalRect,
+    rotation_deg: u16,
+    active_dims: (u32, u32),
+    crop: (u32, u32, u32, u32),
+    zoom_cut: (f64, f64),
+) -> Option<(u16, u16)> {
     let w = rect.width as i32;
     let h = rect.height as i32;
     if w <= 0
@@ -1224,6 +1369,9 @@ pub fn map_client_px_to_ios_hid_from_rect_with_crop(
     }
     let nx = ((client_x - rect.x) as f64) / (w as f64);
     let ny = ((client_y - rect.y) as f64) / (h as f64);
+    let (zx, zy) = (zoom_cut.0.clamp(0.0, 0.45), zoom_cut.1.clamp(0.0, 0.45));
+    let nx = zx + nx * (1.0 - 2.0 * zx);
+    let ny = zy + ny * (1.0 - 2.0 * zy);
     let crop_clamped = (
         crop.0.min(24),
         crop.1.min(24),
@@ -3400,6 +3548,26 @@ fn sync_dcomp_video_layout(
     if let Ok(mut g) = active_rect_shared.lock() {
         *g = rect;
     }
+    // Zoom to fill: the renderer covers the rect; record the share it crops per side so
+    // touches land where the picture is shown.
+    let zoom_cut = if zoom_fill_on() && is_landscape && tel.width > 0 && tel.height > 0 {
+        let (tw, th) = (tel.width as f64, tel.height as f64);
+        let (pw, ph) = if mirror::is_airplay_active() {
+            (tw.max(th), tw.min(th))
+        } else if rot_deg % 180 == 90 {
+            (th, tw)
+        } else {
+            (tw, th)
+        };
+        if pw > ph {
+            zoom_cover_cut(rect.width, rect.height, pw, ph)
+        } else {
+            (0.0, 0.0)
+        }
+    } else {
+        (0.0, 0.0)
+    };
+    store_zoom_cut(zoom_cut);
 
     ui.set_video_hole_x((rect.x as f32) / scale);
     ui.set_video_hole_y((rect.y as f32) / scale);
@@ -3819,6 +3987,24 @@ pub fn run_native_ui(
     ui.on_immersive_capsules_changed(|shown| {
         IMMERSIVE_CAPSULES_VISIBLE.store(shown, Ordering::SeqCst);
     });
+    ui.set_zoom_to_fill(state.lock().map(|s| s.zoom_to_fill).unwrap_or(false));
+    {
+        let ui_weak = ui.as_weak();
+        let st_c = state.clone();
+        let wd_c = web_dir.clone();
+        ui.on_set_zoom_to_fill(move |enabled| {
+            if let Some(u) = ui_weak.upgrade() {
+                u.set_zoom_to_fill(enabled);
+            }
+            record_ui_action("set_zoom_to_fill", &format!("enabled={enabled}"), None);
+            let body = format!(r#"{{"zoomToFill":{enabled}}}"#);
+            let st_t = st_c.clone();
+            let wd_t = wd_c.clone();
+            std::thread::spawn(move || {
+                let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/settings", &body);
+            });
+        });
+    }
     {
         let ui_weak = ui.as_weak();
         let st_c = state.clone();
@@ -5878,8 +6064,10 @@ pub fn run_native_ui(
         let rect_sh = active_rect_shared.clone();
         ui.on_set_fit_mode(move |mode_ss| {
             let ui_key = fit_mode_to_ui_key(mode_ss.as_str());
+            let zoom_land =
+                zoom_fill_on() && ui_weak.upgrade().map(|u| u.get_is_landscape()).unwrap_or(false);
             if let Some(ref p) = *pipe_rc.borrow() {
-                p.set_fit_mode(fit_mode_to_enum(ui_key));
+                p.set_fit_mode(effective_pipeline_fit(ui_key, zoom_land));
             }
             if let Some(u) = ui_weak.upgrade() {
                 u.set_fit_mode(SharedString::from(ui_key));
@@ -7460,6 +7648,7 @@ pub fn run_native_ui(
         let router_c = input_router.clone();
         let airplay_auto_land_rc = Rc::new(Cell::new(false));
         let last_pipe_policy = Rc::new(Cell::new((false, false)));
+        let last_pipe_zoom_rc = Rc::new(Cell::new(false));
         let ap_manual_rc = airplay_manual_landscape_rc.clone();
         let r_anim_t = reveal_anim_timer.clone();
         let r_anim_s = reveal_anim_state.clone();
@@ -7835,10 +8024,12 @@ pub fn run_native_ui(
             // Immersive mirroring: hide the bars while streaming and shrink the window by
             // their height so the video still fills it; restore both when streaming stops.
             let chrome_changed = sync_immersive_chrome_hidden(stream_or_start && u.get_immersive());
-            if chrome_changed {
-                if !immersive_chrome_hidden() {
-                    IMMERSIVE_CAPSULES_VISIBLE.store(false, Ordering::SeqCst);
-                }
+            if chrome_changed && !immersive_chrome_hidden() {
+                IMMERSIVE_CAPSULES_VISIBLE.store(false, Ordering::SeqCst);
+            }
+            // Zoom to fill: the landscape window snaps to 16:9 while it is on.
+            let zoom_changed = sync_zoom_fill_on(stream_or_start && u.get_zoom_to_fill());
+            if chrome_changed || (zoom_changed && u.get_is_landscape()) {
                 if hwnd != 0 && !u.get_is_fullscreen() {
                     let (lw, lh) = compute_native_window_target_logical_size_for_profile(
                         u.get_drawer_open(),
@@ -8226,10 +8417,17 @@ pub fn run_native_ui(
                     p.set_window_landscape(want_policy.1);
                     last_pipe_policy.set(want_policy);
                 }
+                let want_zoom = zoom_fill_on() && u.get_is_landscape();
+                let zoom_layout_changed = last_pipe_zoom_rc.get() != want_zoom;
+                if zoom_layout_changed {
+                    p.set_fit_mode(effective_pipeline_fit(u.get_fit_mode().as_str(), want_zoom));
+                    last_pipe_zoom_rc.set(want_zoom);
+                }
                 let cur_dims = (tel.width, tel.height);
                 if just_revealed
                     || airplay_oriented
                     || chrome_changed
+                    || zoom_layout_changed
                     || show_video != u.get_video_layer_active()
                     || (show_video && cur_dims != synced_dims_c.get())
                 {
@@ -10714,6 +10912,95 @@ pub fn run_native_ui_selftest() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_zoom_to_fill_window_rect_cut_and_touch_mapping() {
+        // Landscape window snaps to a 16:9 stage (840 x 473) with or without the bars;
+        // portrait is untouched.
+        assert_eq!(
+            compute_native_window_target_logical_size_full(false, true, "auto", false, true),
+            (840.0, 473.0 + 82.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_full(false, true, "auto", true, true),
+            (840.0, 473.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_full(true, true, "auto", true, true),
+            (1200.0, 473.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_full(false, false, "iphone", false, true),
+            (346.0, 832.0)
+        );
+        assert_eq!(
+            compute_native_window_target_logical_size_full(false, true, "auto", false, false),
+            compute_native_window_target_logical_size_with_chrome(false, true, "auto", false)
+        );
+
+        // Full screen 1920x1080, HEVC portrait frame turned 90 degrees: without zoom the
+        // picture is fitted (888 px tall, bars above and below); with zoom it covers the
+        // monitor.
+        let rect = |zoom| {
+            compute_active_video_physical_rect_with_insets_and_zoom(
+                1920, 1080, 1.0, 0.0, true, true, 1202, 2598, 90, FitMode::AutoFit, false, 0.0,
+                0.0, zoom,
+            )
+        };
+        let fit = rect(false);
+        assert_eq!((fit.x, fit.width, fit.height), (0, 1920, 888));
+        let z = rect(true);
+        assert_eq!((z.x, z.y, z.width, z.height), (0, 0, 1920, 1080));
+
+        // Portrait: zoom changes nothing.
+        let port = |zoom| {
+            compute_active_video_physical_rect_with_insets_and_zoom(
+                1080, 1920, 1.0, 0.0, true, false, 1202, 2598, 0, FitMode::AutoFit, false, 0.0,
+                0.0, zoom,
+            )
+        };
+        assert_eq!(port(true), port(false));
+        // Portrait picture still in a landscape window (orientation mismatch): no zoom.
+        let mismatch = |zoom| {
+            compute_active_video_physical_rect_with_insets_and_zoom(
+                1920, 1080, 1.0, 0.0, true, true, 1202, 2598, 0, FitMode::AutoFit, false, 0.0,
+                0.0, zoom,
+            )
+        };
+        assert_eq!(mismatch(true), mismatch(false));
+
+        // The cut covering a 16:9 rect equals the side bars of a 16:9 video inside the
+        // 2598x1202 frame, so exactly the black bars are cropped.
+        let (cx, cy) = zoom_cover_cut(1920, 1080, 2598.0, 1202.0);
+        let bars = (2598.0 - 1202.0 * 16.0 / 9.0) / 2.0 / 2598.0;
+        assert!((cx - bars).abs() < 1e-3, "cut {cx} vs bars {bars}");
+        assert_eq!(cy, 0.0);
+        assert_eq!(zoom_cover_cut(1000, 500, 2000.0, 1000.0), (0.0, 0.0));
+        assert_eq!(zoom_cover_cut(0, 500, 2000.0, 1000.0), (0.0, 0.0));
+
+        // Touches follow the crop: the rect's left edge is the first visible column.
+        let hid = |x, y, cut| {
+            map_client_px_to_ios_hid_from_rect_with_crop_and_zoom(x, y, z, 0, (0, 0), (0, 0, 0, 0), cut)
+        };
+        let (lx, ly) = hid(0, 540, (0.1, 0.0)).unwrap();
+        assert!((lx as i32 - 6554).abs() <= 2, "left edge {lx}");
+        assert!((ly as i32 - 32768).abs() <= 40);
+        let (mx, _) = hid(960, 540, (0.1, 0.0)).unwrap();
+        assert!((mx as i32 - 32768).abs() <= 40, "centre {mx}");
+        let (rx, _) = hid(1919, 540, (0.1, 0.0)).unwrap();
+        assert!((rx as i32 - 58982).abs() <= 40, "right edge {rx}");
+        assert_eq!(hid(0, 540, (0.0, 0.0)).unwrap().0, 0);
+
+        // Renderer fit: zoom covers (EdgeToEdge); otherwise the user's choice is kept.
+        assert_eq!(effective_pipeline_fit("auto_fit", true), FitMode::EdgeToEdge);
+        assert_eq!(effective_pipeline_fit("original_ratio", false), FitMode::OriginalRatio);
+
+        // Slint wiring.
+        let slint_src = include_str!("../ui/main_window.slint");
+        assert!(slint_src.contains("in-out property <bool> zoom-to-fill: false;"));
+        assert!(slint_src.contains("callback set-zoom-to-fill(bool);"));
+        assert!(slint_src.contains("root.set-zoom-to-fill(true);"));
+    }
 
     #[test]
     fn test_immersive_insets_window_size_video_rect_and_capsule_hits() {

@@ -5862,6 +5862,8 @@ pub struct AppState {
     pub auto_rotate: bool,
     /// Hide the bars while mirroring and float the controls over the video.
     pub immersive_mirroring: bool,
+    /// In landscape, zoom the video to cover the window and crop the black side bars.
+    pub zoom_to_fill: bool,
     pub crop_top: i32,
     pub crop_bottom: i32,
     pub crop_left: i32,
@@ -5903,6 +5905,7 @@ impl Default for AppState {
             window_hwnd: 0,
             auto_rotate: false,
             immersive_mirroring: false,
+            zoom_to_fill: false,
             crop_top: 0,
             crop_bottom: 0,
             crop_left: 0,
@@ -6492,7 +6495,7 @@ fn extract_crop_object_slice(raw: &str) -> Option<&str> {
 fn format_user_settings_json(st: &AppState, folder_id: &str, has_file: bool, unlock_pin: &str) -> String {
     let bt_on = st.bluetooth_a2dp || st.audio_routing == "bluetooth";
     format!(
-        r#"{{"isFreshFolder":false,"folderInstanceId":"{}","hasUserSettingsFile":{},"unlockPin":"{}","lastSelectedUdid":"{}","crop":{{"top":{},"bottom":{},"left":{},"right":{}}},"fitMode":"{}","theme":"{}","transport":"{}","audioOut":"{}","audioTarget":"{}","audioSinkEnabled":{},"bluetoothA2dp":{},"audioVolume":{},"pcVolume":{},"audioMuted":{},"pcMuted":{},"audioBufferPreset":"{}","audioBuffer":"{}","lipSync":{},"trackpadSpeed":{},"gestureSpeed":{},"speedSensitivity":{},"crossPlatformShortcuts":{},"pastePcClipboard":{},"pcClipboardPaste":{},"ctrlVPastesPc":{},"autoRotate":{},"immersiveMirroring":{},"stealthDim":{},"restoreSteps":{},"deviceProfile":"{}","customWindowSize":null,"autoCheckUpdate":{},"updateChannel":"{}","language":"{}","version":"5.0.2","edition":"100% Pure Native Rust (Zero Python & Zero PowerShell)","zero_python_runtime":true,"zero_powershell_runtime":true}}"#,
+        r#"{{"isFreshFolder":false,"folderInstanceId":"{}","hasUserSettingsFile":{},"unlockPin":"{}","lastSelectedUdid":"{}","crop":{{"top":{},"bottom":{},"left":{},"right":{}}},"fitMode":"{}","theme":"{}","transport":"{}","audioOut":"{}","audioTarget":"{}","audioSinkEnabled":{},"bluetoothA2dp":{},"audioVolume":{},"pcVolume":{},"audioMuted":{},"pcMuted":{},"audioBufferPreset":"{}","audioBuffer":"{}","lipSync":{},"trackpadSpeed":{},"gestureSpeed":{},"speedSensitivity":{},"crossPlatformShortcuts":{},"pastePcClipboard":{},"pcClipboardPaste":{},"ctrlVPastesPc":{},"autoRotate":{},"immersiveMirroring":{},"zoomToFill":{},"stealthDim":{},"restoreSteps":{},"deviceProfile":"{}","customWindowSize":null,"autoCheckUpdate":{},"updateChannel":"{}","language":"{}","version":"5.0.2","edition":"100% Pure Native Rust (Zero Python & Zero PowerShell)","zero_python_runtime":true,"zero_powershell_runtime":true}}"#,
         escape_json_str(folder_id),
         has_file,
         escape_json_str(unlock_pin),
@@ -6524,6 +6527,7 @@ fn format_user_settings_json(st: &AppState, folder_id: &str, has_file: bool, unl
         st.paste_pc_clipboard,
         st.auto_rotate,
         st.immersive_mirroring,
+        st.zoom_to_fill,
         st.stealth_dim,
         st.restore_steps,
         escape_json_str(&st.device_profile),
@@ -6633,6 +6637,10 @@ pub fn apply_settings_json_body_to_state(raw: &str, st: &mut AppState) -> bool {
     }
     if let Some(im) = parse_bool_param(raw, "immersiveMirroring") {
         st.immersive_mirroring = im;
+        touched = true;
+    }
+    if let Some(z) = parse_bool_param(raw, "zoomToFill") {
+        st.zoom_to_fill = z;
         touched = true;
     }
     if let Some(sd) = parse_bool_param(raw, "stealthDim") {
@@ -15405,6 +15413,19 @@ mod tests {
         assert!(serde_json::from_str::<serde_json::Value>(&json).is_ok());
         assert!(apply_settings_json_body_to_state(r#"{"immersiveMirroring": false}"#, &mut st));
         assert!(!st.immersive_mirroring);
+    }
+
+    #[test]
+    fn test_zoom_to_fill_setting_parses_and_serializes() {
+        let mut st = AppState::default();
+        assert!(!st.zoom_to_fill);
+        assert!(apply_settings_json_body_to_state(r#"{"zoomToFill":true}"#, &mut st));
+        assert!(st.zoom_to_fill);
+        let json = format_user_settings_json(&st, "folder", true, "");
+        assert!(json.contains(r#""zoomToFill":true"#));
+        assert!(serde_json::from_str::<serde_json::Value>(&json).is_ok());
+        assert!(apply_settings_json_body_to_state(r#"{"zoomToFill":false}"#, &mut st));
+        assert!(!st.zoom_to_fill);
     }
 
     /// Serializes tests that mutate process-global statics (SAVED_UNLOCK_PIN, tray atomics, etc.)

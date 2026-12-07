@@ -803,6 +803,9 @@ export component MainWindow inherits Window {
     // Immersive mirroring: while streaming, hide the top bar and dock and let the video
     // use the whole window; the controls float over it (see IMMERSIVE MIRRORING below).
     in-out property <bool> immersive: false;
+    // Zoom to fill: in landscape the video covers the window and the black side bars
+    // of a 16:9 video are cropped away (Rust also snaps the landscape window to 16:9).
+    in-out property <bool> zoom-to-fill: false;
     in-out property <string> stream-mode: "auto";     // "auto" | "airplay"
     in-out property <int> crop-top: 0;
     in-out property <int> crop-bottom: 0;
@@ -960,6 +963,7 @@ export component MainWindow inherits Window {
     callback reset-window-size();
     callback set-auto-rotate(bool);
     callback set-immersive(bool);
+    callback set-zoom-to-fill(bool);
     // Tells Rust whether the floating capsules are on screen, so clicks on them
     // reach the UI instead of becoming iPhone touches.
     callback immersive-capsules-changed(bool);
@@ -2939,6 +2943,51 @@ export component MainWindow inherits Window {
                                                     active: root.immersive;
                                                     dark-mode: root.dark-mode;
                                                     clicked => { root.set-immersive(true); }
+                                                }
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            FluentIcon {
+                                                y: 2px;
+                                                name: "play";
+                                                icon-size: 13px;
+                                                icon-color: root.text-muted;
+                                            }
+                                            Text {
+                                                text: "Zoom to fill";
+                                                color: root.text-primary;
+                                                font-size: Theme.text-sm;
+                                                horizontal-stretch: 1;
+                                            }
+                                            Text {
+                                                text: "Crops black bars in landscape";
+                                                color: root.text-muted;
+                                                font-size: Theme.text-xs;
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            height: 32px;
+                                            border-radius: Theme.radius-md + 2px;
+                                            background: root.seg-track;
+                                            HorizontalLayout {
+                                                padding: 3px;
+                                                spacing: 3px;
+                                                SegPill {
+                                                    label: "Off";
+                                                    pill-height: 26px;
+                                                    active: !root.zoom-to-fill;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-zoom-to-fill(false); }
+                                                }
+                                                SegPill {
+                                                    label: "On";
+                                                    pill-height: 26px;
+                                                    active: root.zoom-to-fill;
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.set-zoom-to-fill(true); }
                                                 }
                                             }
                                         }
