@@ -52,7 +52,7 @@ mod win_dl {
             if hmod.is_null() {
                 let err = unsafe { GetLastError() };
                 return Err(format!(
-                    "LoadLibraryW({}) gagal (Win32={err})",
+                    "LoadLibraryW({}) failed (Win32={err})",
                     path.display()
                 ));
             }
@@ -63,7 +63,7 @@ mod win_dl {
                     let _ = FreeLibrary(hmod);
                 }
                 return Err(format!(
-                    "Simbol zl_playfair_decrypt tidak ditemukan di {} (Win32={err})",
+                    "Symbol zl_playfair_decrypt not found in {} (Win32={err})",
                     path.display()
                 ));
             }
@@ -134,7 +134,7 @@ pub fn ensure_loaded() -> Result<(), String> {
     if LOADED_DLL.get().is_some() {
         return Ok(());
     }
-    let mut last_err = "playfair.dll tidak ditemukan di folder aplikasi.".to_string();
+    let mut last_err = "playfair.dll not found in the app folder.".to_string();
     for path in candidate_dll_paths() {
         if !path.is_file() {
             continue;
@@ -193,14 +193,14 @@ impl FairPlay {
             .keymsg
             .as_ref()
             .filter(|k| k.len() == 164)
-            .ok_or_else(|| "FairPlay handshake belum selesai (keymsg 164 B hilang)".to_string())?;
+            .ok_or_else(|| "FairPlay handshake not finished (keymsg 164 B missing)".to_string())?;
         if ekey.len() != 72 {
-            return Err(format!("FairPlay ekey harus 72 byte (diterima {} byte)", ekey.len()));
+            return Err(format!("FairPlay ekey must be 72 bytes (got {} bytes)", ekey.len()));
         }
         ensure_loaded()?;
         let dll = LOADED_DLL
             .get()
-            .ok_or_else(|| "playfair.dll gagal dimuat".to_string())?;
+            .ok_or_else(|| "Failed to load playfair.dll".to_string())?;
         let mut out = [0u8; 16];
         unsafe {
             (dll.decrypt)(keymsg.as_ptr(), ekey.as_ptr(), out.as_mut_ptr());

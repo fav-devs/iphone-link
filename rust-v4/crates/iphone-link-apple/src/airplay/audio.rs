@@ -42,7 +42,7 @@ pub const ASC_AAC_ELD_44K: [u8; 4] = [0xF8, 0xE8, 0x50, 0x00];
 /// AudioSpecificConfig for AAC-LC 44.1 kHz stereo (AOT=2, freqIdx=4, ch=2).
 pub const ASC_AAC_LC_44K: [u8; 2] = [0x12, 0x10];
 
-/// Tahap 259 Pilar 2: Tight reorder depth (`3` packets = ~32 ms max wait vs 65 ms previously).
+/// Stage 259 Pillar 2: Tight reorder depth (`3` packets = ~32 ms max wait vs 65 ms previously).
 pub const REORDER_DEPTH: usize = 3;
 /// Adaptive Lip Sync offset added to AirPlay audio target when Lip Sync is ON (`+55 ms`) so
 /// audio aligns tightly with hardware WebCodecs `optimizeForLatency: true` H.264 video (~80-110 ms).
@@ -1525,7 +1525,7 @@ pub fn spawn_airplay_audio_worker(
     let handle = std::thread::Builder::new()
         .name("airplay-audio-play".into())
         .spawn(move || {
-            // Tahap 259 Pilar 2: Acquire 1 ms Windows multimedia timer granularity for the
+            // Stage 259 Pillar 2: Acquire 1 ms Windows multimedia timer granularity for the
             // lifetime of this AirPlay audio worker (RAII Drop calls timeEndPeriod(1)).
             let _timer_res = ScopedTimerResolution::new(1);
 

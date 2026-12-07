@@ -1,4 +1,4 @@
-//! Tahap 263 — Zero-Copy In-Process `LiveVideoPipeline` orchestrator for `--native-ui`.
+//! Stage 263 — Zero-Copy In-Process `LiveVideoPipeline` orchestrator for `--native-ui`.
 //! Bridges `mirror::register_native_video_sink` -> real COM `LiveMfVideoDecoder` (CoreDevice HEVC
 //! & AirPlay H.264) -> 6-slot `D3d11Nv12VramRing` -> real DXGI `FLIP_DISCARD` Child `HWND`
 //! (`LiveVideoHwnd`) with 0 HTTP `/mirror/live` overhead and 0 WebView2 processes.
@@ -211,7 +211,7 @@ impl AirplayStallWatchdog {
         false
     }
 
-    /// Two-tier non-destructive AirPlay watchdog (Tahap 279 Opsi A):
+    /// Two-tier non-destructive AirPlay watchdog (Stage 279 Option A):
     /// - Tier 1 (`SoftDrainAndRepaint`): drains MFT & repaints cached VRAM frame without killing MFT.
     /// - Tier 2 (`HardRebuildOnFatalError`): ONLY triggered when `>= 5` consecutive fatal decoder
     ///   COM HRESULT errors occur (`lastDecoderHresult < 0`), NEVER killing healthy MFT on quiet streams!
@@ -2124,7 +2124,7 @@ impl LiveVideoPipeline {
 
     pub fn capture_lossless_bmp(&self) -> Result<Vec<u8>, String> {
         let Some(ref view) = self.view else {
-            return Err("LiveVideoHwnd belum siap".to_string());
+            return Err("LiveVideoHwnd not ready yet".to_string());
         };
         let mut v = view.lock().map_err(|_| "Video view lock poisoned".to_string())?;
         v.capture_latest_frame_lossless_bmp()
@@ -2943,7 +2943,7 @@ mod tests {
         for i in 0..60u64 {
             assert!(
                 !wd.observe(true, 1, 1, 1000 + i * 65),
-                "60 packets / 3835 ms MUST NOT false-trigger Tahap 277 watchdog"
+                "60 packets / 3835 ms MUST NOT false-trigger Stage 277 watchdog"
             );
         }
         assert_eq!(wd.recoveries(), 0);

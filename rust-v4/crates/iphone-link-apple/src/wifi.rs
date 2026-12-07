@@ -674,7 +674,7 @@ pub fn get_device_wifi_state(udid: &str) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
-/// Rich per-UDID persisted device identity & Wi-Fi state (Tahap 247).
+/// Rich per-UDID persisted device identity & Wi-Fi state (Stage 247).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WifiDeviceMetadata {
     pub udid: String,
@@ -692,7 +692,7 @@ pub struct WifiDeviceMetadata {
 /// In-memory zero-I/O live reachability cache per UDID: `(reachable, ip, last_seen_at, updated_instant)`.
 static WIFI_REACHABILITY_CACHE: OnceLock<Mutex<HashMap<String, (bool, Option<String>, u64, Instant)>>> =
     OnceLock::new();
-/// Tahap 249 Pilar 3: Per-UDID post-clean-stop grace window (`20 s`) so immediately after
+/// Stage 249 Pillar 3: Per-UDID post-clean-stop grace window (`20 s`) so immediately after
 /// stopping an active Wi-Fi mirroring session, Launchpad & status pills keep `reachable: true`
 /// while iOS `remoted` tears down the tunnel and re-advertises mDNS.
 static WIFI_POST_STOP_GRACE_UNTIL: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
@@ -717,7 +717,7 @@ pub fn is_in_wifi_post_stop_grace(udid: &str) -> bool {
 
 /// Preserves Wi-Fi online reachability in `WIFI_REACHABILITY_CACHE` and opens a 20-second
 /// post-clean-stop grace window so disconnecting a live Wi-Fi mirror session NEVER flashes
-/// `iPhone Terputus` for 3–5 seconds while iOS `remoted` resets its mDNS announcement.
+/// `iPhone Disconnected` for 3–5 seconds while iOS `remoted` resets its mDNS announcement.
 pub fn mark_wifi_device_online_after_clean_stop(udid: &str, ip: Option<&str>) {
     if udid.is_empty() {
         return;
@@ -1550,7 +1550,7 @@ impl WifiStatusPayload {
         for (k, v) in &self.devices {
             devs_obj.insert(k.clone(), v.clone());
         }
-        // Tahap 247: Compact summary array of paired Wi-Fi devices with real name, model, ip, reachable
+        // Stage 247: Compact summary array of paired Wi-Fi devices with real name, model, ip, reachable
         let mut devices_arr = Vec::with_capacity(self.paired.len());
         for u in &self.paired {
             let meta = read_device_metadata_from_wifi_state(u);
@@ -1713,7 +1713,7 @@ fn probe_single_wifi_device_with_mdns_cache(
                     paired,
                     status_text: format!("✓ Wi-Fi Ready (Connected on LAN: {ip})"),
                     status_tone: "ok".into(),
-                    message: format!("iPhone terdeteksi aktif di IP {ip}. Siap mirroring tanpa kabel."),
+                    message: format!("iPhone detected at IP {ip}. Ready for wireless mirroring."),
                 };
             }
         }
@@ -1777,7 +1777,7 @@ fn probe_single_wifi_device_with_mdns_cache(
             status_text: format!("✓ Wi-Fi Ready (RemotePairing LAN: {found_ip}:{})", ep.port),
             status_tone: "ok".into(),
             message: format!(
-                "iPhone terdeteksi via _remotepairing._tcp.local. di {found_ip}:{}. Siap mirroring Wi-Fi tanpa kabel.",
+                "iPhone detected via _remotepairing._tcp.local. at {found_ip}:{}. Ready for wireless Wi-Fi mirroring.",
                 ep.port
             ),
         };
@@ -1797,7 +1797,7 @@ fn probe_single_wifi_device_with_mdns_cache(
                 paired,
                 status_text: format!("✓ Wi-Fi Ready (Connected on LAN: {ip})"),
                 status_tone: "ok".into(),
-                message: format!("iPhone terdeteksi aktif di IP {ip}. Siap mirroring tanpa kabel."),
+                message: format!("iPhone detected at IP {ip}. Ready for wireless mirroring."),
             };
         }
     }
@@ -1816,13 +1816,13 @@ fn probe_single_wifi_device_with_mdns_cache(
                 paired,
                 status_text: format!("✓ Wi-Fi Ready (Connected on LAN: {found_ip})"),
                 status_tone: "ok".into(),
-                message: format!("iPhone terdeteksi aktif di IP {found_ip}. Siap mirroring tanpa kabel."),
+                message: format!("iPhone detected at IP {found_ip}. Ready for wireless mirroring."),
             };
         }
     }
 
     if paired || rec_opt.is_some() {
-        // Tahap 249 Pilar 3: During the 20s post-clean-stop grace window after stopping an active
+        // Stage 249 Pillar 3: During the 20s post-clean-stop grace window after stopping an active
         // Wi-Fi mirroring session, keep the device online instead of downgrading to offline while
         // iOS `remoted` finishes closing the tunnel and re-advertises mDNS.
         if is_in_wifi_post_stop_grace(udid) {
@@ -1843,12 +1843,12 @@ fn probe_single_wifi_device_with_mdns_cache(
                 paired: true,
                 status_text: ok_label,
                 status_tone: "ok".into(),
-                message: "iPhone siap di jaringan Wi-Fi.".into(),
+                message: "iPhone is ready on the Wi-Fi network.".into(),
             };
         }
         update_device_full_metadata(udid, None, None, None, None, None, None, None, Some(false));
         let offline_label = match last_ip {
-            Some(ref ip) => format!("⚠ Wi-Fi Paired (Offline - IP terakhir: {ip})"),
+            Some(ref ip) => format!("⚠ Wi-Fi Paired (Offline - last IP: {ip})"),
             None => "⚠ Wi-Fi Paired (Offline)".to_string(),
         };
         return WifiProbeResult {
@@ -1860,7 +1860,7 @@ fn probe_single_wifi_device_with_mdns_cache(
             paired: true,
             status_text: offline_label,
             status_tone: "warn".into(),
-            message: "Perangkat ter-pairing untuk Wi-Fi tetapi tidak terdeteksi di LAN saat ini. Pastikan iPhone menyala, Wi-Fi aktif, dan terhubung ke jaringan yang sama.".into(),
+            message: "Device is paired for Wi-Fi but not detected on the LAN right now. Make sure the iPhone is on, Wi-Fi is enabled, and it is on the same network.".into(),
         };
     }
 
@@ -1873,7 +1873,7 @@ fn probe_single_wifi_device_with_mdns_cache(
         paired: false,
         status_text: "Wi-Fi Not Configured".into(),
         status_tone: "muted".into(),
-        message: "Wi-Fi belum dikonfigurasi. Hubungkan iPhone via kabel USB lalu klik 'Atur Wi-Fi'.".into(),
+        message: "Wi-Fi is not set up yet. Connect the iPhone with a USB cable, then click 'Set up Wi-Fi'.".into(),
     }
 }
 
@@ -1881,7 +1881,7 @@ pub fn probe_wifi_device(udid: &str) -> WifiProbeResult {
     probe_single_wifi_device_with_mdns_cache(udid, None, true)
 }
 
-/// Tahap 247 Pilar 1: Probes ALL paired Wi-Fi devices in parallel (bounded <= 800 ms total wall time).
+/// Stage 247 Pillar 1: Probes ALL paired Wi-Fi devices in parallel (bounded <= 800 ms total wall time).
 /// One sleeping/offline device NEVER blocks discovering another online device on the same LAN.
 pub fn probe_all_paired_wifi_devices_parallel(timeout_ms: u64) -> Vec<WifiProbeResult> {
     let paired = wifi_paired_udids();
@@ -1954,7 +1954,7 @@ pub fn get_wifi_status(selected_udid: Option<&str>, probe_network: bool) -> Wifi
             let is_reachable = meta.reachable.unwrap_or_else(|| last_ip.is_some());
             if !is_reachable {
                 let offline_label = match last_ip {
-                    Some(ref ip) => format!("⚠ Wi-Fi Paired (Offline - IP terakhir: {ip})"),
+                    Some(ref ip) => format!("⚠ Wi-Fi Paired (Offline - last IP: {ip})"),
                     None => "⚠ Wi-Fi Paired (Offline)".to_string(),
                 };
                 return WifiStatusPayload {
@@ -1965,7 +1965,7 @@ pub fn get_wifi_status(selected_udid: Option<&str>, probe_network: bool) -> Wifi
                     method: "cached".into(),
                     status_text: offline_label,
                     status_tone: "warn".into(),
-                    note: "Perangkat ter-pairing untuk Wi-Fi tetapi saat ini offline/terkunci.".into(),
+                    note: "Device is paired for Wi-Fi but is currently offline or locked.".into(),
                     udid: Some(target_udid),
                     devices: devices_map,
                 };
@@ -1975,9 +1975,9 @@ pub fn get_wifi_status(selected_udid: Option<&str>, probe_network: bool) -> Wifi
                 .map(|ip| format!(" (IP: {ip})"))
                 .unwrap_or_default();
             let status_text = if last_ip.is_some() {
-                "✓ Wi‑Fi siap (Terhubung di LAN)".to_string()
+                "✓ Wi‑Fi Ready (Connected on LAN)".to_string()
             } else {
-                "✓ Wi‑Fi siap".to_string()
+                "✓ Wi‑Fi Ready".to_string()
             };
             return WifiStatusPayload {
                 paired: paired_list,
@@ -1987,7 +1987,7 @@ pub fn get_wifi_status(selected_udid: Option<&str>, probe_network: bool) -> Wifi
                 method: "cached".into(),
                 status_text,
                 status_tone: "ok".into(),
-                note: format!("Mirroring CoreDevice via Wi‑Fi tanpa kabel siap{ip_note}."),
+                note: format!("Wireless CoreDevice mirroring over Wi‑Fi is ready{ip_note}."),
                 udid: Some(target_udid),
                 devices: devices_map,
             };
@@ -1998,9 +1998,9 @@ pub fn get_wifi_status(selected_udid: Option<&str>, probe_network: bool) -> Wifi
             reachable: false,
             ip: last_ip,
             method: "cached".into(),
-            status_text: "🔌 Colok kabel USB 1x untuk aktifkan mode Wi‑Fi".into(),
+            status_text: "🔌 Plug in the USB cable once to enable Wi‑Fi mode".into(),
             status_tone: "bad".into(),
-            note: "iPhone belum pernah diatur untuk Wi-Fi. Colokkan kabel USB dan klik 'Atur Wi-Fi'.".into(),
+            note: "This iPhone has not been set up for Wi-Fi. Plug in the USB cable and click 'Set up Wi-Fi'.".into(),
             udid: Some(target_udid),
             devices: devices_map,
         };
@@ -2208,7 +2208,7 @@ pub fn prepare_wifi_over_usb(udid: Option<&str>) -> Result<WifiPairResult, Strin
                 }
                 if find_record(&resolved_udid).is_none() {
                     return Err(
-                        "File remote_<udid>.plist belum ditemukan setelah RemotePairing Wi-Fi."
+                        "File remote_<udid>.plist not found after Wi-Fi RemotePairing."
                             .to_string(),
                     );
                 }
@@ -2225,7 +2225,7 @@ pub fn prepare_wifi_over_usb(udid: Option<&str>) -> Result<WifiPairResult, Strin
                 crate::diag_log::record("wifi_pair", &format!("rp_pair_failed: {e}"));
                 let clean = crate::diag_log::sanitize_ui_no_raw_udid(&e);
                 return Err(format!(
-                    "RemotePairing Wi-Fi gagal ({clean}). Pastikan layar iPhone terbuka, sudah ketuk Trust, dan tidak sedang mirroring."
+                    "Wi-Fi RemotePairing failed ({clean}). Make sure the iPhone is unlocked, Trust was tapped, and it is not mirroring."
                 ));
             }
         }
@@ -2281,8 +2281,8 @@ pub fn prepare_wifi_over_usb(udid: Option<&str>) -> Result<WifiPairResult, Strin
 
     let paired_list = wifi_paired_udids();
     let msg_id = match discovered_ip {
-        Some(ref ip) => format!("✓ Wi-Fi siap (Terhubung di LAN: {ip}). Sekarang bisa tanpa kabel."),
-        None => "✓ Wi-Fi berhasil dikonfigurasi di iPhone. Klik Scan saat kabel dilepas untuk menemukan IP LAN.".to_string(),
+        Some(ref ip) => format!("✓ Wi-Fi ready (Connected on LAN: {ip}). You can unplug the cable now."),
+        None => "✓ Wi-Fi pairing configured on iPhone. Click Scan after unplugging to resolve LAN IP.".to_string(),
     };
     let msg_en = match discovered_ip {
         Some(ref ip) => format!("✓ Wi-Fi ready (Connected on LAN: {ip}). You can unplug the cable now."),
@@ -2359,18 +2359,18 @@ pub fn scan_wifi_json(udid: Option<&str>, timeout_ms: u64) -> String {
     let (msg_id, msg_en) = if let Some(ref ip) = resolved_ip {
         if reachable {
             (
-                format!("iPhone ditemukan di IP LAN {ip}. Siap mirroring via Wi-Fi."),
+                format!("iPhone found at LAN IP {ip}. Ready for Wi-Fi mirroring."),
                 format!("iPhone found at LAN IP {ip}. Ready for Wi-Fi mirroring."),
             )
         } else {
             (
-                "iPhone belum merespons di LAN. Pastikan Wi-Fi aktif dan iPhone dalam keadaan terbuka.".to_string(),
+                "iPhone did not respond on LAN yet. Ensure Wi-Fi is active and iPhone is unlocked.".to_string(),
                 "iPhone did not respond on LAN yet. Ensure Wi-Fi is active and iPhone is unlocked.".to_string(),
             )
         }
     } else {
         (
-            "iPhone belum ditemukan di jaringan lokal. Pastikan PC & iPhone berada di Wi-Fi yang sama.".to_string(),
+            "iPhone not found on local network yet. Ensure PC & iPhone are on the same Wi-Fi.".to_string(),
             "iPhone not found on local network yet. Ensure PC & iPhone are on the same Wi-Fi.".to_string(),
         )
     };
@@ -2408,7 +2408,7 @@ pub fn pair_wifi_json(udid: Option<&str>) -> String {
                 || low.contains("not connected");
             let (msg_id, msg_en) = if needs_usb_plug {
                 (
-                    "Hubungkan iPhone menggunakan kabel USB terlebih dahulu, buka kunci layar, dan ketuk Trust This Computer.".to_string(),
+                    "Plug in the iPhone first via USB cable, unlock the screen, and tap Trust This Computer.".to_string(),
                     "Plug in the iPhone first via USB cable, unlock the screen, and tap Trust This Computer.".to_string(),
                 )
             } else {
@@ -2540,11 +2540,11 @@ pub async fn connect_raw_cd_tunnel(udid: &str, ip: &str) -> Result<RawWifiCdTunn
     let parsed_ip: IpAddr = ip
         .trim()
         .parse()
-        .map_err(|e| format!("Alamat IP Wi-Fi tidak valid ({ip}): {e}"))?;
+        .map_err(|e| format!("Invalid Wi-Fi IP address ({ip}): {e}"))?;
     let record = find_record(udid)
         .or_else(|| all_records().into_iter().next())
         .ok_or_else(|| {
-            "Record RemotePairing Wi-Fi (remote_<udid>.plist) belum ditemukan; colokkan USB sekali untuk pairing Wi-Fi.".to_string()
+            "Wi-Fi RemotePairing record (remote_<udid>.plist) not found; plug in USB once to pair Wi-Fi.".to_string()
         })?;
 
     let mut ports = Vec::new();
@@ -2566,7 +2566,7 @@ pub async fn connect_raw_cd_tunnel(udid: &str, ip: &str) -> Result<RawWifiCdTunn
         ports.push(49152);
     }
 
-    let mut last_err = String::from("RemotePairing Wi-Fi port tidak merespons.");
+    let mut last_err = String::from("Wi-Fi RemotePairing port did not respond.");
     for port in ports {
         let addr = SocketAddr::new(parsed_ip, port);
         match connect_raw_inner(addr, &record).await {

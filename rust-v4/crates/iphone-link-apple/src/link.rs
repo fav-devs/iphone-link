@@ -26,8 +26,8 @@ use crate::wifi;
 pub const DISPLAY_SERVICE: &str = "com.apple.coredevice.displayservice";
 pub const SERVICE_ERR: &str = "Apple Mobile Device Service:";
 pub const DEV_MODE_OFF: &str = "Developer Mode is off";
-pub const DEV_MODE_OFF_BILINGUAL: &str = "Developer Mode belum aktif di iPhone Anda. Buka Settings -> Privacy & Security -> Developer Mode -> Nyalakan -> Restart iPhone, lalu coba lagi. / Developer Mode is off on your iPhone. Open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone, then retry.";
-pub const WIFI_DDI_POST_REBOOT_BILINGUAL: &str = "iPhone baru saja restart sehingga Developer Disk Image (DDI) belum terpasang. Hubungkan iPhone dengan kabel USB sekali saja agar DDI terpasang otomatis, lalu Wi-Fi mirroring dapat digunakan kembali. / Your iPhone recently restarted and needs the Developer Disk Image (DDI) mounted. Connect via USB cable once to mount automatically, then Wi-Fi mirroring will work again.";
+pub const DEV_MODE_OFF_BILINGUAL: &str = "Developer Mode is off on your iPhone. Open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone, then retry.";
+pub const WIFI_DDI_POST_REBOOT_BILINGUAL: &str = "Your iPhone recently restarted and needs the Developer Disk Image (DDI) mounted. Connect via USB cable once to mount automatically, then Wi-Fi mirroring will work again.";
 
 /// Result of `Link::ensure_ddi()` or `ensure_ddi_on_tunnel()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +60,7 @@ impl DdiStage {
 pub enum IosMirrorRoute {
     /// iOS < 27 (iOS 17-26): AirPlay standalone H.264 mirroring (View & Audio Only).
     AirPlayStandalone,
-    /// Legacy variant retained for enum compatibility; Tahap 293 Opsi 2 routes iOS < 27 to AirPlayStandalone.
+    /// Legacy variant retained for enum compatibility; Stage 293 Option 2 routes iOS < 27 to AirPlayStandalone.
     #[allow(dead_code)]
     HybridAirPlayCoreDeviceHid,
     /// iOS >= 27.0 (or unknown fallback): Native CoreDevice DisplayService HEVC + HID.
@@ -68,7 +68,7 @@ pub enum IosMirrorRoute {
 }
 
 /// Resolves the optimal mirroring transport route from an iOS `ProductVersion` string.
-/// Tahap 293 Opsi 2: iOS < 27 routes strictly to `AirPlayStandalone` (View & Audio Only);
+/// Stage 293 Option 2: iOS < 27 routes strictly to `AirPlayStandalone` (View & Audio Only);
 /// iOS >= 27.0 (or empty/unknown) routes to `CoreDeviceNativeHevc`.
 pub fn resolve_ios_mirror_route(product_version: &str) -> IosMirrorRoute {
     let trimmed = product_version.trim();
@@ -188,7 +188,7 @@ pub(crate) async fn read_ecid_and_version(
             .await
             .ok()
             .and_then(|v| v.as_unsigned_integer())
-            .ok_or_else(|| "Gagal membaca UniqueChipID (ECID) dari iPhone.".to_string())?;
+            .ok_or_else(|| "Failed to read UniqueChipID (ECID) from iPhone.".to_string())?;
         let version = lockdown
             .get_value(Some("ProductVersion"), None)
             .await
@@ -198,7 +198,7 @@ pub(crate) async fn read_ecid_and_version(
         Ok((ecid, version))
     })
     .await
-    .map_err(|_| "Timeout membaca info iPhone lewat USB Lockdown (>8 detik).".to_string())?
+    .map_err(|_| "Timed out reading iPhone info over USB Lockdown (>8s).".to_string())?
 }
 
 /// Core shared DDI installer used by BOTH `Link::ensure_ddi()` AND `physical_stream.rs`
@@ -276,7 +276,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
     on_stage(
         DdiStage::DownloadingDdi,
         10,
-        "Menyiapkan komponen iOS 27 (pertama kali)...",
+        "Preparing iOS 27 components (first time)...",
     );
     let (dl_tx, dl_rx) = std::sync::mpsc::channel::<(u8, String)>();
     let dl_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -309,7 +309,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                     }
                 }
             })
-            .map_err(|e| format!("Gagal memulai task unduh DDI: {e}"))?;
+            .map_err(|e| format!("Failed to start DDI download task: {e}"))?;
     }
     let dir = std::future::poll_fn(|cx| {
         while let Ok((pct, msg)) = dl_rx.try_recv() {
@@ -324,7 +324,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                     return std::task::Poll::Ready(res);
                 }
             }
-            return std::task::Poll::Ready(Err("Task unduh DDI berhenti tanpa hasil.".to_string()));
+            return std::task::Poll::Ready(Err("DDI download task stopped without a result.".to_string()));
         }
         if let Ok(mut wg) = dl_waker.lock() {
             *wg = Some(cx.waker().clone());
@@ -348,17 +348,17 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
     on_stage(
         DdiStage::MountingDdi,
         71,
-        "Memasang Developer Disk Image ke iPhone...",
+        "Mounting Developer Disk Image on iPhone...",
     );
-    let files = ddi::read(kind, &dir).map_err(|e| format!("Gagal membaca berkas DDI: {e}"))?;
+    let files = ddi::read(kind, &dir).map_err(|e| format!("Failed to read DDI files: {e}"))?;
 
     match kind {
         Kind::Cryptex => {
             let manifest_val = plist::from_bytes(&files.build_manifest)
-                .map_err(|e| format!("BuildManifest.plist tidak valid: {e}"))?;
+                .map_err(|e| format!("Invalid BuildManifest.plist: {e}"))?;
             let manifest = manifest_val
                 .into_dictionary()
-                .ok_or_else(|| "Root BuildManifest.plist bukan dictionary".to_string())?;
+                .ok_or_else(|| "BuildManifest.plist root is not a dictionary".to_string())?;
             let identity = idevice::tss::select_cryptex_build_identity(&manifest)
                 .map_err(err("build identity"))?
                 .clone();
@@ -382,7 +382,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         on_stage(
                             DdiStage::MountingDdi,
                             72,
-                            "Membaca identitas chip iPhone... | Reading iPhone chip ID...",
+                            "Reading iPhone chip ID...",
                         );
                     }
                     DdiInstallProgress::ReadingNonce => {
@@ -390,7 +390,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         on_stage(
                             DdiStage::MountingDdi,
                             74,
-                            "Membaca nonce keamanan iPhone... | Reading iPhone security nonce...",
+                            "Reading iPhone security nonce...",
                         );
                     }
                     DdiInstallProgress::RequestingTss => {
@@ -398,7 +398,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         on_stage(
                             DdiStage::MountingDdi,
                             76,
-                            "Meminta tanda tangan digital Apple TSS... | Requesting Apple TSS signature...",
+                            "Requesting Apple TSS signature...",
                         );
                     }
                     DdiInstallProgress::UploadingAsset { label, sent, total } => {
@@ -410,7 +410,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                                 let sent_mb = sent as f64 / (1024.0 * 1024.0);
                                 let total_mb = total as f64 / (1024.0 * 1024.0);
                                 let detail = format!(
-                                    "Mengunggah DDI ke iPhone ({sent_mb:.1} / {total_mb:.1} MB)... | Uploading DDI to iPhone ({sent_mb:.1} / {total_mb:.1} MB)..."
+                                    "Uploading DDI to iPhone ({sent_mb:.1} / {total_mb:.1} MB)..."
                                 );
                                 on_stage(DdiStage::MountingDdi, pct, &detail);
                             }
@@ -438,7 +438,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         on_stage(
                             DdiStage::MountingDdi,
                             90,
-                            "Memverifikasi & memasang Developer Disk Image di iPhone... | Verifying & mounting DDI on iPhone...",
+                            "Verifying & mounting DDI on iPhone...",
                         );
                     }
                 }),
@@ -446,7 +446,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
             .await
             .map_err(|_| {
                 crate::diag_log::record("ddi", "Cryptex1 DDI mount timeout (>90s)");
-                "Timeout memasang Cryptex1 DDI ke iPhone (>90 detik). Buka kunci layar iPhone dan pastikan kabel USB terpasang erat. / Timed out mounting Cryptex1 DDI (>90s). Unlock iPhone and retry.".to_string()
+                "Timed out mounting Cryptex1 DDI (>90s). Unlock iPhone and retry.".to_string()
             })?
             .map_err(|e| {
                     let s = format!("{e}");
@@ -456,7 +456,7 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                     } else if s.to_ascii_lowercase().contains("developer mode") {
                         DEV_MODE_OFF_BILINGUAL.to_string()
                     } else {
-                        format!("Gagal memasang Cryptex1 DDI: {s}")
+                        format!("Failed to mount Cryptex1 DDI: {s}")
                     }
                 })?;
             crate::diag_log::record(
@@ -491,19 +491,19 @@ pub async fn ensure_ddi_with_rsd<P: idevice::provider::RsdProvider>(
                         if s.to_ascii_lowercase().contains("developer mode") {
                             DEV_MODE_OFF_BILINGUAL.to_string()
                         } else {
-                            format!("Gagal memasang Personalized DDI: {s}")
+                            format!("Failed to mount Personalized DDI: {s}")
                         }
                     })
             })
             .await
-            .map_err(|_| "Timeout memasang Personalized DDI (>45 detik).".to_string())??;
+            .map_err(|_| "Timed out mounting Personalized DDI (>45s).".to_string())??;
         }
     }
 
     on_stage(
         DdiStage::ReconnectingRsd,
         92,
-        "Menyambungkan ulang layanan tampilan iPhone...",
+        "Reconnecting iPhone display service...",
     );
     Ok(DdiMountOutcome::MountedNow)
 }
@@ -784,15 +784,15 @@ impl Link {
                             return Ok(outcome);
                         }
                         last_rsd_err =
-                            "com.apple.coredevice.displayservice belum muncul pasca mount DDI"
+                            "com.apple.coredevice.displayservice not offered yet after DDI mount"
                                 .to_string();
                     }
                     Err(e) => {
-                        last_rsd_err = format!("RSD handshake ulang gagal: {e:?}");
+                        last_rsd_err = format!("RSD re-handshake failed: {e:?}");
                     }
                 },
                 Err(e) => {
-                    last_rsd_err = format!("RSD reconnect gagal: {e:?}");
+                    last_rsd_err = format!("RSD reconnect failed: {e:?}");
                 }
             }
         }
@@ -806,7 +806,7 @@ impl Link {
         }
 
         Err(format!(
-            "Layanan layar iPhone belum aktif setelah pemasangan Developer Disk Image ({last_rsd_err})."
+            "iPhone display service is not active after mounting the Developer Disk Image ({last_rsd_err})."
         ))
     }
 }
@@ -2036,7 +2036,7 @@ pub(crate) mod tests {
     fn test_tahap251_ddi_offline_and_devmode_off_graceful_errors() {
         let _guard = MOCK_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
-        // Subtest A: Offline DDI download fails gracefully with bilingual guidance & zero .part files
+        // Subtest A: Offline DDI download fails gracefully with clear guidance & zero .part files
         let temp_offline = std::env::temp_dir().join(format!(
             "ipl-m3-offline-{}",
             std::process::id()
@@ -2053,7 +2053,7 @@ pub(crate) mod tests {
             .expect_err("Offline DDI download must return clear error");
         assert!(
             offline_err.contains("internet") && offline_err.contains("Failed to download"),
-            "Offline error must be bilingual: {offline_err}"
+            "Offline error must give clear guidance: {offline_err}"
         );
         let target_dir = temp_offline.join("Xcode_iOS_DDI_Cryptex");
         if target_dir.exists() {
@@ -2201,7 +2201,7 @@ pub(crate) mod tests {
             "AMFI reveal_developer_mode_option_in_ui must be triggered when Developer Mode is off"
         );
 
-        // Subtest C: Wi-Fi post-reboot without USB cable returns clear bilingual USB-1x guidance
+        // Subtest C: Wi-Fi post-reboot without USB cable returns clear USB-1x guidance
         let wifi_err = block_on(ensure_ddi_with_rsd(
             &mut dummy_adapter,
             &mut rsd,
@@ -2211,8 +2211,8 @@ pub(crate) mod tests {
         ))
         .expect_err("Wi-Fi missing DDI without USB must return clear USB-1x guidance");
         assert!(
-            wifi_err.contains("kabel USB") && wifi_err.contains("USB cable"),
-            "Wi-Fi post-reboot error must be bilingual: {wifi_err}"
+            wifi_err.contains("USB cable") && wifi_err.contains("DDI"),
+            "Wi-Fi post-reboot error must give USB guidance: {wifi_err}"
         );
     }
 

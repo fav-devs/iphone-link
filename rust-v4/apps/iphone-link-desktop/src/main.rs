@@ -232,7 +232,7 @@ fn run_self_test() -> i32 {
     let native_pipeline_ok = native_pipeline_frames > 0;
     let wasapi_audio_passed = mmcss_passed && limiter_verified && underrun_verified && com_wasapi_ok && native_pipeline_ok;
 
-    // 8. Auto-Rotate 32 Scenarios Self-Test (Tahap 154 Pilar 1)
+    // 8. Auto-Rotate 32 Scenarios Self-Test (Stage 154 Pillar 1)
     let (scenarios_passed, scenarios_total) = run_32_autorotate_scenarios_self_test();
     let autorotate_32_passed = scenarios_passed == 32 && scenarios_total == 32;
 
@@ -244,7 +244,7 @@ fn run_self_test() -> i32 {
         && instagram_decision.is_locked;
     let autorotate_suite_passed = autorotate_32_passed && profiles_passed;
 
-    // 9. WinRT Multi-Frame OCR & Stitcher (Tahap 154 Pilar 2)
+    // 9. WinRT Multi-Frame OCR & Stitcher (Stage 154 Pillar 2)
     let ocr_dirty = "Momen diabadil<an oleh @eril<l<ristian di !olom komentar kapal Baturnandi menuju Dapua dengan hincfia (Al Generated Content) #cilegon] aksi _heroik @andriboto<";
     let ocr_clean = auto_correct_ocr_text(ocr_dirty);
     let ocr_optical_passed = ocr_clean.contains("diabadikan")
@@ -292,7 +292,7 @@ fn run_self_test() -> i32 {
         && balloon_rejection_passed
         && folder_rejection_passed;
 
-    // 10. Social Link Grabber & Normalizer (Tahap 154 Pilar 2)
+    // 10. Social Link Grabber & Normalizer (Stage 154 Pillar 2)
     let dirty_link_text = "Lihat |•https://www.instagram.com/p/DVijpJIiPqN/?igsh=Mm53anAveGk3azdoWGo= •| - Ask Siri\ndan tonton http5://vt.tiktok.com/ZSjX9k2Lm/ serta https://youtubc.com/watch?v=dQw4w9WgXcQ atau https://www.threads.net/@user/post/DA123456789";
     let extracted_links = extract_and_normalize_links(dirty_link_text);
     let link_grabber_passed = extracted_links.len() == 4
@@ -301,25 +301,26 @@ fn run_self_test() -> i32 {
         && extracted_links[2] == "https://youtube.com/watch?v=dQw4w9WgXcQ"
         && extracted_links[3] == "https://www.threads.net/@user/post/DA123456789";
 
-    // 11. Bilingual Localization Engine (Tahap 154 Pilar 2)
+    // 11. English-only Localization Engine (Stage 154 Pillar 2)
+    // Legacy Indonesian backend strings are always mapped to English.
     let status_en_1 = translate_dynamic_status("Wi-Fi siap", Lang::En);
     let status_en_2 = translate_dynamic_status("Kabel terputus", Lang::En);
     let status_en_3 = translate_dynamic_status("Terhubung (USB)", Lang::En);
-    let status_id_1 = translate_dynamic_status("Wi-Fi siap", Lang::Id);
+    let status_legacy_id_1 = translate_dynamic_status("Wi-Fi siap", Lang::Id);
 
     let tab_summary_en = get_text("tab_summary", Lang::En);
-    let tab_summary_id = get_text("tab_summary", Lang::Id);
+    let tab_summary_legacy_id = get_text("tab_summary", Lang::Id);
     let btn_notif_en = get_text("btn_notifications", Lang::En);
 
     let bilingual_passed = status_en_1 == "Wi-Fi ready"
         && status_en_2 == "Cable disconnected"
         && status_en_3 == "Connected (USB)"
-        && status_id_1 == "Wi-Fi siap"
+        && status_legacy_id_1 == "Wi-Fi ready"
         && tab_summary_en == "Summary"
-        && tab_summary_id == "Ringkasan"
+        && tab_summary_legacy_id == "Summary"
         && btn_notif_en == "Notifications";
 
-    // 12. True DWM Acrylic Blur & Precision Geometry (Tahap 154 Pilar 3)
+    // 12. True DWM Acrylic Blur & Precision Geometry (Stage 154 Pillar 3)
     let dwm_probe_res = probe_dwm_acrylic_offscreen();
     let dwm_probe_passed = dwm_probe_res.is_ok();
     let dwm_info = dwm_probe_res.unwrap_or_else(|_| crate::window_dwm::DwmProbeResult {
@@ -368,7 +369,7 @@ fn run_self_test() -> i32 {
         && !is_protected_config_file("iphone-link-v4.exe");
     let updater_passed = semver_passed && hash_passed && config_protect_passed;
 
-    // Standalone In-Process Server Audit (Tahap 231)
+    // Standalone In-Process Server Audit (Stage 231)
     let zero_python_worker_required = server_v4::STANDALONE_INPROCESS_ONLY;
     let cached_wp_sig = server_v4::get_cached_wallpaper_sig_fast();
     let wallpaper_reader_ready = !cached_wp_sig.is_empty();
@@ -380,7 +381,7 @@ fn run_self_test() -> i32 {
         && clipboard_sequence_machine_ready
         && all_routes_inprocess_count >= 28;
 
-    // Embedded Web Assets & Win32 Tray/DPI Parity Audit (Tahap 232)
+    // Embedded Web Assets & Win32 Tray/DPI Parity Audit (Stage 232)
     let embedded_assets_count = server_v4::EMBEDDED_WEB_ASSET_COUNT;
     let embedded_index_bytes = server_v4::EMBEDDED_INDEX_HTML.len();
     let embedded_ico_bytes = server_v4::EMBEDDED_IPHONE_LINK_ICO.len();
@@ -391,7 +392,7 @@ fn run_self_test() -> i32 {
         && window_dwm::MIN_WINDOW_HEIGHT == 450
         && TRAY_MENU_ITEMS.iter().all(|s| s.is_ascii());
 
-    // Native GPU Hardware HEVC Video Pipeline Audit (Tahap 233)
+    // Native GPU Hardware HEVC Video Pipeline Audit (Stage 233)
     let gpu_ctx = iphone_link_video::d3d11_context::get_or_probe_d3d11_video_context();
     let mf_delay = iphone_link_video::d3d11_context::probe_mfplat_delay_load(false);
     let mf_hevc_dec = iphone_link_video::mf_decoder::MfHevcDecoder::new();
@@ -403,7 +404,7 @@ fn run_self_test() -> i32 {
         && mf_hevc_dec.low_latency_mode
         && iphone_link_video::d3d11_context::RING_CAPACITY == 6;
 
-    // D3D11 Video Presenter & Lossless Snapshot Bridge Audit (Tahap 234)
+    // D3D11 Video Presenter & Lossless Snapshot Bridge Audit (Stage 234)
     let pres = iphone_link_video::video_hwnd::D3d11VideoPresenter::new();
     let vp_fs = iphone_link_video::video_hwnd::compute_presenter_viewport_rect(
         1920,
@@ -429,7 +430,7 @@ fn run_self_test() -> i32 {
         && vp_fs.x == 730
         && pres_snap_ok;
 
-    // Long-Session Endurance & 1000-Frame Stress Audit (Tahap 235)
+    // Long-Session Endurance & 1000-Frame Stress Audit (Stage 235)
     let endurance_rep = iphone_link_apple::mirror::run_long_session_endurance_benchmark(1000);
     let long_session_endurance_passed = endurance_rep.ok
         && endurance_rep.frames_processed == 1000
@@ -1078,7 +1079,7 @@ fn main() {
         iphone_link_apple::connection::set_loopback_only_test_mode(true);
     }
 
-    // Tahap 245 Pilar 2: Native Win32 Single-Instance Guard BEFORE server, tray, or UI.
+    // Stage 245 Pillar 2: Native Win32 Single-Instance Guard BEFORE server, tray, or UI.
     // Bypassed ONLY for explicit diagnostic/test CLI flags.
     let bypass_single_instance = should_bypass_single_instance(&args);
     let _single_instance_guard = if !bypass_single_instance {

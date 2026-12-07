@@ -533,7 +533,7 @@ pub fn compute_presenter_viewport_rect(
     };
 
     if is_fullscreen && !is_landscape {
-        // Full Screen Portrait Proportional Centered (Tahap 73 & 74): 1 px safe margin top & bottom
+        // Full Screen Portrait Proportional Centered (Stage 73 & 74): 1 px safe margin top & bottom
         let top_y = (TOP_BAR_HEIGHT_PX + 1) as i32;
         let max_h = win_h.saturating_sub(TOP_BAR_HEIGHT_PX + BOTTOM_NAV_HEIGHT_PX + 2).max(1);
         let portrait_aspect = NORMAL_PORTRAIT_STAGE_W as f64 / NORMAL_PORTRAIT_STAGE_H as f64;
@@ -633,7 +633,7 @@ pub fn compute_presenter_viewport_rect(
             (stage_w, fitted_h.min(stage_h).max(1), 0.0)
         }
     } else {
-        // AutoFit, EdgeToEdge, or Smart 1:1 Auto-Snap when diff < 0.12 (Tahap 64)
+        // AutoFit, EdgeToEdge, or Smart 1:1 Auto-Snap when diff < 0.12 (Stage 64)
         (stage_w, stage_h, 0.0)
     };
 
@@ -1071,7 +1071,7 @@ impl D3d11VideoPresenter {
 }
 
 // ============================================================================
-// TAHAP 262 — PILAR 3: Real Win32 Child HWND + DXGI FLIP_DISCARD SwapChain +
+// STAGE 262 — PILLAR 3: Real Win32 Child HWND + DXGI FLIP_DISCARD SwapChain +
 // ID3D11VideoProcessor + < 5 ms GPU Staging Snapshot & 120x260 AutoRotate Probe
 // ============================================================================
 
@@ -2314,7 +2314,7 @@ pub fn compute_post_trim_dimensions(snap: &VramFrameSnapshot) -> (u32, u32) {
     compute_post_trim_dimensions_with_pad(snap, (0, 0))
 }
 
-/// Tahap 274 (Pilar 4): Per-frame atomic rotation policy for AirPlay streams so rotation
+/// Stage 274 (Pillar 4): Per-frame atomic rotation policy for AirPlay streams so rotation
 /// tracks actual decoded frame dimensions on the exact transition frame (0 ms lag behind UI timer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AirplayRenderPolicy {
@@ -2364,7 +2364,7 @@ pub fn resolve_atomic_frame_rotation_deg(
     }
 }
 
-/// Stateless Tahap 278 AirPlay presenter geometry:
+/// Stateless Stage 278 AirPlay presenter geometry:
 /// Always derives `window_is_landscape = dst_w > dst_h` from actual swapchain dimensions, resolves
 /// exact `0° / 90° CW / 270° CW` rotation from `(src_raw, dst_w, dst_h)`, and fills `(0, 0, dst_w, dst_h)`
 /// edge-to-edge under `FitMode::AutoFit` & `FitMode::EdgeToEdge` (0 px letterbox & 0 px pillarbox).
@@ -3085,7 +3085,7 @@ impl LiveVideoHwnd {
         ))
     }
 
-    /// Tahap 274 (Pilar 1): Transitions across orientation/resolution/watchdog switches mid-stream
+    /// Stage 274 (Pillar 1): Transitions across orientation/resolution/watchdog switches mid-stream
     /// WITHOUT painting black frames (`0` `ClearRenderTargetView(BLACK)` and `0` `Present(0, 0)`).
     /// Holds the last clean displayed image in the DXGI swapchain until the first clean IDR
     /// frame of the new dimensions arrives, then atomically overwrites both swapchain backbuffers.
@@ -3132,7 +3132,7 @@ impl LiveVideoHwnd {
         }
         self.width = nw;
         self.height = nh;
-        // Tahap 277 (Pilar 3): ResizeBuffers invalidates backbuffers to black — immediately
+        // Stage 277 (Pillar 3): ResizeBuffers invalidates backbuffers to black — immediately
         // atomically repaint the cached NV12 frame with BT.709 color BEFORE any DComp Commit!
         if self.frames_presented > 0 && self.ring.latest_slot().is_some() {
             let saved_vsync = self.vsync_interval;
@@ -3150,7 +3150,7 @@ impl LiveVideoHwnd {
     /// using hardware `ID3D11VideoProcessor` (`NV12 -> BGRA`, atomic per-frame `0/90/180/270°`
     /// rotation, Fit Modes, 4-edge crop).
     ///
-    /// Tahap 274 (Pilar 1 & 4):
+    /// Stage 274 (Pillar 1 & 4):
     /// - Holds the last valid displayed frame mid-stream if the VRAM ring is momentarily empty
     ///   (ZERO black clear & ZERO empty Present mid-stream).
     /// - Atomically overwrites both `FLIP_SEQUENTIAL` backbuffers on the first clean frame after
@@ -3465,7 +3465,7 @@ impl LiveVideoHwnd {
                     self.last_presenter_key = Some(want_key);
                 }
 
-                // Tahap 280/281 Primary Renderer: Adaptive Multi-Tap HD NV12 -> BGRA Pixel Shader
+                // Stage 280/281 Primary Renderer: Adaptive Multi-Tap HD NV12 -> BGRA Pixel Shader
                 // (zero-copy VRAM, adaptive Lanczos-2 downscale + Catmull-Rom upscale + exact BT.709,
                 // plus zero-extra-tap Subtle Luma-Only CAS 0.28 for HEVC and 0.0 for AirPlay).
                 let sharpen_strength = self.effective_sharpen_strength();
@@ -3619,7 +3619,7 @@ impl LiveVideoHwnd {
         })
     }
 
-    /// Tahap 276 (Pilar 3): Immediately re-presents the cached VFR frame into the current
+    /// Stage 276 (Pillar 3): Immediately re-presents the cached VFR frame into the current
     /// SwapChain dimensions on Maximize / Restore / Fullscreen toggles without waiting for
     /// a new decoded packet and without clearing to black/empty if idle.
     pub fn force_repaint_cached_frame(&mut self) -> Result<LivePresentStats, String> {

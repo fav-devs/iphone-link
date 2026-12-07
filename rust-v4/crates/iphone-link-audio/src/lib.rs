@@ -123,8 +123,8 @@ pub fn probe_zlaac_dll(dll_path: &Path) -> Result<u32, String> {
     Ok(ver)
 }
 
-/// Zero Double Audio controller: Auto-mute speaker fisik iPhone saat stream aktif,
-/// dan restore volume saat streaming berhenti.
+/// Zero Double Audio controller: auto-mutes the iPhone's physical speaker while streaming,
+/// and restores volume when streaming stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ZeroDoubleAudioController;
 
@@ -332,7 +332,7 @@ mod tests {
 }
 
 // ============================================================================
-// TAHAP 239: Native In-Process WinRT AudioPlaybackConnection + WASAPI Bridge
+// STAGE 239: Native In-Process WinRT AudioPlaybackConnection + WASAPI Bridge
 // ============================================================================
 
 #[cfg(windows)]
@@ -667,7 +667,7 @@ mod winrt_a2dp {
                                 u32,
                                 *mut *mut c_void,
                             ) -> i32 = std::mem::transmute(*(*(dev_vec as *mut ComObj)).vtable.add(6));
-                            // Tahap 244 Pilar 1: Enumerate ALL Bluetooth A2DP endpoints first (Name + Id)
+                            // Stage 244 Pillar 1: Enumerate ALL Bluetooth A2DP endpoints first (Name + Id)
                             // and rank by exact MAC -> exact DeviceName -> model -> Apple Vendor ID!
                             let mut raw_entries: Vec<(String, String, *mut c_void)> = Vec::new();
                             if get_sz(dev_vec, &mut count) >= 0 {
@@ -885,7 +885,7 @@ pub fn is_apple_bt_device_id(id: &str) -> bool {
         || low.contains("vid&0002004c")
 }
 
-/// Tahap 244 Pilar 1: Ranks ALL Windows Bluetooth A2DP sink candidates `(name, device_info_id)`
+/// Stage 244 Pillar 1: Ranks ALL Windows Bluetooth A2DP sink candidates `(name, device_info_id)`
 /// against the currently mirrored iPhone's `(preferred_name, preferred_model, preferred_bt_mac)`.
 /// Returns `(orig_idx, score, name, id)` sorted by score descending; non-Apple non-matching
 /// devices (score 0) are excluded.

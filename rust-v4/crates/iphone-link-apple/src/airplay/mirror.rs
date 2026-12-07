@@ -26,7 +26,7 @@ const MAX_MIRROR_PACKET_BYTES: usize = 32 * 1024 * 1024;
 
 /// Continuous AES-128-CTR decryptor for AirPlay mirror H.264 packets (`kind == 0`).
 ///
-/// Tahap 274 Hardening:
+/// Stage 274 Hardening:
 /// - Every `kind == 0` packet ALWAYS advances `self.ctr` by exact `buf.len()` bytes unless
 ///   a strict counter-0 resync is verified.
 /// - Once synced (`self.synced == true`), counter-0 resync (`fresh_ctr`) is ONLY committed when
@@ -71,7 +71,7 @@ impl MirrorDecryptor {
 
     /// Decrypts `buf` in-place along the continuous AES-128-CTR keystream.
     ///
-    /// Tahap 275 Invariant: EVERY `kind == 0` video packet advances `self.ctr` by exact
+    /// Stage 275 Invariant: EVERY `kind == 0` video packet advances `self.ctr` by exact
     /// `buf.len()` bytes (even on validation reject) and never rewinds `self.ctr`. Mid-stream
     /// counter-0 resync requires `>= 3` consecutive decrypt failures + strict IDR/SPS/PPS check.
     pub fn decrypt_in_place(&mut self, buf: &mut [u8]) -> Result<bool, String> {
@@ -652,7 +652,7 @@ fn process_single_mirror_stream(
     stop: &AtomicBool,
     conn_seq: u64,
 ) {
-    // Tahap 255 FIX: Disable delayed ACK (TCP_NODELAY + SIO_TCP_SET_ACK_FREQUENCY=1)
+    // Stage 255 FIX: Disable delayed ACK (TCP_NODELAY + SIO_TCP_SET_ACK_FREQUENCY=1)
     // and use non-blocking TCP + Win32 WSAPoll (0 SO_RCVTIMEO IRP loss, 0 FD_SETSIZE cap!).
     configure_low_latency_std_tcp(&stream);
     let _ = stream.set_nonblocking(true);

@@ -1,4 +1,4 @@
-//! Tahap 265 — Single-Process Native Slint GUI Shell (`--native-ui` & `--native-ui-selftest`).
+//! Stage 265 — Single-Process Native Slint GUI Shell (`--native-ui` & `--native-ui-selftest`).
 //!
 //! Replaces WebView2 HTML/CSS/JS with a single-process WinUI 3 Liquid Glass Slint shell
 //! paired with Windows 11 Thin Acrylic (`SetWindowCompositionAttribute` + `DWMWA_WINDOW_CORNER_PREFERENCE`),
@@ -38,7 +38,6 @@ use crate::dcomp_presenter::{
     DWMSBT_NONE as DCOMP_DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW as DCOMP_DWMSBT_TRANSIENTWINDOW,
     WIN11_SYSTEMBACKDROP_MIN_BUILD,
 };
-use crate::i18n::Lang;
 use crate::native_input::{
     dispatch_char_with_shift_latching, resolve_global_shortcut, resolve_slint_shortcut,
     GlobalShortcutAction, NativeInputRouter,
@@ -94,7 +93,7 @@ pub fn should_use_disk_blur_cache(is_selftest: bool) -> bool {
 }
 
 /// Returns `true` ONLY when active USB/Wi-Fi CoreDevice mirroring needs the 1.2s audio sync poll
-/// (disabled when audio is routed to `"device"` / Hanya perangkat, muted, AirPlay, or bridge already active).
+/// (disabled when audio is routed to `"device"` / Device only, muted, AirPlay, or bridge already active).
 pub fn should_poll_running_status_for_audio(
     streaming: bool,
     airplay_active: bool,
@@ -481,7 +480,7 @@ pub struct TransitionOpacities {
 }
 
 /// Computes deterministic cross-fade opacities (`0.0..=1.0`) across Start, Reveal, and Stop
-/// transitions matching 1:1 Tahap 259 choreography without hard cuts.
+/// transitions matching 1:1 Stage 259 choreography without hard cuts.
 pub fn compute_transition_opacities(kind: StageTransitionKind, progress_01: f32) -> TransitionOpacities {
     let t = progress_01.clamp(0.0, 1.0);
     let eased = ease_out_cubic(t);
@@ -793,7 +792,7 @@ fn trigger_live_pli_burst() {
 /// so Full Screen Drawer transitions glide smoothly at 60 Hz with exact post-trim source alignment.
 /// When `is_airplay_mode && !is_landscape`, enforces Portrait effective aspect atomically so
 /// orientation switches (`1920x888 <-> 888x1920`) never squish horizontally for even 1 frame.
-/// Tahap 275 (Pilar 2): Hard-clamps any computed video rectangle strictly inside `[stage_x..stage_x+stage_width]`
+/// Stage 275 (Pillar 2): Hard-clamps any computed video rectangle strictly inside `[stage_x..stage_x+stage_width]`
 /// and `[stage_y..stage_y+stage_height]` so DComp video NEVER leaves a dark gap under Top Bar or slides down
 /// over Top/Bottom Slint bars under any DPI/fit_mode/adaptive scale combination.
 pub fn clamp_video_rect_to_stage(rect: ActiveVideoPhysicalRect) -> ActiveVideoPhysicalRect {
@@ -896,7 +895,7 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
             || ((target_aspect - stage_aspect).abs() / stage_aspect) < 0.04);
 
     let (vx, vy, vw, vh) = if is_fullscreen && !is_landscape {
-        // Tahap 276 (Pilar 3): Portrait Full Screen ALWAYS fills full stage height cleanly (with
+        // Stage 276 (Pillar 3): Portrait Full Screen ALWAYS fills full stage height cleanly (with
         // zero bottom gap and zero leftward shift even on repeat toggles or Drawer open/close).
         let port_w = eff_w.min(eff_h).max(1.0);
         let port_h = eff_w.max(eff_h).max(1.0);
@@ -911,7 +910,7 @@ pub fn compute_active_video_physical_rect_with_drawer_w_and_mode(
         let top = stage_y + ((stage_h.saturating_sub(vh)) / 2) as i32;
         (left, top, vw, vh)
     } else if is_fullscreen && is_landscape {
-        // Tahap 277 (Pilar 3): Landscape Full Screen fits dual bounds `(stage_w, stage_h)` with
+        // Stage 277 (Pillar 3): Landscape Full Screen fits dual bounds `(stage_w, stage_h)` with
         // `drawer_px == 0` when closed, centered sharp across the monitor (never stuck 840x468 top-left).
         let land_w = eff_w.max(eff_h).max(1.0);
         let land_h = eff_w.min(eff_h).max(1.0);
@@ -1733,7 +1732,7 @@ fn apply_native_thin_acrylic(hwnd: isize, dark_mode: bool, is_fullscreen: bool) 
 }
 
 // ============================================================================
-// TAHAP 265 WIN32 PARENT HWND SUBCLASS (DRAG HTCAPTION, CURSOR, KEYBOARD)
+// STAGE 265 WIN32 PARENT HWND SUBCLASS (DRAG HTCAPTION, CURSOR, KEYBOARD)
 // ============================================================================
 
 /// Pure hit-test geometry for Top Bar drag (`HTCAPTION`) vs right-side icon buttons (`HTCLIENT`).
@@ -2154,7 +2153,7 @@ fn inprocess_api(
     String::from_utf8_lossy(&resp.body).into_owned()
 }
 
-/// 1:1 Tahap 259 Bottom Bar dispatcher matching `handset/web/app.js` (`pressHome(1)`, `pressHome(2)`, `/mirror/gesture`).
+/// 1:1 Stage 259 Bottom Bar dispatcher matching `handset/web/app.js` (`pressHome(1)`, `pressHome(2)`, `/mirror/gesture`).
 fn execute_tahap259_bottom_nav(
     state: &Arc<Mutex<server_v4::AppState>>,
     web_dir: &Path,
@@ -2272,7 +2271,7 @@ pub fn resolve_airplay_native_orientation_plan(
     })
 }
 
-/// Tahap 278 (Pilar 3): Manual-only AirPlay orientation lock (`auto_rotate_enabled == false`).
+/// Stage 278 (Pillar 3): Manual-only AirPlay orientation lock (`auto_rotate_enabled == false`).
 /// Keeps AirPlay window strictly Vertical (`346x832`) by default across `994x2160` (`0°`) and
 /// `2160x994` (`90° CW`) until the user explicitly invokes Rotate (`Alt+H` / top-bar Rotate),
 /// which flips to Horizontal (`840x468`) at `0°` (`2160x994`) or `270° CW` (`994x2160`).
@@ -2317,7 +2316,7 @@ pub fn resolve_airplay_hid_rotation_deg(
 }
 
 /// Dispatches any of the 6 Side Drawer Hardware & System Gesture Keys via the exact proven
-/// Tahap 259 pipeline (`notifications` / `control_center` top edge `y=0` swipes + PLI,
+/// Stage 259 pipeline (`notifications` / `control_center` top edge `y=0` swipes + PLI,
 /// `lock` 25ms anti-Siri short tap, `mute` / `volume-up` / `volume-down` consumer HID),
 /// cancelling active touchpad touch first.
 pub fn execute_tahap259_hardware_key(
@@ -2462,7 +2461,7 @@ fn execute_wake_unlock_action(
 }
 
 // ============================================================================
-// TAHAP 265 HELPERS: READ-ONLY UI ACTION LOG (0 PII), DIAGNOSTICS & START RESOLVER
+// STAGE 265 HELPERS: READ-ONLY UI ACTION LOG (0 PII), DIAGNOSTICS & START RESOLVER
 // ============================================================================
 
 #[derive(Debug, Clone)]
@@ -2515,7 +2514,7 @@ pub fn record_ui_action(action: &str, detail: &str, ui: Option<&MainWindow>) {
             rotation_deg: 0,
             is_fullscreen: false,
             dark_mode: true,
-            lang_en: false,
+            lang_en: true,
             fit_mode: String::new(),
             device_profile: String::new(),
             stream_mode: String::new(),
@@ -2631,7 +2630,7 @@ struct LaunchpadDeviceSummary {
     wifi_text: String,
 }
 
-fn parse_launchpad_from_status(val: &serde_json::Value, lang_en: bool) -> LaunchpadDeviceSummary {
+fn parse_launchpad_from_status(val: &serde_json::Value) -> LaunchpadDeviceSummary {
     let selected = val
         .get("selectedUdid")
         .and_then(|v| v.as_str())
@@ -2720,11 +2719,7 @@ fn parse_launchpad_from_status(val: &serde_json::Value, lang_en: bool) -> Launch
                 sel_wifi = wifi_up;
                 sel_ready = online;
                 sel_detail = if !ip.is_empty() {
-                    if lang_en {
-                        format!("{model} · {badge} · iPhone IP: {ip}")
-                    } else {
-                        format!("{model} · {badge} · IP iPhone: {ip}")
-                    }
+                    format!("{model} · {badge} · iPhone IP: {ip}")
                 } else {
                     format!("{model} · {badge}")
                 };
@@ -2745,28 +2740,20 @@ fn parse_launchpad_from_status(val: &serde_json::Value, lang_en: bool) -> Launch
     let model_name = hero_base.to_string();
     let hero_title = if !sel_name.is_empty() {
         if sel_ready {
-            if lang_en { format!("{hero_base} ready") } else { format!("{hero_base} siap") }
+            format!("{hero_base} ready")
         } else {
             format!("{hero_base} (Offline)")
         }
-    } else if lang_en {
-        "Connect your iPhone".to_string()
     } else {
-        "Hubungkan iPhone Anda".to_string()
+        "Connect your iPhone".to_string()
     };
 
-    let hero_subtitle = if lang_en {
-        "Unlock screen, then press Start mirroring.".to_string()
-    } else {
-        "Buka kunci, lalu tekan Mulai mirroring.".to_string()
-    };
+    let hero_subtitle = "Unlock screen, then press Start mirroring.".to_string();
 
     let pill_title = if !sel_name.is_empty() {
         sel_name.clone()
-    } else if lang_en {
-        "Scanning iOS devices...".to_string()
     } else {
-        "Memindai perangkat iOS...".to_string()
+        "Scanning iOS devices...".to_string()
     };
     let pill_detail = if !sel_detail.is_empty() {
         sel_detail.clone()
@@ -2774,34 +2761,18 @@ fn parse_launchpad_from_status(val: &serde_json::Value, lang_en: bool) -> Launch
         "USB / Wi-Fi Auto-Discovery".to_string()
     };
     let wifi_text = if sel_ready && !sel_ip.is_empty() {
-        if lang_en {
-            format!("Wi-Fi Ready (iPhone LAN IP: {sel_ip})")
-        } else {
-            format!("Wi-Fi Siap (IP iPhone di LAN: {sel_ip})")
-        }
+        format!("Wi-Fi Ready (iPhone LAN IP: {sel_ip})")
     } else if sel_ready && !sel_detail.is_empty() {
         sel_detail.clone()
-    } else if lang_en {
-        "Ready to scan iPhone over LAN Wi-Fi.".to_string()
     } else {
-        "Siap memindai iPhone di jaringan Wi-Fi LAN.".to_string()
+        "Ready to scan iPhone over LAN Wi-Fi.".to_string()
     };
     let status_pill_short = if sel_wifi && !sel_ip.is_empty() {
-        if lang_en {
-            format!("Wi-Fi · iPhone IP: {sel_ip}")
-        } else {
-            format!("Wi-Fi · IP iPhone: {sel_ip}")
-        }
+        format!("Wi-Fi · iPhone IP: {sel_ip}")
     } else if sel_usb {
-        if lang_en {
-            "USB Ready".to_string()
-        } else {
-            "USB Siap".to_string()
-        }
-    } else if lang_en {
-        "Ready".to_string()
+        "USB Ready".to_string()
     } else {
-        "Siap".to_string()
+        "Ready".to_string()
     };
     let status_pill_wide = status_pill_short.clone();
 
@@ -2822,50 +2793,41 @@ fn parse_launchpad_from_status(val: &serde_json::Value, lang_en: bool) -> Launch
 
 fn parse_device_cards_from_status(
     val: &serde_json::Value,
-    lang_en: bool,
 ) -> (Vec<DeviceCardItem>, String) {
-    let sum = parse_launchpad_from_status(val, lang_en);
+    let sum = parse_launchpad_from_status(val);
     (sum.cards, sum.selected_udid)
 }
 
-fn build_diag_rows_from_json(val: &serde_json::Value, lang_en: bool) -> Vec<DiagRow> {
+fn build_diag_rows_from_json(val: &serde_json::Value) -> Vec<DiagRow> {
     let d = val.get("diagnostics").unwrap_or(val);
-    let item = |label_id: &str, label_en: &str, ok_key: &str, lbl_id_key: &str, lbl_en_key: &str| {
+    let item = |label_en: &str, ok_key: &str, lbl_en_key: &str| {
         let ok = d.get(ok_key).and_then(|v| v.as_bool()).unwrap_or(false);
-        let status = if lang_en {
-            d.get(lbl_en_key).and_then(|v| v.as_str()).unwrap_or(if ok { "OK" } else { "Pending" })
-        } else {
-            d.get(lbl_id_key).and_then(|v| v.as_str()).unwrap_or(if ok { "Siap" } else { "Belum" })
-        };
+        let status = d.get(lbl_en_key).and_then(|v| v.as_str()).unwrap_or(if ok { "OK" } else { "Pending" });
         DiagRow {
-            label: SharedString::from(if lang_en { label_en } else { label_id }),
+            label: SharedString::from(label_en),
             status: SharedString::from(status),
             ok,
         }
     };
     let dev_ok = d.get("developer_mode_bool").and_then(|v| v.as_bool()).unwrap_or(false);
-    let dev_status = if lang_en {
-        d.get("developer_mode_label").and_then(|v| v.as_str()).unwrap_or("Check USB")
-    } else {
-        d.get("developer_mode_label_id").and_then(|v| v.as_str()).unwrap_or("Cek via USB")
-    };
+    let dev_status = d.get("developer_mode_label").and_then(|v| v.as_str()).unwrap_or("Check USB");
     vec![
-        item("Apple USB Driver", "Apple USB Driver", "apple_driver_installed", "apple_driver_label_id", "apple_driver_label"),
-        item("Layanan Apple Mobile", "Apple Mobile Service", "apple_service_running", "apple_service_label_id", "apple_service_label"),
-        item("Layanan usbmuxd (27015)", "usbmuxd Service (27015)", "tcp_port_27015_normal", "tcp_port_label_id", "tcp_port_label"),
-        item("Codec Video HEVC 60fps", "HEVC 60fps Video Codec", "hevc_codec_installed", "hevc_codec_label_id", "hevc_codec_label"),
+        item("Apple USB Driver", "apple_driver_installed", "apple_driver_label"),
+        item("Apple Mobile Service", "apple_service_running", "apple_service_label"),
+        item("usbmuxd Service (27015)", "tcp_port_27015_normal", "tcp_port_label"),
+        item("HEVC 60fps Video Codec", "hevc_codec_installed", "hevc_codec_label"),
         DiagRow {
-            label: SharedString::from(if lang_en { "iOS Developer Mode" } else { "Developer Mode iOS" }),
+            label: SharedString::from("iOS Developer Mode"),
             status: SharedString::from(dev_status),
             ok: dev_ok,
         },
     ]
 }
 
-fn extract_amfi_ui_feedback(dv: &serde_json::Value, lang_en: bool) -> (bool, String) {
+fn extract_amfi_ui_feedback(dv: &serde_json::Value) -> (bool, String) {
     let ok = dv.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-    let primary = if lang_en { "message_en" } else { "message_id" };
-    let secondary = if lang_en { "message_id" } else { "message_en" };
+    let primary = "message_en";
+    let secondary = "message_id";
     let msg = dv
         .get(primary)
         .or_else(|| dv.get(secondary))
@@ -2877,15 +2839,9 @@ fn extract_amfi_ui_feedback(dv: &serde_json::Value, lang_en: bool) -> (bool, Str
         .map(str::to_string)
         .unwrap_or_else(|| {
             if ok {
-                if lang_en {
-                    "Developer Mode menu revealed on your iPhone. Open Settings -> Privacy & Security -> Developer Mode -> Turn On.".to_string()
-                } else {
-                    "Menu Developer Mode berhasil dimunculkan. Buka Pengaturan -> Privasi & Keamanan -> Mode Pengembang -> Nyalakan.".to_string()
-                }
-            } else if lang_en {
-                "Connect your iPhone via USB cable, unlock it, and tap Trust This Computer first.".to_string()
+                "Developer Mode menu revealed on your iPhone. Open Settings -> Privacy & Security -> Developer Mode -> Turn On.".to_string()
             } else {
-                "Hubungkan iPhone via kabel USB, buka kunci layar, & ketuk Trust This Computer terlebih dahulu.".to_string()
+                "Connect your iPhone via USB cable, unlock it, and tap Trust This Computer first.".to_string()
             }
         });
     (ok, msg)
@@ -2893,7 +2849,6 @@ fn extract_amfi_ui_feedback(dv: &serde_json::Value, lang_en: bool) -> (bool, Str
 
 fn format_updater_ui_state(
     v: &serde_json::Value,
-    lang_en: bool,
 ) -> (bool, String, String, String, String) {
     let update_avail = v
         .get("updateAvailable")
@@ -2920,85 +2875,44 @@ fn format_updater_ui_state(
         .trim()
         .to_string();
     let status_text = if update_avail {
-        if lang_en {
-            format!("New version available: iPhone Link v{latest_ver}")
-        } else {
-            format!("Tersedia pembaruan: iPhone Link v{latest_ver}")
-        }
-    } else if lang_en {
-        format!("iPhone Link v{} is up to date.", crate::updater::CURRENT_VERSION)
+        format!("New version available: iPhone Link v{latest_ver}")
     } else {
-        format!("iPhone Link v{} sudah versi terbaru.", crate::updater::CURRENT_VERSION)
+        format!("iPhone Link v{} is up to date.", crate::updater::CURRENT_VERSION)
     };
     (update_avail, latest_ver, release_url, download_url, status_text)
 }
 
-fn format_anti_blank_overlay_copy(reason: &str, lang_en: bool) -> (String, String) {
+fn format_anti_blank_overlay_copy(reason: &str) -> (String, String) {
     match reason {
         "media_feature_pack_missing" => {
-            if lang_en {
-                (
-                    "Media Feature Pack Required".to_string(),
-                    "Windows N/KN is missing Media Foundation codecs (H.264/HEVC). Open Optional Features, install Media Feature Pack, then restart Windows.".to_string(),
-                )
-            } else {
-                (
-                    "Media Feature Pack Belum Terpasang".to_string(),
-                    "Windows Edisi N/KN belum memiliki codec Media Foundation (H.264/HEVC). Buka Optional Features, pasang Media Feature Pack, lalu restart Windows.".to_string(),
-                )
-            }
+            (
+                "Media Feature Pack Required".to_string(),
+                "Windows N/KN is missing Media Foundation codecs (H.264/HEVC). Open Optional Features, install Media Feature Pack, then restart Windows.".to_string(),
+            )
         }
         "ios_below_27" => {
-            if lang_en {
-                (
-                    "AirPlay Mode Required (iOS < 27)".to_string(),
-                    "Apple limits 60fps USB mirroring and mouse/keyboard control to iOS 27+. Switch to AirPlay Mode (Wi-Fi) for display & audio (view-only).".to_string(),
-                )
-            } else {
-                (
-                    "Mode AirPlay Diperlukan (iOS < 27)".to_string(),
-                    "Apple membatasi mirroring USB 60fps & kontrol mouse/keyboard hanya untuk iOS 27+. Lanjut ke Mode AirPlay (Wi-Fi) untuk tampilan & audio saja.".to_string(),
-                )
-            }
+            (
+                "AirPlay Mode Required (iOS < 27)".to_string(),
+                "Apple limits 60fps USB mirroring and mouse/keyboard control to iOS 27+. Switch to AirPlay Mode (Wi-Fi) for display & audio (view-only).".to_string(),
+            )
         }
         "hevc_mft_missing" => {
-            if lang_en {
-                (
-                    "HEVC Codec Missing on This PC".to_string(),
-                    "Your PC does not have HEVC Video Extensions yet. Switch to AirPlay H.264 (works on all Windows 10/11 PCs) or install Free HEVC.".to_string(),
-                )
-            } else {
-                (
-                    "Codec Video HEVC Belum Terpasang".to_string(),
-                    "PC belum memiliki HEVC Video Extensions. Pindah ke Mode AirPlay H.264 (berjalan di semua PC Windows 10/11) atau pasang HEVC Gratis.".to_string(),
-                )
-            }
+            (
+                "HEVC Codec Missing on This PC".to_string(),
+                "Your PC does not have HEVC Video Extensions yet. Switch to AirPlay H.264 (works on all Windows 10/11 PCs) or install Free HEVC.".to_string(),
+            )
         }
         "decoder_init_failed" => {
-            if lang_en {
-                (
-                    "Hardware HEVC Decoder Failed".to_string(),
-                    "GPU HEVC decoding could not initialize. Switch to AirPlay H.264 (built-in Windows decoder) or install Free HEVC Extensions.".to_string(),
-                )
-            } else {
-                (
-                    "Dekoder HEVC GPU Gagal Dimulai".to_string(),
-                    "Dekoder hardware HEVC gagal diinisialisasi. Pindah ke Mode AirPlay H.264 (bawaan Windows) atau pasang HEVC Gratis.".to_string(),
-                )
-            }
+            (
+                "Hardware HEVC Decoder Failed".to_string(),
+                "GPU HEVC decoding could not initialize. Switch to AirPlay H.264 (built-in Windows decoder) or install Free HEVC Extensions.".to_string(),
+            )
         }
         _ => {
-            if lang_en {
-                (
-                    "No Video Frame Received Yet".to_string(),
-                    "Mirroring started but no frame rendered after 7s. Switch to AirPlay H.264 (compatible with iOS 17-26 & Win 10) or install Free HEVC.".to_string(),
-                )
-            } else {
-                (
-                    "Belum Ada Frame Video Masuk".to_string(),
-                    "Sesi berjalan tetapi belum ada frame tampil setelah 7 detik. Pindah ke AirPlay H.264 (kompatibel iOS 17-26 & Win 10) atau pasang HEVC Gratis.".to_string(),
-                )
-            }
+            (
+                "No Video Frame Received Yet".to_string(),
+                "Mirroring started but no frame rendered after 7s. Switch to AirPlay H.264 (compatible with iOS 17-26 & Win 10) or install Free HEVC.".to_string(),
+            )
         }
     }
 }
@@ -3020,15 +2934,11 @@ pub enum StartMirrorOutcome {
     Error(String),
 }
 
-pub fn parse_start_mirror_outcome_v2(resp: &str, lang_en: bool) -> StartMirrorOutcome {
+pub fn parse_start_mirror_outcome_v2(resp: &str) -> StartMirrorOutcome {
     let v: serde_json::Value = match serde_json::from_str(resp) {
         Ok(val) => val,
         Err(_) => {
-            return StartMirrorOutcome::Error(if lang_en {
-                "Failed to parse start-mirror response from local engine.".to_string()
-            } else {
-                "Gagal membaca respons mulai mirroring dari mesin lokal.".to_string()
-            });
+            return StartMirrorOutcome::Error("Failed to parse start-mirror response from local engine.".to_string());
         }
     };
     if v.get("requiresDecision")
@@ -3086,7 +2996,7 @@ pub fn parse_start_mirror_outcome_v2(resp: &str, lang_en: bool) -> StartMirrorOu
         .map(str::to_string);
     let err_msg = v
         .get("error")
-        .or_else(|| v.get(if lang_en { "message_en" } else { "message_id" }))
+        .or_else(|| v.get("message_en"))
         .or_else(|| v.get("message"))
         .or_else(|| v.get("detail"))
         .and_then(|x| x.as_str())
@@ -3099,11 +3009,7 @@ pub fn parse_start_mirror_outcome_v2(resp: &str, lang_en: bool) -> StartMirrorOu
         || !err_msg.is_empty()
         || (phase != "running" && phase != "starting" && phase != "waiting_airplay")
     {
-        let fallback = if lang_en {
-            "Could not start mirroring. Verify iPhone unlock & USB/Wi-Fi connection."
-        } else {
-            "Gagal memulai mirroring. Pastikan iPhone terbuka kuncinya & koneksi USB/Wi-Fi aktif."
-        };
+        let fallback = "Could not start mirroring. Verify iPhone unlock & USB/Wi-Fi connection.";
         return StartMirrorOutcome::Error(if err_msg.is_empty() {
             fallback.to_string()
         } else {
@@ -3126,9 +3032,8 @@ pub fn parse_start_mirror_outcome_v2(resp: &str, lang_en: bool) -> StartMirrorOu
 #[allow(dead_code)]
 fn parse_start_mirror_outcome_ex(
     resp: &str,
-    lang_en: bool,
 ) -> Result<(String, String, Option<String>), String> {
-    match parse_start_mirror_outcome_v2(resp, lang_en) {
+    match parse_start_mirror_outcome_v2(resp) {
         StartMirrorOutcome::Started {
             phase,
             stage,
@@ -3139,20 +3044,14 @@ fn parse_start_mirror_outcome_ex(
             message_id,
             message_en,
             ..
-        } => Err(if lang_en {
-            if message_en.is_empty() { message_id } else { message_en }
-        } else if message_id.is_empty() {
-            message_en
-        } else {
-            message_id
-        }),
+        } => Err(if message_en.is_empty() { message_id } else { message_en }),
         StartMirrorOutcome::Error(e) => Err(e),
     }
 }
 
 #[allow(dead_code)]
-fn parse_start_mirror_outcome(resp: &str, lang_en: bool) -> Result<(String, String), String> {
-    parse_start_mirror_outcome_ex(resp, lang_en).map(|(ph, stg, _)| (ph, stg))
+fn parse_start_mirror_outcome(resp: &str) -> Result<(String, String), String> {
+    parse_start_mirror_outcome_ex(resp).map(|(ph, stg, _)| (ph, stg))
 }
 
 fn resolve_udid_and_start_mirror_v2(
@@ -3161,7 +3060,6 @@ fn resolve_udid_and_start_mirror_v2(
     initial_udid: &str,
     transport: &str,
     stream_mode: &str,
-    lang_en: bool,
 ) -> StartMirrorOutcome {
     let mut udid = initial_udid.trim().to_string();
     let tr = if transport.eq_ignore_ascii_case("usb") { "usb" } else { "wifi" };
@@ -3170,7 +3068,7 @@ fn resolve_udid_and_start_mirror_v2(
     if udid.is_empty() {
         let status_body = inprocess_api(state, web_dir, "GET", "/api/status", "");
         if let Ok(sv) = serde_json::from_str(&status_body) {
-            let sum = parse_launchpad_from_status(&sv, lang_en);
+            let sum = parse_launchpad_from_status(&sv);
             if !sum.selected_udid.is_empty() {
                 udid = sum.selected_udid;
             }
@@ -3183,18 +3081,14 @@ fn resolve_udid_and_start_mirror_v2(
             }
             let status_body2 = inprocess_api(state, web_dir, "GET", "/api/status", "");
             if let Ok(sv2) = serde_json::from_str(&status_body2) {
-                let sum2 = parse_launchpad_from_status(&sv2, lang_en);
+                let sum2 = parse_launchpad_from_status(&sv2);
                 udid = sum2.selected_udid;
             }
         }
     }
 
     if udid.is_empty() && mode != "airplay" {
-        return StartMirrorOutcome::Error(if lang_en {
-            "No iPhone selected or detected yet. Plug in USB or tap Pindai Wi-Fi first.".to_string()
-        } else {
-            "Belum ada iPhone terdeteksi. Hubungkan kabel USB atau klik Pindai Wi-Fi terlebih dahulu.".to_string()
-        });
+        return StartMirrorOutcome::Error("No iPhone selected or detected yet. Plug in USB or tap Scan Wi-Fi first.".to_string());
     }
 
     let body = format!(
@@ -3205,7 +3099,7 @@ fn resolve_udid_and_start_mirror_v2(
         escape_json(mode)
     );
     let resp = inprocess_api(state, web_dir, "POST", "/api/screen/start", &body);
-    parse_start_mirror_outcome_v2(&resp, lang_en)
+    parse_start_mirror_outcome_v2(&resp)
 }
 
 #[allow(dead_code)]
@@ -3215,7 +3109,6 @@ fn resolve_udid_and_start_mirror_ex(
     initial_udid: &str,
     transport: &str,
     stream_mode: &str,
-    lang_en: bool,
 ) -> Result<(String, String, Option<String>), String> {
     match resolve_udid_and_start_mirror_v2(
         state,
@@ -3223,7 +3116,6 @@ fn resolve_udid_and_start_mirror_ex(
         initial_udid,
         transport,
         stream_mode,
-        lang_en,
     ) {
         StartMirrorOutcome::Started {
             phase,
@@ -3235,13 +3127,7 @@ fn resolve_udid_and_start_mirror_ex(
             message_id,
             message_en,
             ..
-        } => Err(if lang_en {
-            if message_en.is_empty() { message_id } else { message_en }
-        } else if message_id.is_empty() {
-            message_en
-        } else {
-            message_id
-        }),
+        } => Err(if message_en.is_empty() { message_id } else { message_en }),
         StartMirrorOutcome::Error(e) => Err(e),
     }
 }
@@ -3253,9 +3139,8 @@ fn resolve_udid_and_start_mirror(
     initial_udid: &str,
     transport: &str,
     stream_mode: &str,
-    lang_en: bool,
 ) -> Result<(String, String), String> {
-    resolve_udid_and_start_mirror_ex(state, web_dir, initial_udid, transport, stream_mode, lang_en)
+    resolve_udid_and_start_mirror_ex(state, web_dir, initial_udid, transport, stream_mode)
         .map(|(ph, stg, _)| (ph, stg))
 }
 
@@ -3386,7 +3271,7 @@ fn sync_dcomp_video_layout_with_dims(
     sync_dcomp_video_layout(hwnd, ui, pipeline, active_rect_shared, force_visible)
 }
 
-/// Tahap 275 (Pilar 3): Resolves the Top Bar status pill strictly displaying `"AirPlay"`
+/// Stage 275 (Pillar 3): Resolves the Top Bar status pill strictly displaying `"AirPlay"`
 /// whenever AirPlay is actively streaming (`phase == "running"` & `(is_airplay_active || transport == "airplay")`),
 /// while preserving `"Mirroring · Wi-Fi"` for CoreDevice Wi-Fi HEVC and `"Mirroring · USB"` for USB.
 pub fn resolve_topbar_status_pill_text(
@@ -3394,7 +3279,6 @@ pub fn resolve_topbar_status_pill_text(
     stage: &str,
     transport: &str,
     airplay_active: bool,
-    lang_en: bool,
 ) -> String {
     match phase {
         "running" => {
@@ -3411,25 +3295,21 @@ pub fn resolve_topbar_status_pill_text(
             }
         }
         "waiting_airplay" => {
-            if lang_en { "AirPlay Ready".to_string() } else { "AirPlay Siap".to_string() }
+            "AirPlay Ready".to_string()
         }
         "starting" => {
             if stage == "waiting_airplay" || airplay_active || transport.eq_ignore_ascii_case("airplay") {
-                if lang_en { "AirPlay Ready".to_string() } else { "AirPlay Siap".to_string() }
-            } else if lang_en {
-                "Connecting\u{2026}".to_string()
+                "AirPlay Ready".to_string()
             } else {
-                "Menyambungkan\u{2026}".to_string()
+                "Connecting\u{2026}".to_string()
             }
         }
         "error" => "Error".to_string(),
         _ => {
             if stage == "waiting_airplay" {
-                if lang_en { "AirPlay Ready".to_string() } else { "AirPlay Siap".to_string() }
-            } else if lang_en {
-                "Ready".to_string()
+                "AirPlay Ready".to_string()
             } else {
-                "Siap".to_string()
+                "Ready".to_string()
             }
         }
     }
@@ -3466,9 +3346,8 @@ fn format_status_pill_with_transport(
     stage: &str,
     transport: &str,
     airplay_active: bool,
-    lang_en: bool,
 ) -> String {
-    resolve_topbar_status_pill_text(phase, stage, transport, airplay_active, lang_en)
+    resolve_topbar_status_pill_text(phase, stage, transport, airplay_active)
 }
 
 pub fn resolve_compact_topbar_status_pill_text(full_pill: &str, topbar_wide: bool) -> String {
@@ -3478,8 +3357,6 @@ pub fn resolve_compact_topbar_status_pill_text(full_pill: &str, topbar_wide: boo
         "Mirroring".to_string()
     } else if full_pill.starts_with("AirPlay") {
         "AirPlay".to_string()
-    } else if full_pill.starts_with("Menyambung") {
-        "Menyambung".to_string()
     } else if full_pill.starts_with("Connecting") {
         "Connecting".to_string()
     } else {
@@ -3488,9 +3365,9 @@ pub fn resolve_compact_topbar_status_pill_text(full_pill: &str, topbar_wide: boo
 }
 
 #[allow(dead_code)]
-fn format_status_pill(phase: &str, stage: &str, airplay_active: bool, lang_en: bool) -> String {
+fn format_status_pill(phase: &str, stage: &str, airplay_active: bool) -> String {
     let tr = if airplay_active { "wifi" } else { "usb" };
-    format_status_pill_with_transport(phase, stage, tr, airplay_active, lang_en)
+    format_status_pill_with_transport(phase, stage, tr, airplay_active)
 }
 
 #[inline]
@@ -3522,20 +3399,14 @@ pub fn compute_audio_ui_presentation(
     pc_bridge_connecting: bool,
     pc_bridge_state_kind: &str,
     pc_bridge_device: &str,
-    lang_en: bool,
 ) -> AudioUiPresentation {
     if !audio_pc_pref {
         return AudioUiPresentation {
             live_active: false,
             live_state: "device",
             bt_active: false,
-            telemetry_text: if lang_en { "iPhone Only" } else { "Di iPhone" }.to_string(),
-            banner_text: if lang_en {
-                "Audio played on iPhone only"
-            } else {
-                "Audio diputar di iPhone saja"
-            }
-            .to_string(),
+            telemetry_text: "iPhone Only".to_string(),
+            banner_text: "Audio played on iPhone only".to_string(),
         };
     }
     if audio_muted {
@@ -3544,12 +3415,7 @@ pub fn compute_audio_ui_presentation(
             live_state: "muted",
             bt_active: false,
             telemetry_text: "Muted".to_string(),
-            banner_text: if lang_en {
-                "PC Audio muted (Alt+M to unmute)"
-            } else {
-                "Audio PC dibisukan (Alt+M untuk bunyi)"
-            }
-            .to_string(),
+            banner_text: "PC Audio muted (Alt+M to unmute)".to_string(),
         };
     }
     if airplay_active {
@@ -3567,32 +3433,21 @@ pub fn compute_audio_ui_presentation(
             live_state: "standby",
             bt_active: false,
             telemetry_text: "Standby".to_string(),
-            banner_text: if lang_en {
-                "AirPlay Audio Ready (Auto on playback)"
-            } else {
-                "Audio AirPlay Siap (Otomatis saat video diputar)"
-            }
-            .to_string(),
+            banner_text: "AirPlay Audio Ready (Auto on playback)".to_string(),
         };
     }
     if pc_bridge_active {
         let dev = pc_bridge_device.trim();
         let banner = if !dev.is_empty() {
-            if lang_en {
-                format!("A2DP Connected: {dev} (48 kHz WASAPI)")
-            } else {
-                format!("A2DP Terhubung: {dev} (48 kHz WASAPI)")
-            }
-        } else if lang_en {
-            "PC Audio Active (48 kHz WASAPI / A2DP)".to_string()
+            format!("A2DP Connected: {dev} (48 kHz WASAPI)")
         } else {
-            "Audio PC Aktif (48 kHz WASAPI / A2DP)".to_string()
+            "PC Audio Active (48 kHz WASAPI / A2DP)".to_string()
         };
         return AudioUiPresentation {
             live_active: true,
             live_state: "active",
             bt_active: true,
-            telemetry_text: if lang_en { "BT A2DP Active" } else { "BT A2DP Aktif" }.to_string(),
+            telemetry_text: "BT A2DP Active".to_string(),
             banner_text: banner,
         };
     }
@@ -3601,13 +3456,8 @@ pub fn compute_audio_ui_presentation(
             live_active: false,
             live_state: "connecting",
             bt_active: false,
-            telemetry_text: if lang_en { "Connecting..." } else { "Menyambungkan..." }.to_string(),
-            banner_text: if lang_en {
-                "Connecting PC Audio (Bluetooth A2DP)..."
-            } else {
-                "Menyambungkan Audio PC (Bluetooth A2DP)..."
-            }
-            .to_string(),
+            telemetry_text: "Connecting...".to_string(),
+            banner_text: "Connecting PC Audio (Bluetooth A2DP)...".to_string(),
         };
     }
     if streaming_running && pc_bridge_state_kind == "error" {
@@ -3615,13 +3465,8 @@ pub fn compute_audio_ui_presentation(
             live_active: false,
             live_state: "error",
             bt_active: false,
-            telemetry_text: if lang_en { "BT Disconnected" } else { "BT Terputus" }.to_string(),
-            banner_text: if lang_en {
-                "Bluetooth A2DP not connected (pair iPhone <-> PC in Windows)"
-            } else {
-                "Bluetooth A2DP belum tersambung (pastikan Bluetooth iPhone <-> PC terhubung)"
-            }
-            .to_string(),
+            telemetry_text: "BT Disconnected".to_string(),
+            banner_text: "Bluetooth A2DP not connected (pair iPhone <-> PC in Windows)".to_string(),
         };
     }
     AudioUiPresentation {
@@ -3629,12 +3474,7 @@ pub fn compute_audio_ui_presentation(
         live_state: "standby",
         bt_active: false,
         telemetry_text: "Standby".to_string(),
-        banner_text: if lang_en {
-            "PC Audio Ready (Auto on mirror start)"
-        } else {
-            "Audio PC Siap (Otomatis aktif saat mirroring)"
-        }
-        .to_string(),
+        banner_text: "PC Audio Ready (Auto on mirror start)".to_string(),
     }
 }
 
@@ -3717,7 +3557,6 @@ pub fn run_native_ui(
     // Hydrate initial state from user_settings.json (Fresh-install always defaults stream_mode="auto")
     let (
         init_dark,
-        init_en,
         init_transport,
         init_fit,
         init_ar,
@@ -3740,7 +3579,6 @@ pub fn run_native_ui(
         let st = state.lock().unwrap();
         (
             st.theme != "light",
-            st.language == Lang::En,
             if st.transport.eq_ignore_ascii_case("wifi") {
                 "wifi".to_string()
             } else {
@@ -3788,7 +3626,8 @@ pub fn run_native_ui(
     };
 
     ui.set_dark_mode(init_dark);
-    ui.set_lang_en(init_en);
+    // English-only build: always run the UI in English.
+    ui.set_lang_en(true);
     ui.set_transport_tab(SharedString::from(init_transport.as_str()));
     ui.set_stream_mode(SharedString::from("auto"));
     ui.set_fit_mode(SharedString::from(init_fit.as_str()));
@@ -3812,7 +3651,6 @@ pub fn run_native_ui(
         false,
         "idle",
         "",
-        init_en,
     );
     ui.set_audio_pc_active(init_audio_pc);
     ui.set_bt_audio_active(init_audio_pres.bt_active);
@@ -3837,7 +3675,7 @@ pub fn run_native_ui(
     ui.set_first_frame_ready(false);
     ui.set_auto_check_update(init_auto_chk);
     ui.set_update_channel(SharedString::from(init_upd_ch.as_str()));
-    let init_ready_pill = if init_en { "Ready" } else { "Siap" };
+    let init_ready_pill = "Ready";
     ui.set_status_pill(SharedString::from(init_ready_pill));
     ui.set_status_pill_compact(SharedString::from(init_ready_pill));
     if should_use_disk_blur_cache(false) {
@@ -3854,7 +3692,7 @@ pub fn run_native_ui(
         "/api/status",
         "",
     )) {
-        let sum = parse_launchpad_from_status(&init_status_json, init_en);
+        let sum = parse_launchpad_from_status(&init_status_json);
         ui.set_devices(ModelRc::new(VecModel::from(sum.cards)));
         ui.set_device_model_name(SharedString::from(sum.model_name));
         ui.set_device_title(SharedString::from(sum.hero_title));
@@ -3879,7 +3717,7 @@ pub fn run_native_ui(
         "/api/driver/diagnostics",
         "",
     )) {
-        let drows = build_diag_rows_from_json(&init_diag, init_en);
+        let drows = build_diag_rows_from_json(&init_diag);
         ui.set_diagnostics(ModelRc::new(VecModel::from(drows)));
     }
 
@@ -3895,7 +3733,7 @@ pub fn run_native_ui(
         &last_logo_scale_bits,
     );
 
-    // Tahap 285 Pilar 2: Non-blocking 1x startup GitHub update check when enabled
+    // Stage 285 Pillar 2: Non-blocking 1x startup GitHub update check when enabled
     if init_auto_chk {
         let loopback_only = std::env::var("IPHONE_LINK_TEST_LOOPBACK_ONLY")
             .ok()
@@ -3918,7 +3756,7 @@ pub fn run_native_ui(
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = ui_w_upd.upgrade() {
                                 let (avail, latest, rel_u, dl_u, st_txt) =
-                                    format_updater_ui_state(&v, u.get_lang_en());
+                                    format_updater_ui_state(&v);
                                 u.set_update_available(avail);
                                 u.set_latest_version(SharedString::from(latest));
                                 u.set_update_release_url(SharedString::from(rel_u));
@@ -4118,11 +3956,7 @@ pub fn run_native_ui(
                     u2.set_stage(SharedString::from(""));
                     u2.set_stage_progress(0);
                     u2.set_error_text(SharedString::from(""));
-                    u2.set_status_pill(SharedString::from(if u2.get_lang_en() {
-                        "Ready"
-                    } else {
-                        "Siap"
-                    }));
+                    u2.set_status_pill(SharedString::from("Ready"));
                     if let Ok(mut d) = dims_2.lock() {
                         *d = (0, 0);
                     }
@@ -4937,84 +4771,13 @@ pub fn run_native_ui(
         });
     }
     {
+        // English-only build: the language toggle always keeps English.
         let ui_weak = ui.as_weak();
-        let st_c = state.clone();
-        let wd_c = web_dir.clone();
-        ui.on_set_lang_en(move |en| {
+        ui.on_set_lang_en(move |_en| {
             if let Some(u) = ui_weak.upgrade() {
-                u.set_lang_en(en);
-                let mut pill = format_status_pill_with_transport(
-                    &u.get_phase().to_string(),
-                    &u.get_stage().to_string(),
-                    &u.get_transport_tab().to_string(),
-                    mirror::is_airplay_active(),
-                    en,
-                );
-                if let Ok(sv) = serde_json::from_str(&inprocess_api(
-                    &st_c,
-                    &wd_c,
-                    "GET",
-                    "/api/status",
-                    "",
-                )) {
-                    let sum = parse_launchpad_from_status(&sv, en);
-                    if u.get_phase() == "idle" {
-                        pill = sum.status_pill_short.clone();
-                    }
-                    u.set_devices(ModelRc::new(VecModel::from(sum.cards)));
-                    u.set_device_model_name(SharedString::from(sum.model_name));
-                    u.set_device_title(SharedString::from(sum.hero_title));
-                    u.set_device_subtitle(SharedString::from(sum.hero_subtitle));
-                    u.set_device_pill_title(SharedString::from(sum.pill_title));
-                    u.set_device_pill_detail(SharedString::from(sum.pill_detail));
-                    u.set_wifi_status_text(SharedString::from(sum.wifi_text));
-                }
-                u.set_status_pill_compact(SharedString::from(
-                    resolve_compact_topbar_status_pill_text(&pill, false),
-                ));
-                u.set_status_pill(SharedString::from(pill));
-                let ap_audio = airplay::get_airplay_audio_snapshot();
-                let airplay_live = mirror::is_airplay_active();
-                let (pc_br_on, pc_br_conn, _) = iphone_link_audio::global_pc_audio_bridge_full_status();
-                let (pc_br_dev, _) = iphone_link_audio::global_pc_audio_bridge_device_info();
-                let pres = compute_audio_ui_presentation(
-                    u.get_audio_pc_active(),
-                    u.get_audio_muted(),
-                    u.get_phase() == "running",
-                    airplay_live,
-                    ap_audio.active,
-                    ap_audio.target_ms,
-                    ap_audio.volume,
-                    pc_br_on,
-                    pc_br_conn,
-                    iphone_link_audio::global_pc_audio_bridge_state_kind(),
-                    &pc_br_dev,
-                    en,
-                );
-                u.set_bt_audio_active(pres.bt_active);
-                u.set_audio_live_active(pres.live_active);
-                u.set_audio_live_state(SharedString::from(pres.live_state));
-                u.set_airplay_audio_telemetry(SharedString::from(pres.telemetry_text.as_str()));
-                u.set_audio_status_banner(SharedString::from(pres.banner_text.as_str()));
-                if let Ok(dv) = serde_json::from_str(&inprocess_api(
-                    &st_c,
-                    &wd_c,
-                    "GET",
-                    "/api/driver/diagnostics",
-                    "",
-                )) {
-                    let drows = build_diag_rows_from_json(&dv, en);
-                    u.set_diagnostics(ModelRc::new(VecModel::from(drows)));
-                }
-                record_ui_action("set_lang_en", &format!("langEn={en}"), Some(&u));
+                u.set_lang_en(true);
+                record_ui_action("set_lang_en", "langEn=true", Some(&u));
             }
-            let code = if en { "en" } else { "id" };
-            let body = format!(r#"{{"language":"{code}"}}"#);
-            let st_t = st_c.clone();
-            let wd_t = wd_c.clone();
-            std::thread::spawn(move || {
-                let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/settings", &body);
-            });
         });
     }
 
@@ -5037,7 +4800,7 @@ pub fn run_native_ui(
                 if let Ok(v) = serde_json::from_str(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
-                            let (cards, sel) = parse_device_cards_from_status(&v, u.get_lang_en());
+                            let (cards, sel) = parse_device_cards_from_status(&v);
                             if !cards.is_empty() {
                                 u.set_devices(ModelRc::new(VecModel::from(cards)));
                             }
@@ -5067,7 +4830,7 @@ pub fn run_native_ui(
                     if let Some(u) = ui_w2.upgrade() {
                         u.set_scanning(false);
                         if let Some(v) = parsed {
-                            let (cards, sel) = parse_device_cards_from_status(&v, u.get_lang_en());
+                            let (cards, sel) = parse_device_cards_from_status(&v);
                             u.set_devices(ModelRc::new(VecModel::from(cards)));
                             if !sel.is_empty() {
                                 u.set_selected_udid(SharedString::from(sel));
@@ -5162,7 +4925,6 @@ pub fn run_native_ui(
             let udid = u.get_selected_udid().to_string();
             let transport = u.get_transport_tab().to_string();
             let mode = u.get_stream_mode().to_string();
-            let lang_en = u.get_lang_en();
             let init_stage = if mode == "airplay" {
                 "waiting_airplay"
             } else {
@@ -5183,7 +4945,6 @@ pub fn run_native_ui(
                 init_stage,
                 &transport,
                 mode == "airplay",
-                lang_en,
             );
             u.set_status_pill_compact(SharedString::from(resolve_compact_topbar_status_pill_text(
                 &full_pill,
@@ -5191,11 +4952,11 @@ pub fn run_native_ui(
             )));
             u.set_status_pill(SharedString::from(full_pill));
             u.set_connecting_detail(SharedString::from(if mode == "airplay" {
-                if lang_en { "Starting AirPlay H.264 receiver..." } else { "Menyiapkan penerima AirPlay H.264..." }
+                "Starting AirPlay H.264 receiver..."
             } else if transport == "wifi" {
-                if lang_en { "Discovering Wi-Fi tunnel..." } else { "Menghubungkan tunnel Wi-Fi..." }
+                "Discovering Wi-Fi tunnel..."
             } else {
-                if lang_en { "Initializing USB tunnel..." } else { "Menghubungkan kabel USB..." }
+                "Initializing USB tunnel..."
             }));
             if let Some(ref p) = *pipe_rc.borrow() {
                 p.reset_for_new_session();
@@ -5228,7 +4989,7 @@ pub fn run_native_ui(
             let trans_g_e = trans_g.clone();
             std::thread::spawn(move || {
                 let _guard = lock_t.lock().unwrap_or_else(|e| e.into_inner());
-                let res = resolve_udid_and_start_mirror_v2(&st_t, &wd_t, &udid, &transport, &mode, lang_en);
+                let res = resolve_udid_and_start_mirror_v2(&st_t, &wd_t, &udid, &transport, &mode);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u2) = ui_w2.upgrade() {
                         match res {
@@ -5244,16 +5005,11 @@ pub fn run_native_ui(
                                 }
                                 u2.set_is_airplay_session(airplay);
                                 if fallback_reason.as_deref() == Some("hevc_mft_missing") {
-                                    u2.set_connecting_detail(SharedString::from(if u2.get_lang_en() {
-                                        "Auto AirPlay H.264 + Audio active (View Only, PC lacks HEVC codec)."
-                                    } else {
-                                        "Mode AirPlay H.264 + Audio aktif (Tampilan Saja, PC belum ada codec HEVC)."
-                                    }));
+                                    u2.set_connecting_detail(SharedString::from("Auto AirPlay H.264 + Audio active (View Only, PC lacks HEVC codec)."));
                                 }
                             }
                             StartMirrorOutcome::DecisionRequired {
                                 reason,
-                                message_id,
                                 message_en,
                                 ..
                             } => {
@@ -5270,16 +5026,10 @@ pub fn run_native_ui(
                                 u2.set_first_frame_ready(false);
                                 u2.set_is_airplay_session(false);
                                 u2.set_error_text(SharedString::from(""));
-                                u2.set_status_pill(SharedString::from(if u2.get_lang_en() { "Ready" } else { "Siap" }));
+                                u2.set_status_pill(SharedString::from("Ready"));
                                 let (ab_title, ab_fallback) =
-                                    format_anti_blank_overlay_copy(&reason, u2.get_lang_en());
-                                let ab_detail = if u2.get_lang_en() {
-                                    if message_en.is_empty() { ab_fallback } else { message_en }
-                                } else if message_id.is_empty() {
-                                    ab_fallback
-                                } else {
-                                    message_id
-                                };
+                                    format_anti_blank_overlay_copy(&reason);
+                                let ab_detail = if message_en.is_empty() { ab_fallback } else { message_en };
                                 u2.set_anti_blank_reason(SharedString::from(reason));
                                 u2.set_anti_blank_title(SharedString::from(ab_title));
                                 u2.set_anti_blank_detail(SharedString::from(ab_detail));
@@ -5298,7 +5048,7 @@ pub fn run_native_ui(
                                 u2.set_video_layer_active(false);
                                 u2.set_first_frame_ready(false);
                                 u2.set_is_airplay_session(false);
-                                u2.set_status_pill(SharedString::from(if u2.get_lang_en() { "Ready" } else { "Siap" }));
+                                u2.set_status_pill(SharedString::from("Ready"));
                                 let clean_err = iphone_link_apple::diag_log::sanitize_ui_no_raw_udid(&err_msg);
                                 u2.set_error_text(SharedString::from(clean_err));
                             }
@@ -5337,7 +5087,6 @@ pub fn run_native_ui(
             u.set_sequoia_text_opacity(1.0);
             let udid = u.get_selected_udid().to_string();
             let transport = u.get_transport_tab().to_string();
-            let lang_en = u.get_lang_en();
             u.set_anti_blank_visible(false);
             u.set_anti_blank_reason(SharedString::from(""));
             u.set_stream_mode(SharedString::from("airplay"));
@@ -5354,11 +5103,7 @@ pub fn run_native_ui(
             u.set_error_text(SharedString::from(""));
             u.set_phase(SharedString::from("starting"));
             u.set_stage(SharedString::from("waiting_airplay"));
-            u.set_connecting_detail(SharedString::from(if lang_en {
-                "Switching to universal AirPlay H.264 mode..."
-            } else {
-                "Beralih ke mode universal AirPlay H.264..."
-            }));
+            u.set_connecting_detail(SharedString::from("Switching to universal AirPlay H.264 mode..."));
             if let Some(ref p) = *pipe_rc.borrow() {
                 p.reset_for_new_session();
                 p.set_airplay_mode(true);
@@ -5375,7 +5120,7 @@ pub fn run_native_ui(
                 let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/settings", r#"{"streamMode":"airplay"}"#);
                 let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/screen/stop", "{}");
                 std::thread::sleep(Duration::from_millis(120));
-                let res = resolve_udid_and_start_mirror_v2(&st_t, &wd_t, &udid, &transport, "airplay", lang_en);
+                let res = resolve_udid_and_start_mirror_v2(&st_t, &wd_t, &udid, &transport, "airplay");
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u2) = ui_w2.upgrade() {
                         match res {
@@ -5386,11 +5131,11 @@ pub fn run_native_ui(
                                 }
                                 u2.set_is_airplay_session(true);
                             }
-                            StartMirrorOutcome::DecisionRequired { message_id, message_en, .. } => {
+                            StartMirrorOutcome::DecisionRequired { message_en, .. } => {
                                 u2.set_phase(SharedString::from("idle"));
                                 u2.set_stage(SharedString::from(""));
                                 u2.set_is_airplay_session(false);
-                                let raw_msg = if u2.get_lang_en() { message_en } else { message_id };
+                                let raw_msg = message_en;
                                 let clean = iphone_link_apple::diag_log::sanitize_ui_no_raw_udid(&raw_msg);
                                 u2.set_error_text(SharedString::from(clean));
                             }
@@ -5414,7 +5159,6 @@ pub fn run_native_ui(
         ui.on_open_hevc_install_action(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let reason = u.get_anti_blank_reason().to_string();
-            let lang_en = u.get_lang_en();
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
             let ui_w2 = ui_weak.clone();
@@ -5427,11 +5171,7 @@ pub fn run_native_ui(
                         "/api/system/open_hevc_store",
                         r#"{"target":"media_feature_pack"}"#,
                     );
-                    if lang_en {
-                        "Optional Features opened. Install 'Media Feature Pack', then restart Windows."
-                    } else {
-                        "Optional Features dibuka. Pasang 'Media Feature Pack', lalu restart Windows."
-                    }
+                    "Optional Features opened. Install 'Media Feature Pack', then restart Windows."
                 } else {
                     let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/system/install_hevc", "{}");
                     let installed_now = serde_json::from_str(&resp)
@@ -5453,11 +5193,7 @@ pub fn run_native_ui(
                             );
                         }
                     }
-                    if lang_en {
-                        "Free HEVC installer/Store opened. Or tap Switch to AirPlay H.264 above right now."
-                    } else {
-                        "Installer/Store HEVC Gratis dibuka. Atau langsung klik Pindah ke AirPlay H.264 di atas."
-                    }
+                    "Free HEVC installer/Store opened. Or tap Switch to AirPlay H.264 above right now."
                 };
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u2) = ui_w2.upgrade() {
@@ -5575,7 +5311,7 @@ pub fn run_native_ui(
             u.set_stage(SharedString::from(""));
             u.set_stage_progress(0);
             u.set_error_text(SharedString::from(""));
-            let ready_pill = if u.get_lang_en() { "Ready" } else { "Siap" };
+            let ready_pill = "Ready";
             u.set_status_pill(SharedString::from(ready_pill));
             u.set_status_pill_compact(SharedString::from(ready_pill));
             if let Ok(mut d) = dims_sh.lock() {
@@ -5676,7 +5412,7 @@ pub fn run_native_ui(
         });
     }
 
-    // Bottom Quick Nav Bar HID controls (1:1 Tahap 259 /mirror/button & /mirror/gesture pipeline)
+    // Bottom Quick Nav Bar HID controls (1:1 Stage 259 /mirror/button & /mirror/gesture pipeline)
     {
         let ui_weak = ui.as_weak();
         let st_c = state.clone();
@@ -5983,7 +5719,6 @@ pub fn run_native_ui(
         ui.on_toggle_audio_mute(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let next_muted = !u.get_audio_muted();
-            let en = u.get_lang_en();
             let phase_now = u.get_phase().to_string();
             let prefer_pc_now = u.get_audio_pc_active();
             u.set_audio_muted(next_muted);
@@ -6004,7 +5739,6 @@ pub fn run_native_ui(
                 pc_br_conn,
                 iphone_link_audio::global_pc_audio_bridge_state_kind(),
                 &pc_br_dev,
-                en,
             );
             u.set_bt_audio_active(pres.bt_active);
             u.set_audio_live_active(pres.live_active);
@@ -6121,7 +5855,7 @@ pub fn run_native_ui(
     }
 
     // ------------------------------------------------------------------------
-    // TAHAP 264 FULL 8-CARD DRAWER, STREAM MODE, 4-EDGE CROP, INPUT & TRAY
+    // STAGE 264 FULL 8-CARD DRAWER, STREAM MODE, 4-EDGE CROP, INPUT & TRAY
     // ------------------------------------------------------------------------
     {
         let ui_weak = ui.as_weak();
@@ -6349,9 +6083,8 @@ pub fn run_native_ui(
                 u.set_crop_bottom(0);
                 u.set_crop_left(0);
                 u.set_crop_right(0);
-                let en = u.get_lang_en();
                 u.set_fb_crop_state(2);
-                u.set_fb_crop_text(SharedString::from(if en { "Reset" } else { "Direset" }));
+                u.set_fb_crop_text(SharedString::from("Reset"));
                 record_ui_action("reset_crop", "top=0,bottom=0,left=0,right=0", Some(&u));
                 schedule_fb_reset(ui_weak.clone(), |u2| {
                     u2.set_fb_crop_state(0);
@@ -6397,9 +6130,8 @@ pub fn run_native_ui(
             if let Some(ref p) = *pipe_rc.borrow() {
                 p.set_crop(ct, cb, cl, cr);
             }
-            let en = u.get_lang_en();
             u.set_fb_crop_state(2);
-            u.set_fb_crop_text(SharedString::from(if en { "Saved" } else { "Tersimpan" }));
+            u.set_fb_crop_text(SharedString::from("Saved"));
             record_ui_action(
                 "save_crop",
                 &format!("top={ct},bottom={cb},left={cl},right={cr}"),
@@ -6432,7 +6164,6 @@ pub fn run_native_ui(
             let pc_active = route != "device";
             let bt_active = route == "bluetooth";
             if let Some(u) = ui_weak.upgrade() {
-                let en = u.get_lang_en();
                 u.set_audio_pc_active(pc_active);
                 if pc_active {
                     u.set_audio_muted(false);
@@ -6451,7 +6182,6 @@ pub fn run_native_ui(
                     pc_active && !ap_live,
                     "idle",
                     "",
-                    en,
                 );
                 u.set_bt_audio_active(pres.bt_active);
                 u.set_audio_live_active(pres.live_active);
@@ -6527,9 +6257,8 @@ pub fn run_native_ui(
             let spd = clamp_trackpad_speed_pct(u.get_trackpad_speed());
             u.set_trackpad_speed(spd);
             router_c.update_config(|c| c.trackpad_speed_pct = spd as u32);
-            let en = u.get_lang_en();
             u.set_fb_speed_state(2);
-            u.set_fb_speed_text(SharedString::from(if en { "Saved" } else { "Tersimpan" }));
+            u.set_fb_speed_text(SharedString::from("Saved"));
             record_ui_action("save_trackpad_speed", &format!("speed={spd}"), Some(&u));
             schedule_fb_reset(ui_weak.clone(), |u2| {
                 u2.set_fb_speed_state(0);
@@ -6592,11 +6321,7 @@ pub fn run_native_ui(
             let allowed = validate_public_external_url(&url);
             if let Some(u) = ui_weak.upgrade() {
                 if allowed {
-                    u.set_clipboard_feedback(SharedString::from(if u.get_lang_en() {
-                        "Opening link in system browser..."
-                    } else {
-                        "Membuka tautan di browser sistem..."
-                    }));
+                    u.set_clipboard_feedback(SharedString::from("Opening link in system browser..."));
                 }
                 record_ui_action("open_external_url", &url, Some(&u));
             }
@@ -6612,12 +6337,11 @@ pub fn run_native_ui(
         let st_c = state.clone();
         let wd_c = web_dir.clone();
         ui.on_paste_to_iphone(move || {
-            let lang_en = ui_weak.upgrade().map(|u| {
+            if let Some(u) = ui_weak.upgrade() {
                 u.set_fb_paste_state(1);
-                u.set_fb_paste_text(SharedString::from(if u.get_lang_en() { "Working..." } else { "Memproses..." }));
+                u.set_fb_paste_text(SharedString::from("Working..."));
                 record_ui_action("paste_to_iphone", "", Some(&u));
-                u.get_lang_en()
-            }).unwrap_or(false);
+            }
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
             let ui_w2 = ui_weak.clone();
@@ -6634,18 +6358,14 @@ pub fn run_native_ui(
                         let ok = resp.contains("\"ok\":true");
                         u.set_fb_paste_state(if ok { 2 } else { 3 });
                         u.set_fb_paste_text(SharedString::from(if ok {
-                            if lang_en { "✓ Pasted" } else { "✓ Ditempel" }
-                        } else if lang_en {
-                            "✗ Empty/Idle"
+                            "✓ Pasted"
                         } else {
-                            "✗ Gagal"
+                            "✗ Empty/Idle"
                         }));
                         u.set_clipboard_feedback(SharedString::from(if ok {
-                            if lang_en { "Text pasted to iPhone" } else { "Teks ditempel ke iPhone" }
-                        } else if lang_en {
-                            "Clipboard empty or iPhone not ready"
+                            "Text pasted to iPhone"
                         } else {
-                            "Clipboard kosong / iPhone belum siap"
+                            "Clipboard empty or iPhone not ready"
                         }));
                         schedule_fb_reset(ui_w2, |u2| {
                             u2.set_fb_paste_state(0);
@@ -6662,12 +6382,11 @@ pub fn run_native_ui(
         let st_c = state.clone();
         let wd_c = web_dir.clone();
         ui.on_copy_ocr_text(move || {
-            let lang_en = ui_weak.upgrade().map(|u| {
+            if let Some(u) = ui_weak.upgrade() {
                 u.set_fb_ocr_state(1);
-                u.set_fb_ocr_text(SharedString::from(if u.get_lang_en() { "OCR..." } else { "Memproses..." }));
+                u.set_fb_ocr_text(SharedString::from("OCR..."));
                 record_ui_action("copy_ocr", "", Some(&u));
-                u.get_lang_en()
-            }).unwrap_or(false);
+            }
             let bmp_opt = pipe_rc.borrow().as_ref().and_then(|p| p.capture_lossless_bmp().ok());
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
@@ -6685,18 +6404,14 @@ pub fn run_native_ui(
                         let ok = resp.contains("\"ok\":true");
                         u.set_fb_ocr_state(if ok { 2 } else { 3 });
                         u.set_fb_ocr_text(SharedString::from(if ok {
-                            if lang_en { "✓ Copied" } else { "✓ Disalin" }
-                        } else if lang_en {
-                            "✗ No Text"
+                            "✓ Copied"
                         } else {
-                            "✗ Gagal"
+                            "✗ No Text"
                         }));
                         u.set_clipboard_feedback(SharedString::from(if ok {
-                            if lang_en { "OCR text copied to PC Clipboard" } else { "OCR selesai disalin ke Clipboard PC" }
-                        } else if lang_en {
-                            "No screen text available for OCR"
+                            "OCR text copied to PC Clipboard"
                         } else {
-                            "Belum ada teks layar untuk OCR"
+                            "No screen text available for OCR"
                         }));
                         schedule_fb_reset(ui_w2, |u2| {
                             u2.set_fb_ocr_state(0);
@@ -6720,12 +6435,11 @@ pub fn run_native_ui(
             {
                 return;
             }
-            let lang_en = ui_weak.upgrade().map(|u| {
+            if let Some(u) = ui_weak.upgrade() {
                 u.set_fb_grab_state(1);
-                u.set_fb_grab_text(SharedString::from(if u.get_lang_en() { "Grabbing..." } else { "Memproses..." }));
+                u.set_fb_grab_text(SharedString::from("Grabbing..."));
                 record_ui_action("grab_link", "", Some(&u));
-                u.get_lang_en()
-            }).unwrap_or(false);
+            }
             let bmp0 = pipe_rc.borrow().as_ref().and_then(|p| p.capture_lossless_bmp().ok());
             let weak_view = pipe_rc.borrow().as_ref().and_then(|p| p.weak_view());
             let st_t = st_c.clone();
@@ -6785,18 +6499,14 @@ pub fn run_native_ui(
                         let ok = resp.contains("\"ok\":true") && resp.contains("http");
                         u.set_fb_grab_state(if ok { 2 } else { 3 });
                         u.set_fb_grab_text(SharedString::from(if ok {
-                            if lang_en { "✓ Link Copied" } else { "✓ Disalin" }
-                        } else if lang_en {
-                            "✗ No Link"
+                            "✓ Link Copied"
                         } else {
-                            "✗ Gagal"
+                            "✗ No Link"
                         }));
                         u.set_clipboard_feedback(SharedString::from(if ok {
-                            if lang_en { "Link grabbed & copied to PC Clipboard!" } else { "Tautan diambil & disalin ke Clipboard!" }
-                        } else if lang_en {
-                            "No copied HTTP(S) link found on iPhone screen"
+                            "Link grabbed & copied to PC Clipboard"
                         } else {
-                            "Tautan HTTP(S) belum ditemukan di layar iPhone"
+                            "No copied HTTP(S) link found on iPhone screen"
                         }));
                         schedule_fb_reset(ui_w2, |u2| {
                             u2.set_fb_grab_state(0);
@@ -6819,14 +6529,9 @@ pub fn run_native_ui(
                 let _ = inprocess_api(&st_t, &wd_t, "POST", "/api/keyboard/shortcut", r#"{"action":"clear-copy-cache"}"#);
             });
             if let Some(u) = ui_weak.upgrade() {
-                let en = u.get_lang_en();
                 u.set_fb_cache_state(2);
-                u.set_fb_cache_text(SharedString::from(if en { "✓ Cleared" } else { "✓ Bersih" }));
-                u.set_clipboard_feedback(SharedString::from(if en {
-                    "OCR copy cache cleared"
-                } else {
-                    "Cache salinan OCR dibersihkan"
-                }));
+                u.set_fb_cache_text(SharedString::from("✓ Cleared"));
+                u.set_clipboard_feedback(SharedString::from("OCR copy cache cleared"));
                 record_ui_action("clear_cache", "ok=true", Some(&u));
                 schedule_fb_reset(ui_weak.clone(), |u2| {
                     u2.set_fb_cache_state(0);
@@ -6862,11 +6567,9 @@ pub fn run_native_ui(
             let url = u.get_shortcut_bridge_url().to_string();
             let ok = crate::ocr_engine::write_win32_clipboard(&url);
             u.set_clipboard_feedback(SharedString::from(if ok {
-                if u.get_lang_en() { "Shortcut URL copied to Clipboard" } else { "URL Shortcut disalin ke Clipboard" }
-            } else if u.get_lang_en() {
-                "URL ready for Apple Shortcuts"
+                "Shortcut URL copied to Clipboard"
             } else {
-                "URL disiapkan untuk Apple Shortcuts"
+                "URL ready for Apple Shortcuts"
             }));
             record_ui_action("copy_shortcut_url", &format!("ok={ok}"), Some(&u));
         });
@@ -6879,11 +6582,7 @@ pub fn run_native_ui(
                 open_url_in_system_browser(icloud_url);
             });
             if let Some(u) = ui_weak.upgrade() {
-                u.set_clipboard_feedback(SharedString::from(if u.get_lang_en() {
-                    "Opening iCloud Shortcut link in browser..."
-                } else {
-                    "Membuka tautan iCloud Shortcut di browser..."
-                }));
+                u.set_clipboard_feedback(SharedString::from("Opening iCloud Shortcut link in browser..."));
                 record_ui_action("open_icloud_shortcut", icloud_url, Some(&u));
             }
         });
@@ -6893,26 +6592,14 @@ pub fn run_native_ui(
         ui.on_copy_siri_prompt(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let bridge_url = u.get_shortcut_bridge_url().to_string();
-            let prompt = if u.get_lang_en() {
-                format!(
-                    "Apple Shortcuts setup (iOS 27): Receive What's On Screen / Clipboard -> URL Encode -> Get Contents of {bridge_url}<encoded>"
-                )
-            } else {
-                format!(
-                    "Setup Pintasan iPhone (iOS 27): Ambil Clipboard/URL -> URL Encode -> Buka/Get Contents ke {bridge_url}<encoded>"
-                )
-            };
+            let prompt = format!(
+                "Apple Shortcuts setup (iOS 27): Receive What's On Screen / Clipboard -> URL Encode -> Get Contents of {bridge_url}<encoded>"
+            );
             let ok = crate::ocr_engine::write_win32_clipboard(&prompt);
             u.set_clipboard_feedback(SharedString::from(if ok {
-                if u.get_lang_en() {
-                    "Siri / Shortcuts guide copied to Clipboard!"
-                } else {
-                    "Panduan Pintasan Siri disalin ke Clipboard!"
-                }
-            } else if u.get_lang_en() {
-                "Failed to copy Shortcuts guide"
+                "Siri / Shortcuts guide copied to Clipboard"
             } else {
-                "Gagal menyalin panduan Pintasan"
+                "Failed to copy Shortcuts guide"
             }));
             record_ui_action("copy_siri_prompt", &format!("ok={ok}"), Some(&u));
         });
@@ -6923,21 +6610,17 @@ pub fn run_native_ui(
         let wd_c = web_dir.clone();
         let router_c = input_router.clone();
         ui.on_wake_unlock(move || {
-            let (lang_en, ui_pin) = ui_weak
+            let ui_pin = ui_weak
                 .upgrade()
                 .map(|u| {
                     let pin = u.get_unlock_pin_input().to_string();
                     let has_pin_digits = pin.chars().any(|c| c.is_ascii_digit());
                     u.set_fb_wake_state(1);
-                    u.set_fb_wake_text(SharedString::from(if u.get_lang_en() {
-                        "Waking..."
-                    } else {
-                        "Memproses..."
-                    }));
+                    u.set_fb_wake_text(SharedString::from("Waking..."));
                     record_ui_action("wake_unlock", &format!("hasPin={has_pin_digits}"), Some(&u));
-                    (u.get_lang_en(), pin)
+                    pin
                 })
-                .unwrap_or((false, String::new()));
+                .unwrap_or_default();
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
             let rt_t = router_c.clone();
@@ -6950,13 +6633,11 @@ pub fn run_native_ui(
                         let verified = ok && hid_live && dispatched;
                         u.set_fb_wake_state(if verified { 2 } else { 3 });
                         u.set_fb_wake_text(SharedString::from(if verified {
-                            if lang_en { "✓ Unlocked" } else { "✓ Dibuka" }
+                            "✓ Unlocked"
                         } else if !hid_live {
-                            if lang_en { "✗ Need Mirror" } else { "✗ Perlu Mirror" }
-                        } else if lang_en {
-                            "✗ Failed"
+                            "✗ Need Mirror"
                         } else {
-                            "✗ Gagal"
+                            "✗ Failed"
                         }));
                         schedule_fb_reset(ui_w2, |u2| {
                             u2.set_fb_wake_state(0);
@@ -6981,19 +6662,11 @@ pub fn run_native_ui(
             lock_debounce_until.set(Some(
                 now + Duration::from_millis(hid::LOCK_DISPATCH_DEBOUNCE_MS),
             ));
-            let lang_en = ui_weak
-                .upgrade()
-                .map(|u| {
-                    u.set_fb_lock_state(1);
-                    u.set_fb_lock_text(SharedString::from(if u.get_lang_en() {
-                        "Locking..."
-                    } else {
-                        "Memproses..."
-                    }));
-                    record_ui_action("lock_screen", "", Some(&u));
-                    u.get_lang_en()
-                })
-                .unwrap_or(false);
+            if let Some(u) = ui_weak.upgrade() {
+                u.set_fb_lock_state(1);
+                u.set_fb_lock_text(SharedString::from("Locking..."));
+                record_ui_action("lock_screen", "", Some(&u));
+            }
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
             let rt_t = router_c.clone();
@@ -7009,13 +6682,11 @@ pub fn run_native_ui(
                         let verified = ok && hid_live && dispatched;
                         u.set_fb_lock_state(if verified { 2 } else { 3 });
                         u.set_fb_lock_text(SharedString::from(if verified {
-                            if lang_en { "✓ Locked" } else { "✓ Terkunci" }
+                            "✓ Locked"
                         } else if !hid_live {
-                            if lang_en { "✗ Need Mirror" } else { "✗ Perlu Mirror" }
-                        } else if lang_en {
-                            "✗ Failed"
+                            "✗ Need Mirror"
                         } else {
-                            "✗ Gagal"
+                            "✗ Failed"
                         }));
                         schedule_fb_reset(ui_w2, |u2| {
                             u2.set_fb_lock_state(0);
@@ -7033,15 +6704,12 @@ pub fn run_native_ui(
         ui.on_toggle_stealth(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let next = !u.get_stealth_active();
-            let lang_en = u.get_lang_en();
             u.set_stealth_active(next);
             u.set_fb_stealth_state(2);
             u.set_fb_stealth_text(SharedString::from(if next {
-                if lang_en { "✓ Dimmed" } else { "✓ Digelapkan" }
-            } else if lang_en {
-                "✓ Restored"
+                "✓ Dimmed"
             } else {
-                "✓ Dipulihkan"
+                "✓ Restored"
             }));
             record_ui_action("toggle_stealth", &format!("stealth={next}"), Some(&u));
             schedule_fb_reset(ui_weak.clone(), |u2| {
@@ -7073,27 +6741,20 @@ pub fn run_native_ui(
             let save_ok = save_res.is_ok();
             if let Some(u) = ui_weak.upgrade() {
                 u.set_pin_editing(false);
-                let en = u.get_lang_en();
                 match save_res {
                     Ok(saved_pin) => {
                         u.set_pin_saved(true);
                         u.set_unlock_pin_input(SharedString::from(saved_pin.as_str()));
                         u.set_pin_revealed(false);
                         u.set_fb_pin_state(2);
-                        u.set_fb_pin_text(SharedString::from(if en {
-                            "✓ Saved"
-                        } else {
-                            "✓ Tersimpan"
-                        }));
+                        u.set_fb_pin_text(SharedString::from("✓ Saved"));
                     }
                     Err(_) => {
                         u.set_fb_pin_state(3);
                         u.set_fb_pin_text(SharedString::from(if raw_digits.is_empty() {
-                            if en { "✗ Empty" } else { "✗ Kosong" }
-                        } else if en {
-                            "✗ 4-8 digits"
+                            "✗ Empty"
                         } else {
-                            "✗ 4-8 digit"
+                            "✗ 4-8 digits"
                         }));
                     }
                 }
@@ -7132,19 +6793,14 @@ pub fn run_native_ui(
             }
             server_v4::wipe_all_privacy_state_and_files_sync(&st_c);
             if let Some(u) = ui_weak.upgrade() {
-                let en = u.get_lang_en();
                 u.set_pin_saved(false);
                 u.set_unlock_pin_input(SharedString::from(""));
                 u.set_pin_revealed(false);
                 u.set_has_last_frame_blur(false);
                 u.set_last_frame_blur_image(Image::default());
                 u.set_fb_wipe_state(2);
-                u.set_fb_wipe_text(SharedString::from(if en { "✓ Wiped" } else { "✓ Terhapus" }));
-                u.set_clipboard_feedback(SharedString::from(if en {
-                    "Privacy data & PIN wiped cleanly"
-                } else {
-                    "Data privasi & PIN dihapus bersih"
-                }));
+                u.set_fb_wipe_text(SharedString::from("✓ Wiped"));
+                u.set_clipboard_feedback(SharedString::from("Privacy data & PIN wiped cleanly"));
                 record_ui_action("wipe_privacy", "ok=true", Some(&u));
                 schedule_fb_reset(ui_weak.clone(), |u2| {
                     u2.set_fb_wipe_state(0);
@@ -7196,7 +6852,7 @@ pub fn run_native_ui(
                 if let Ok(sv) = serde_json::from_str(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
-                            let sum = parse_launchpad_from_status(&sv, u.get_lang_en());
+                            let sum = parse_launchpad_from_status(&sv);
                             u.set_devices(ModelRc::new(VecModel::from(sum.cards)));
                             u.set_wifi_status_text(SharedString::from(sum.wifi_text));
                             u.set_device_model_name(SharedString::from(sum.model_name));
@@ -7220,21 +6876,12 @@ pub fn run_native_ui(
         ui.on_pair_wifi(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let phase = u.get_phase().to_string();
-            let en = u.get_lang_en();
             if phase == "running" || phase == "starting" {
-                u.set_wifi_status_text(SharedString::from(if en {
-                    "Stop mirroring first before setting up Wi-Fi."
-                } else {
-                    "Hentikan mirroring terlebih dahulu sebelum mengatur Wi-Fi."
-                }));
+                u.set_wifi_status_text(SharedString::from("Stop mirroring first before setting up Wi-Fi."));
                 return;
             }
             let selected_udid = u.get_selected_udid().to_string();
-            u.set_wifi_status_text(SharedString::from(if en {
-                "Setting up Wi-Fi via USB..."
-            } else {
-                "Mengatur Wi-Fi via USB..."
-            }));
+            u.set_wifi_status_text(SharedString::from("Setting up Wi-Fi via USB..."));
             let st_t = st_c.clone();
             let wd_t = wd_c.clone();
             let ui_w2 = ui_weak.clone();
@@ -7260,14 +6907,9 @@ pub fn run_native_ui(
                 };
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u2) = ui_w2.upgrade() {
-                        let en2 = u2.get_lang_en();
                         let display_msg = match &parsed {
                             Ok(v) => {
-                                let primary = if en2 {
-                                    v.get("message_en")
-                                } else {
-                                    v.get("message_id")
-                                };
+                                let primary = v.get("message_en");
                                 let raw = primary
                                     .or_else(|| v.get("message"))
                                     .or_else(|| v.get("error"))
@@ -7275,23 +6917,17 @@ pub fn run_native_ui(
                                     .map(str::trim)
                                     .filter(|s| !s.is_empty())
                                     .unwrap_or(if is_ok {
-                                        if en2 { "Wi-Fi pairing active" } else { "Wi-Fi pairing aktif" }
-                                    } else if en2 {
-                                        "Plug in iPhone via USB briefly and retry Set up Wi-Fi."
+                                        "Wi-Fi pairing active"
                                     } else {
-                                        "Hubungkan iPhone via USB sebentar lalu coba Pairing Wi-Fi."
+                                        "Plug in iPhone via USB briefly and retry Set up Wi-Fi."
                                     });
                                 iphone_link_apple::diag_log::sanitize_ui_no_raw_udid(raw)
                             }
-                            Err(_) => if en2 {
-                                "Failed to process Wi-Fi pairing response.".to_string()
-                            } else {
-                                "Gagal memproses respons Pairing Wi-Fi.".to_string()
-                            },
+                            Err(_) => "Failed to process Wi-Fi pairing response.".to_string(),
                         };
                         u2.set_wifi_status_text(SharedString::from(display_msg));
                         if let Some(sv) = status_val {
-                            let sum = parse_launchpad_from_status(&sv, en2);
+                            let sum = parse_launchpad_from_status(&sv);
                             u2.set_devices(ModelRc::new(VecModel::from(sum.cards)));
                             u2.set_device_model_name(SharedString::from(sum.model_name));
                             u2.set_device_title(SharedString::from(sum.hero_title));
@@ -7318,10 +6954,9 @@ pub fn run_native_ui(
                 if let Ok(dv) = serde_json::from_str(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
-                            let en = u.get_lang_en();
-                            let rows = build_diag_rows_from_json(&dv, en);
+                            let rows = build_diag_rows_from_json(&dv);
                             u.set_diagnostics(ModelRc::new(VecModel::from(rows)));
-                            let warn_key = if en { "conflict_warning_en" } else { "conflict_warning_id" };
+                            let warn_key = "conflict_warning_en";
                             let warn_msg = dv
                                 .get("diagnostics")
                                 .and_then(|d| d.get(warn_key))
@@ -7347,16 +6982,11 @@ pub fn run_native_ui(
             let (udid, busy_msg) = ui_weak
                 .upgrade()
                 .map(|u| {
-                    let en = u.get_lang_en();
                     u.set_diag_feedback_ok(true);
-                    u.set_diag_feedback_text(SharedString::from(if en {
-                        "Unlocking Developer Mode via USB..."
-                    } else {
-                        "Membuka menu Developer Mode via USB..."
-                    }));
+                    u.set_diag_feedback_text(SharedString::from("Unlocking Developer Mode via USB..."));
                     (
                         u.get_selected_udid().to_string(),
-                        if en { "Unlocking Developer Mode..." } else { "Membuka Menu Developer Mode..." },
+                        "Unlocking Developer Mode...",
                     )
                 })
                 .unwrap_or_default();
@@ -7372,9 +7002,8 @@ pub fn run_native_ui(
                 let parsed_diag: Result<serde_json::Value, _> = serde_json::from_str(&diag_resp);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = ui_w2.upgrade() {
-                        let en = u.get_lang_en();
                         if let Ok(dv) = parsed_amfi {
-                            let (ok, fb_msg) = extract_amfi_ui_feedback(&dv, en);
+                            let (ok, fb_msg) = extract_amfi_ui_feedback(&dv);
                             u.set_diag_feedback_ok(ok);
                             u.set_diag_feedback_text(SharedString::from(&fb_msg));
                             if ok {
@@ -7385,7 +7014,7 @@ pub fn run_native_ui(
                             }
                         }
                         if let Ok(diag_v) = parsed_diag {
-                            let rows = build_diag_rows_from_json(&diag_v, en);
+                            let rows = build_diag_rows_from_json(&diag_v);
                             u.set_diagnostics(ModelRc::new(VecModel::from(rows)));
                         }
                     }
@@ -7406,10 +7035,9 @@ pub fn run_native_ui(
                 if let Ok(dv) = serde_json::from_str(&resp) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(u) = ui_w2.upgrade() {
-                            let en = u.get_lang_en();
-                            let rows = build_diag_rows_from_json(&dv, en);
+                            let rows = build_diag_rows_from_json(&dv);
                             u.set_diagnostics(ModelRc::new(VecModel::from(rows)));
-                            let warn_key = if en { "conflict_warning_en" } else { "conflict_warning_id" };
+                            let warn_key = "conflict_warning_en";
                             let warn_msg = dv
                                 .get("diagnostics")
                                 .and_then(|d| d.get(warn_key))
@@ -7434,13 +7062,8 @@ pub fn run_native_ui(
         ui.on_copy_diagnostic_log(move || {
             let Some(u) = ui_weak.upgrade() else { return };
             let next_g = copy_gen.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
-            let en = u.get_lang_en();
             u.set_fb_diag_copy_state(1);
-            u.set_fb_diag_copy_text(SharedString::from(if en {
-                "Copying..."
-            } else {
-                "Menyalin..."
-            }));
+            u.set_fb_diag_copy_text(SharedString::from("Copying..."));
             let st_t = st_c.clone();
             let ui_w2 = ui_weak.clone();
             let copy_g2 = copy_gen.clone();
@@ -7449,14 +7072,11 @@ pub fn run_native_ui(
                 let ok = crate::ocr_engine::write_win32_clipboard(&report);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u2) = ui_w2.upgrade() {
-                        let en2 = u2.get_lang_en();
                         u2.set_fb_diag_copy_state(if ok { 2 } else { 3 });
                         u2.set_fb_diag_copy_text(SharedString::from(if ok {
-                            if en2 { "Copied!" } else { "Tersalin!" }
-                        } else if en2 {
-                            "Copy Failed"
+                            "Copied"
                         } else {
-                            "Gagal Salin"
+                            "Copy Failed"
                         }));
                         let ui_w3 = ui_w2.clone();
                         let copy_g3 = copy_g2.clone();
@@ -7518,12 +7138,7 @@ pub fn run_native_ui(
             let ch = ui_weak
                 .upgrade()
                 .map(|u| {
-                    let en = u.get_lang_en();
-                    u.set_update_status_text(SharedString::from(if en {
-                        "Checking for updates..."
-                    } else {
-                        "Memeriksa pembaruan..."
-                    }));
+                    u.set_update_status_text(SharedString::from("Checking for updates..."));
                     u.get_update_channel().to_string()
                 })
                 .unwrap_or_else(|| "stable".to_string());
@@ -7535,21 +7150,16 @@ pub fn run_native_ui(
                 let resp = inprocess_api(&st_t, &wd_t, "POST", "/api/update/check", &body);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = ui_w2.upgrade() {
-                        let en = u.get_lang_en();
                         if let Ok(v) = serde_json::from_str(&resp) {
                             let (avail, latest, rel_u, dl_u, st_txt) =
-                                format_updater_ui_state(&v, en);
+                                format_updater_ui_state(&v);
                             u.set_update_available(avail);
                             u.set_latest_version(SharedString::from(latest));
                             u.set_update_release_url(SharedString::from(rel_u));
                             u.set_update_download_url(SharedString::from(dl_u));
                             u.set_update_status_text(SharedString::from(st_txt));
                         } else {
-                            u.set_update_status_text(SharedString::from(if en {
-                                "iPhone Link v5.0.2 is up to date."
-                            } else {
-                                "iPhone Link v5.0.2 sudah versi terbaru."
-                            }));
+                            u.set_update_status_text(SharedString::from("iPhone Link v5.0.2 is up to date."));
                         }
                     }
                 });
@@ -7904,29 +7514,16 @@ pub fn run_native_ui(
                 rev_flag.store(false, Ordering::SeqCst);
                 sub_st.is_streaming_or_starting.store(false, Ordering::SeqCst);
                 sub_st.phase_running.store(false, Ordering::SeqCst);
-                let wd_en = u.get_lang_en();
                 let wd_msg = if wd_reason == "total_timeout" {
                     if is_ddi_wd {
-                        if wd_en {
-                            "DDI preparation/mount timed out (>120s). Unplug & replug the USB cable, unlock your iPhone, verify Trust, Developer Mode & internet, or click Copy Diagnostic Log."
-                        } else {
-                            "Penyiapan/pemasangan DDI terlalu lama (>120 detik). Cabut lalu colok ulang kabel USB, buka kunci iPhone, cek Trust, Developer Mode & internet, atau klik Salin Log Diagnostik."
-                        }
-                    } else if wd_en {
-                        "USB/CoreDevice handshake timed out (>90s). Unplug & replug the USB cable, unlock your iPhone, verify Trust & Developer Mode, or click Copy Diagnostic Log."
+                        "DDI preparation/mount timed out (>120s). Unplug & replug the USB cable, unlock your iPhone, verify Trust, Developer Mode & internet, or click Copy Diagnostic Log."
                     } else {
-                        "Koneksi USB/CoreDevice terlalu lama (>90 detik). Cabut lalu colok ulang kabel USB, buka kunci iPhone, cek Trust & Developer Mode, atau klik Salin Log Diagnostik."
+                        "USB/CoreDevice handshake timed out (>90s). Unplug & replug the USB cable, unlock your iPhone, verify Trust & Developer Mode, or click Copy Diagnostic Log."
                     }
                 } else if is_ddi_wd {
-                    if wd_en {
-                        "Developer Disk Image step stalled (>45s). Unlock iPhone, check internet/firewall to Apple TSS, or click Copy Diagnostic Log."
-                    } else {
-                        "Proses Developer Disk Image tertahan (>45 detik). Buka kunci layar iPhone, cek koneksi internet/firewall ke Apple TSS, atau klik Salin Log Diagnostik."
-                    }
-                } else if wd_en {
-                    "Connection stalled at the current step (>25s). Replug USB cable, check Apple Mobile Device Service / conflicting apps, or click Copy Diagnostic Log."
+                    "Developer Disk Image step stalled (>45s). Unlock iPhone, check internet/firewall to Apple TSS, or click Copy Diagnostic Log."
                 } else {
-                    "Koneksi tertahan pada tahap ini (>25 detik). Colok ulang kabel USB, cek Apple Mobile Device Service / aplikasi bentrok, atau klik Salin Log Diagnostik."
+                    "Connection stalled at the current step (>25s). Replug USB cable, check Apple Mobile Device Service / conflicting apps, or click Copy Diagnostic Log."
                 };
                 std::thread::spawn(move || {
                     let _ = mirror::global_stop_screen();
@@ -7942,7 +7539,7 @@ pub fn run_native_ui(
                 u.set_phase(SharedString::from("idle"));
                 u.set_stage(SharedString::from(""));
                 u.set_stage_progress(0);
-                let ready_pill = if wd_en { "Ready" } else { "Siap" };
+                let ready_pill = "Ready";
                 u.set_status_pill(SharedString::from(ready_pill));
                 u.set_status_pill_compact(SharedString::from(ready_pill));
                 u.set_error_text(SharedString::from(wd_msg));
@@ -7959,7 +7556,7 @@ pub fn run_native_ui(
                         if let Ok(sv) = serde_json::from_str(&sresp) {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(u2) = ui_wr.upgrade() {
-                                    let sum = parse_launchpad_from_status(&sv, u2.get_lang_en());
+                                    let sum = parse_launchpad_from_status(&sv);
                                     u2.set_devices(ModelRc::new(VecModel::from(sum.cards)));
                                     u2.set_device_model_name(SharedString::from(sum.model_name));
                                     u2.set_device_title(SharedString::from(sum.hero_title));
@@ -7997,7 +7594,7 @@ pub fn run_native_ui(
                         if let Ok(sv) = serde_json::from_str(&sresp) {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(u2) = ui_wr.upgrade() {
-                                    let sum = parse_launchpad_from_status(&sv, u2.get_lang_en());
+                                    let sum = parse_launchpad_from_status(&sv);
                                     u2.set_devices(ModelRc::new(VecModel::from(sum.cards)));
                                     u2.set_device_model_name(SharedString::from(sum.model_name));
                                     u2.set_device_title(SharedString::from(sum.hero_title));
@@ -8073,7 +7670,6 @@ pub fn run_native_ui(
                         &effective_stage,
                         &transport_str,
                         airplay_active,
-                        u.get_lang_en(),
                     );
                 }
                 cur
@@ -8083,7 +7679,6 @@ pub fn run_native_ui(
                     &effective_stage,
                     &transport_str,
                     airplay_active,
-                    u.get_lang_en(),
                 )
             };
             u.set_status_pill_compact(SharedString::from(
@@ -8198,7 +7793,6 @@ pub fn run_native_ui(
                 pc_br_conn,
                 iphone_link_audio::global_pc_audio_bridge_state_kind(),
                 &pc_br_dev,
-                u.get_lang_en(),
             );
             u.set_bt_audio_active(audio_pres.bt_active);
             u.set_audio_live_active(audio_pres.live_active);
@@ -8234,7 +7828,7 @@ pub fn run_native_ui(
                     zf_ms,
                 ) {
                     if !u.get_anti_blank_visible() || u.get_anti_blank_reason().as_str() != ab_reason {
-                        let (ab_t, ab_d) = format_anti_blank_overlay_copy(&ab_reason, u.get_lang_en());
+                        let (ab_t, ab_d) = format_anti_blank_overlay_copy(&ab_reason);
                         u.set_anti_blank_reason(SharedString::from(ab_reason));
                         u.set_anti_blank_title(SharedString::from(ab_t));
                         u.set_anti_blank_detail(SharedString::from(ab_d));
@@ -8465,7 +8059,7 @@ pub fn run_native_ui(
                         let ui_w = poller_ui_weak.clone();
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = ui_w.upgrade() {
-                                let sum = parse_launchpad_from_status(&v, u.get_lang_en());
+                                let sum = parse_launchpad_from_status(&v);
                                 u.set_devices(ModelRc::new(VecModel::from(sum.cards)));
                                 u.set_device_model_name(SharedString::from(sum.model_name));
                                 u.set_device_title(SharedString::from(sum.hero_title));
@@ -8568,7 +8162,7 @@ pub fn run_native_ui_selftest() -> i32 {
         }
     };
     ui.set_dark_mode(true);
-    ui.set_lang_en(false);
+    ui.set_lang_en(true);
     ui.set_phase(SharedString::from("idle"));
     ui.set_stage(SharedString::from(""));
     ui.set_stream_mode(SharedString::from("auto"));
@@ -8893,8 +8487,6 @@ pub fn run_native_ui_selftest() -> i32 {
 
                 u.set_lang_en(true);
                 let en_ok = u.get_lang_en();
-                u.set_lang_en(false);
-                let id_ok = !u.get_lang_en();
                 {
                     let mut m = m_rc.borrow_mut();
                     m.dark_glass_alpha = dark_a;
@@ -8907,7 +8499,7 @@ pub fn run_native_ui_selftest() -> i32 {
                         && (40..=140).contains(&dark_top_px.a)
                         && (60..=165).contains(&light_top_px.a)
                         && premul_ok;
-                    m.theme_lang_toggle_ok = light_ok && dark_ok && en_ok && id_ok;
+                    m.theme_lang_toggle_ok = light_ok && dark_ok && en_ok;
                 }
 
                 // AirPlay live audio config (zero-drop)
@@ -9007,7 +8599,7 @@ pub fn run_native_ui_selftest() -> i32 {
                 let cur_inj = inj_rc.load(Ordering::Relaxed);
                 if cur_inj < 26 {
                     if cur_inj == 6 && !same_dim_rc.swap(true, Ordering::SeqCst) {
-                        // Tahap 270: inject same-dim 64x64 variant avcC (pps_count 1->2) WITHOUT new IDR
+                        // Stage 270: inject same-dim 64x64 variant avcC (pps_count 1->2) WITHOUT new IDR
                         // and keep streaming P_SKIP frames continuously (0 Frame #1 / mid-stream freeze!).
                         let f_same = build_synthetic_h264_ipcm_idr(64, 64, 0x90, 0);
                         let mut variant_avcc = f_same.avcc_config;
@@ -9065,7 +8657,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             })
                             == Some(0);
 
-                        // Tahap 287: Fullscreen Portrait Frosted Wings + Center Hole Alpha==0 Probe
+                        // Stage 287: Fullscreen Portrait Frosted Wings + Center Hole Alpha==0 Probe
                         let fullscreen_wings_frosted_ok = {
                             let scale_w = query_hwnd_scale(parent_hwnd);
                             let (cw_w, _) = query_client_size(parent_hwnd);
@@ -9308,7 +8900,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             wd_trig && wd.recoveries() == 1 && cooldown_ok && wd_reset_ok && pts_clamp_ok;
                         let loopback_ok = connection::is_loopback_only_test_mode();
 
-                        // Tahap 273: Non-Mod-16 (888x1920, 61 frames with AUD+SEI) + 888x1920 <-> 1920x888
+                        // Stage 273: Non-Mod-16 (888x1920, 61 frames with AUD+SEI) + 888x1920 <-> 1920x888
                         // orientation switch endurance probe (dropped strictly before RAM measurement).
                         let non_mod16_60frame_ok = {
                             use iphone_link_video::d3d11_context::D3d11Nv12VramRing;
@@ -9488,7 +9080,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             passed
                         };
 
-                        // Tahap 274: 20x rapid 888x1920 <-> 1920x888 endurance (seamless hold +
+                        // Stage 274: 20x rapid 888x1920 <-> 1920x888 endurance (seamless hold +
                         // dual-backbuffer overwrite + atomic per-frame 90°<->0° rotation + 0 black clears).
                         let airplay_20x_endurance_ok = {
                             use iphone_link_video::d3d11_context::D3d11Nv12VramRing;
@@ -9624,7 +9216,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             ok20
                         };
 
-                        // Tahap 276 Selftest Check: VFR MFT low-latency + Full Screen Portrait geometry + idle repaint
+                        // Stage 276 Selftest Check: VFR MFT low-latency + Full Screen Portrait geometry + idle repaint
                         // (Placed BEFORE Launchpad stop & trim_active_dcomp_memory() so DXGI/MFT pages are trimmed cleanly.)
                         let airplay_vfr_low_latency_and_fullscreen_portrait_ok = {
                             use iphone_link_video::d3d11_context::{
@@ -9722,7 +9314,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             fs_geom_ok && low_lat_ok && repaint_ok
                         };
 
-                        // Tahap 277 Selftest Check: Zero green macroblock + DXVA multithread + ResizeBuffers atomic repaint + Full Screen Landscape snap
+                        // Stage 277 Selftest Check: Zero green macroblock + DXVA multithread + ResizeBuffers atomic repaint + Full Screen Landscape snap
                         // (Placed BEFORE Launchpad stop & trim_active_dcomp_memory() so DXGI/MFT pages stay well below 15 MB.)
                         let airplay_zero_green_macroblock_and_fullscreen_landscape_ok = {
                             use iphone_link_video::d3d11_context::{
@@ -9861,7 +9453,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             mt_ok && full_au_ok && dpb_and_resize_ok && fs_land_ok
                         };
 
-                        // Tahap 279 Selftest (placed BEFORE Launchpad stop & trim_active_dcomp_memory()
+                        // Stage 279 Selftest (placed BEFORE Launchpad stop & trim_active_dcomp_memory()
                         // so MF/DXGI pages trim cleanly): Exhaustive 256..511 B collision immunity on
                         // real COM MFT (`994x2160` -> `lastMftDims == 1008x2160`, NEVER `64x64`), `0`-based
                         // H.264 PTS, non-PII `avccSmall256To511Frames`/`mftReconfigs`, & stall dump cleanup.
@@ -9936,7 +9528,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             ok279
                         };
 
-                        // Tahap 280 Selftest (placed BEFORE trim_active_dcomp_memory() so shader
+                        // Stage 280 Selftest (placed BEFORE trim_active_dcomp_memory() so shader
                         // / DXGI pages trim cleanly): Real D3D11 HD NV12 Shader BT.709 Studio
                         // accuracy (Black<=2, White>=253), LiveVideoHwnd resize cycle, & trace keys.
                         let airplay_hd_nv12_shader_quality_ok = {
@@ -10113,7 +9705,7 @@ pub fn run_native_ui_selftest() -> i32 {
                             ok280
                         };
 
-                        // Tahap 283 GPU Selftest Probe (placed BEFORE trim_active_dcomp_memory()!)
+                        // Stage 283 GPU Selftest Probe (placed BEFORE trim_active_dcomp_memory()!)
                         let hevc_autorotate_konami_efootball_e2e_ok = {
                             use iphone_link_video::autorotate::{
                                 analyze_frame_grid, HevcAutoRotateTracker, OrientationMode,
@@ -10202,7 +9794,7 @@ pub fn run_native_ui_selftest() -> i32 {
                         u.window().request_redraw();
                         flush_active_dcomp_ui_frame();
 
-                        // Tahap 275 Selftest Check 1: 500-packet continuous AES-128-CTR stream
+                        // Stage 275 Selftest Check 1: 500-packet continuous AES-128-CTR stream
                         // with trailing zero padding & extension NALs (`19|20`), zero resync/desync.
                         let airplay_ctr_500pkt_continuity_ok = {
                             use iphone_link_apple::airplay::mirror::{
@@ -10260,7 +9852,7 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && dec.ctr_keystream_bytes == total_b
                         };
 
-                        // Tahap 275 Selftest Check 2: Stage-Bounds Hard Clamp across all modes + Top Bar `AirPlay` label
+                        // Stage 275 Selftest Check 2: Stage-Bounds Hard Clamp across all modes + Top Bar `AirPlay` label
                         let airplay_stage_bounds_and_topbar_label_ok = {
                             let mut bounds_ok = true;
                             for &scale in &[1.0f32, 1.25f32, 1.5f32] {
@@ -10307,12 +9899,11 @@ pub fn run_native_ui_selftest() -> i32 {
                                 ..ap_port
                             };
                             let clamped = clamp_video_rect_to_stage(bad_slide);
-                            let labels_ok = resolve_topbar_status_pill_text("running", "streaming", "wifi", true, false) == "AirPlay"
-                                && resolve_topbar_status_pill_text("running", "streaming", "airplay", true, true) == "AirPlay"
-                                && resolve_topbar_status_pill_text("running", "streaming", "wifi", false, true) == "Mirroring · Wi-Fi"
-                                && resolve_topbar_status_pill_text("running", "streaming", "usb", false, true) == "Mirroring · USB"
-                                && resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, false) == "AirPlay Siap"
-                                && resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, true) == "AirPlay Ready";
+                            let labels_ok = resolve_topbar_status_pill_text("running", "streaming", "wifi", true) == "AirPlay"
+                                && resolve_topbar_status_pill_text("running", "streaming", "airplay", true) == "AirPlay"
+                                && resolve_topbar_status_pill_text("running", "streaming", "wifi", false) == "Mirroring · Wi-Fi"
+                                && resolve_topbar_status_pill_text("running", "streaming", "usb", false) == "Mirroring · USB"
+                                && resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true) == "AirPlay Ready";
                             let trace_valid_json =
                                 serde_json::from_str(
                                     &airplay::get_airplay_trace_json(),
@@ -10327,7 +9918,7 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && labels_ok
                         };
 
-                        // Tahap 278 Selftest: Manual-only AirPlay Vertical/Horizontal plan + Stateless Zero-Pillarbox
+                        // Stage 278 Selftest: Manual-only AirPlay Vertical/Horizontal plan + Stateless Zero-Pillarbox
                         // + 2-tier Infinite-GOP watchdog + all 6 new /api/debug/airplay-trace telemetry keys.
                         let airplay_infinite_gop_and_manual_rotate_zero_pillarbox_ok = {
                             use crate::native_video_pipeline::{
@@ -10487,9 +10078,8 @@ pub fn run_native_ui_selftest() -> i32 {
                             .iter()
                             .all(|b| b.fits_346px);
                             let topbar_auto_ok = ar_on && ar_off && budgets_ok && main_src.contains("text: \"AUTO\";");
-                            let saweria_ok = main_src.contains("Dukung Kreator di Saweria")
-                                && main_src.contains("Support Creator on Saweria")
-                                // Superseded by Tahap 288 V3 / Tahap 293: clean single-row footer "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
+                            let saweria_ok = main_src.contains("Support the creator on Saweria")
+                                // Superseded by Stage 288 V3 / Stage 293: clean single-row footer "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
                                 && main_src.contains("iPhone Link v5.0.2 by")
                                 && main_src.contains("Kelvin Daniyar")
                                 && main_src.contains(" · GPL-3.0")
@@ -10500,31 +10090,30 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && validate_public_external_url("https://github.com/teyboxv1/pane-iphone-mirror-windows")
                                 && !validate_public_external_url("https://example.com/untrusted");
                             let standby_chunk = main_src
-                                .split("lp-col := VerticalLayout")
+                                .split("HOME SCREEN (idle)")
                                 .nth(1)
-                                .and_then(|s| s.split("CARD 1: TAMPILAN & BAHASA").next())
+                                .and_then(|s| s.split("CARD 1:").next())
                                 .unwrap_or("");
                             let ui_259_parity_ok = chips_cnt == 15
                                 && !standby_chunk.contains("Mode Video Stream")
+                                && !standby_chunk.contains("Video stream mode")
                                 && [
-                                    "Simpan Crop",
-                                    "Save Crop",
-                                    "Simpan Kecepatan",
-                                    "Save Speed",
-                                    "KECEPATAN GESTUR TRACKPAD",
-                                    "Pintasan Lintas Platform",
-                                    "Tempel Clipboard PC",
-                                    "Opsi Fallback Bluetooth A2DP",
-                                    "Detail Perangkat & Koneksi",
-                                    "Panduan & Pemecahan Masalah",
-                                    "(Alt+V)",
-                                    "(Alt+C)",
-                                    "(Alt+R)",
-                                    "(Alt+B)",
-                                    "(Ctrl+K)",
+                                    ("Save Crop", "Save Crop"),
+                                    ("Save Speed", "Save Speed"),
+                                    ("KECEPATAN GESTUR TRACKPAD", "TRACKPAD GESTURE SPEED"),
+                                    ("Pintasan Lintas Platform", "Cross-platform shortcuts"),
+                                    ("Tempel Clipboard PC", "pastes PC clipboard"),
+                                    ("Opsi Fallback Bluetooth A2DP", "Bluetooth A2DP fallback"),
+                                    ("Detail Perangkat & Koneksi", "Device & connection details"),
+                                    ("Panduan & Pemecahan Masalah", "Guide & troubleshooting"),
+                                    ("(Alt+V)", "(Alt+V)"),
+                                    ("(Alt+C)", "(Alt+C)"),
+                                    ("(Alt+R)", "(Alt+R)"),
+                                    ("(Alt+B)", "(Alt+B)"),
+                                    ("(Ctrl+K)", "(Ctrl+K)"),
                                 ]
                                 .iter()
-                                .all(|needle| main_src.contains(needle));
+                                .all(|(legacy_id, en)| main_src.contains(legacy_id) || main_src.contains(en));
                             let svg_hd_icons_ok = icons_src.matches("@image-url(\"assets/icons/").count() == 49
                                 && !icons_src.contains("Path {")
                                 && icons_src.contains("image-rendering: smooth;")
@@ -10556,12 +10145,14 @@ pub fn run_native_ui_selftest() -> i32 {
                                     "wifiPaired": true
                                 }]
                             });
-                            let sum_en = parse_launchpad_from_status(&wifi_test_json, true);
+                            let sum_en = parse_launchpad_from_status(&wifi_test_json);
                             let micro_polishes_en_clean_ok = main_src.contains("show-header: false;")
                                 && main_src.matches("wrap-label: true;").count() >= 4
                                 && !main_src.contains("label: \"Gain Level\"")
-                                && main_src.contains("root.is-en ? \"Top\" : \"Atas (Top)\"")
-                                && main_src.contains("root.is-en ? \"Right\" : \"Kanan (Right)\"")
+                                && (main_src.contains("root.is-en ? \"Top\" : \"Atas (Top)\"")
+                                    || main_src.contains("label: \"Top\";"))
+                                && (main_src.contains("root.is-en ? \"Right\" : \"Kanan (Right)\"")
+                                    || main_src.contains("label: \"Right\";"))
                                 && sum_en.wifi_text.contains("Wi-Fi Ready (iPhone LAN IP:")
                                 && sum_en.status_pill_short.contains("iPhone IP:")
                                 && !sum_en.wifi_text.contains("Siap");
@@ -10630,10 +10221,8 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && stop_live_plan.flush_layer1_before_layer0_detach
                                 && stop_conn_plan.transition_kind == StageTransitionKind::StopFromConnecting
                                 && stop_conn_plan.duration_ms == 240
-                                && seq_seg.contains("\"Menyambungkan ke\"")
                                 && seq_seg.contains("\"Connecting to\"")
                                 && seq_seg.contains("Open Control Center on iPhone → Screen Mirroring → select 'iPhone Link'")
-                                && seq_seg.contains("Buka Pusat Kontrol di iPhone → Pencerminan Layar → pilih 'iPhone Link'")
                                 && seq_seg.contains("root.glass-shell")
                                 && !seq_seg.contains("1E293BE8")
                                 && !seq_seg.contains("E2ECF7D8")
@@ -10643,8 +10232,7 @@ pub fn run_native_ui_selftest() -> i32 {
                                 && !seq_seg.contains("\"Batal\"")
                                 && !seq_seg.contains("\"Cancel\"")
                                 && !seq_seg.contains("stop-mirror")
-                                && resolve_topbar_status_pill_text("starting", "connecting", "usb", false, false) == "Menyambungkan\u{2026}"
-                                && resolve_topbar_status_pill_text("starting", "connecting", "usb", false, true) == "Connecting\u{2026}"
+                                && resolve_topbar_status_pill_text("starting", "connecting", "usb", false) == "Connecting\u{2026}"
                                 && !should_use_disk_blur_cache(true);
 
                             let wa = WinRect {
@@ -10879,7 +10467,7 @@ pub fn run_native_ui_selftest() -> i32 {
 }
 
 // ============================================================================
-// TAHAP 263 UNIT TESTS
+// STAGE 263 UNIT TESTS
 // ============================================================================
 
 #[cfg(test)]
@@ -11013,11 +10601,11 @@ mod tests {
 
     #[test]
     fn test_native_ui_start_mirror_error_and_udid_resolution_logic() {
-        let err1 = parse_start_mirror_outcome(r#"{"ok":false,"phase":"idle"}"#, false).unwrap_err();
+        let err1 = parse_start_mirror_outcome(r#"{"ok":false,"phase":"idle"}"#).unwrap_err();
         assert!(!err1.trim().is_empty(), "zero silent failures allowed");
-        let err2 = parse_start_mirror_outcome(r#"{"ok":false,"error":"iPhone locked"}"#, true).unwrap_err();
+        let err2 = parse_start_mirror_outcome(r#"{"ok":false,"error":"iPhone locked"}"#).unwrap_err();
         assert!(err2.contains("iPhone locked"));
-        let ok1 = parse_start_mirror_outcome(r#"{"ok":true,"phase":"starting","stage":"waiting_airplay"}"#, false).unwrap();
+        let ok1 = parse_start_mirror_outcome(r#"{"ok":true,"phase":"starting","stage":"waiting_airplay"}"#).unwrap();
         assert_eq!(ok1.0, "starting");
         assert_eq!(ok1.1, "waiting_airplay");
     }
@@ -11025,19 +10613,22 @@ mod tests {
     #[test]
     fn test_native_ui_8card_drawer_and_crop_clamp_parity() {
         let main_src = include_str!("../ui/main_window.slint");
-        for marker in [
-            "TAMPILAN & BAHASA",
-            "RASIO & UKURAN LAYAR",
-            "AUDIO (IPHONE -> PC)",
-            "KECEPATAN GESTUR TRACKPAD",
-            "KEYBOARD & PINTASAN",
-            "LAYAR IPHONE & MODE SILUMAN",
-            "KONEKSI & KONTROL MIRRORING",
-            "PEMBARUAN PERANGKAT LUNAK",
-            "Kelvin Daniyar",
-            "POTONG TEPI (0-24 PX PRESISI)",
+        for (legacy_id, marker) in [
+            ("TAMPILAN & BAHASA", "APPEARANCE"),
+            ("RASIO & UKURAN LAYAR", "DISPLAY RATIO & SIZE"),
+            ("AUDIO (IPHONE -> PC)", "AUDIO (IPHONE -> PC)"),
+            ("KECEPATAN GESTUR TRACKPAD", "TRACKPAD GESTURE SPEED"),
+            ("KEYBOARD & PINTASAN", "KEYBOARD & SHORTCUTS"),
+            ("LAYAR IPHONE & MODE SILUMAN", "IPHONE SCREEN & STEALTH CONTROL"),
+            ("KONEKSI & KONTROL MIRRORING", "CONNECTION & MIRRORING CONTROL"),
+            ("PEMBARUAN PERANGKAT LUNAK", "SOFTWARE UPDATES"),
+            ("Kelvin Daniyar", "Kelvin Daniyar"),
+            ("POTONG TEPI (0-24 PX PRESISI)", "EDGE CROP (0-24 PX)"),
         ] {
-            assert!(main_src.contains(marker), "Missing drawer card/section marker: {marker}");
+            assert!(
+                main_src.contains(legacy_id) || main_src.contains(marker),
+                "Missing drawer card/section marker: {marker}"
+            );
         }
         assert_eq!(fit_mode_to_ui_key("fill"), "edge_to_edge");
         assert_eq!(fit_mode_to_backend_key("original_ratio"), "contain");
@@ -11124,11 +10715,8 @@ mod tests {
             );
         }
         for required_label in [
-            "Sinkron Audio (Lip Sync)",
-            "Lip Sync",
-            "Mode Video Stream",
-            "Video Stream Mode",
-            "Mulai mirroring",
+            "lip sync",
+            "Video stream mode",
             "Start mirroring",
         ] {
             assert!(
@@ -11259,7 +10847,7 @@ mod tests {
             compute_fullscreen_exit_physical_rect(Some(saved), wa, true, true, "iphone", 1.5);
         assert_eq!((rwl, rhl), ((1200.0f32 * 1.5).round() as i32, (468.0f32 * 1.5).round() as i32));
 
-        // Hero online on Wi-Fi when usb=false and wifiOnline=true with non-empty IP (Tahap 295 Pilar 5)
+        // Hero online on Wi-Fi when usb=false and wifiOnline=true with non-empty IP (Stage 295 Pillar 5)
         let wifi_status = serde_json::json!({
             "selectedUdid": "00008150-0000000000000001",
             "devices": [{
@@ -11273,11 +10861,11 @@ mod tests {
                 "wifiPaired": true
             }]
         });
-        let sum = parse_launchpad_from_status(&wifi_status, true);
+        let sum = parse_launchpad_from_status(&wifi_status);
         assert!(sum.ready, "Hero card MUST be online when wifiOnline=true and ip is present");
-        assert_eq!(format_status_pill_with_transport("running", "", "wifi", false, true), "Mirroring · Wi-Fi");
-        assert_eq!(format_status_pill_with_transport("running", "", "usb", false, true), "Mirroring · USB");
-        assert_eq!(format_status_pill_with_transport("starting", "waiting_airplay", "wifi", true, true), "AirPlay Ready");
+        assert_eq!(format_status_pill_with_transport("running", "", "wifi", false), "Mirroring · Wi-Fi");
+        assert_eq!(format_status_pill_with_transport("running", "", "usb", false), "Mirroring · USB");
+        assert_eq!(format_status_pill_with_transport("starting", "waiting_airplay", "wifi", true), "AirPlay Ready");
     }
 
     #[test]
@@ -11522,7 +11110,7 @@ mod tests {
 
     #[test]
     fn test_tahap268_sequoia_clean_model_title_zero_batal_and_blur_kernel() {
-        // 1. Clean device model_name without stray "siap"/"ready" suffix; Slint overlay has no [Batal]
+        // 1. Clean device model_name without stray "siap"/"ready" suffix; Slint overlay has no [Cancel]
         let status = serde_json::json!({
             "selectedUdid": "00008150-0000000000000268",
             "devices": [{
@@ -11534,7 +11122,7 @@ mod tests {
                 "wifiPaired": true
             }]
         });
-        let sum = parse_launchpad_from_status(&status, false);
+        let sum = parse_launchpad_from_status(&status);
         assert_eq!(sum.model_name, "iPhone 17 Pro");
         assert!(!sum.model_name.to_ascii_lowercase().contains("siap"));
         assert!(!sum.model_name.to_ascii_lowercase().contains("ready"));
@@ -11547,7 +11135,7 @@ mod tests {
             .nth(1)
             .and_then(|s| s.split("// End sequoia-reveal").next())
             .expect("sequoia-reveal section");
-        // Superseded by Tahap 288: sequoia-reveal restored 1:1 Tahap 259 clean canvas (no modal card / center Batal; Top Bar Stop handles cancel)
+        // Superseded by Stage 288: sequoia-reveal restored 1:1 Stage 259 clean canvas (no modal card / center Cancel; Top Bar Stop handles cancel)
         assert!(!seq_block.contains("Batal") && !seq_block.contains("Cancel") && !seq_block.contains("stop-mirror"));
         assert!(!seq_block.contains("root.device-title"));
 
@@ -12126,48 +11714,38 @@ mod tests {
 
     #[test]
     fn test_tahap275_topbar_status_pill_shows_airplay_never_mirroring_wifi_when_airplay_active() {
-        for &lang_en in &[false, true] {
-            // Active AirPlay streaming -> MUST always show "AirPlay" (never "Mirroring · Wi-Fi")
-            assert_eq!(
-                resolve_topbar_status_pill_text("running", "streaming", "wifi", true, lang_en),
-                "AirPlay"
-            );
-            assert_eq!(
-                resolve_topbar_status_pill_text("running", "streaming", "airplay", false, lang_en),
-                "AirPlay"
-            );
-            assert_eq!(
-                resolve_topbar_status_pill_text("running", "streaming", "usb", true, lang_en),
-                "AirPlay"
-            );
-
-            // CoreDevice Wi-Fi HEVC (airplay_active == false) -> preserves "Mirroring · Wi-Fi"
-            assert_eq!(
-                resolve_topbar_status_pill_text("running", "streaming", "wifi", false, lang_en),
-                "Mirroring · Wi-Fi"
-            );
-            // USB (airplay_active == false) -> preserves "Mirroring · USB"
-            assert_eq!(
-                resolve_topbar_status_pill_text("running", "streaming", "usb", false, lang_en),
-                "Mirroring · USB"
-            );
-        }
-
-        // AirPlay standby (`starting` / `waiting_airplay`) preserves localized "AirPlay Siap" / "AirPlay Ready"
+        // Active AirPlay streaming -> MUST always show "AirPlay" (never "Mirroring · Wi-Fi")
         assert_eq!(
-            resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, false),
-            "AirPlay Siap"
+            resolve_topbar_status_pill_text("running", "streaming", "wifi", true),
+            "AirPlay"
         );
         assert_eq!(
-            resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, true),
+            resolve_topbar_status_pill_text("running", "streaming", "airplay", false),
+            "AirPlay"
+        );
+        assert_eq!(
+            resolve_topbar_status_pill_text("running", "streaming", "usb", true),
+            "AirPlay"
+        );
+
+        // CoreDevice Wi-Fi HEVC (airplay_active == false) -> preserves "Mirroring · Wi-Fi"
+        assert_eq!(
+            resolve_topbar_status_pill_text("running", "streaming", "wifi", false),
+            "Mirroring · Wi-Fi"
+        );
+        // USB (airplay_active == false) -> preserves "Mirroring · USB"
+        assert_eq!(
+            resolve_topbar_status_pill_text("running", "streaming", "usb", false),
+            "Mirroring · USB"
+        );
+
+        // AirPlay standby (`starting` / `waiting_airplay`) shows "AirPlay Ready"
+        assert_eq!(
+            resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true),
             "AirPlay Ready"
         );
         assert_eq!(
-            resolve_topbar_status_pill_text("waiting_airplay", "", "wifi", true, false),
-            "AirPlay Siap"
-        );
-        assert_eq!(
-            resolve_topbar_status_pill_text("waiting_airplay", "", "wifi", true, true),
+            resolve_topbar_status_pill_text("waiting_airplay", "", "wifi", true),
             "AirPlay Ready"
         );
     }
@@ -12417,44 +11995,39 @@ mod tests {
     #[test]
     fn test_tahap282_slint_tahap259_full_drawer_10_card_and_micro_controls_parity() {
         let main_src = include_str!("../ui/main_window.slint");
-        for required in [
-            "TAMPILAN & BAHASA",
-            "RASIO & UKURAN LAYAR",
-            "Simpan Crop",
-            "Save Crop",
-            "Atas (Top)",
-            "Bawah (Bottom)",
-            "Kiri (Left)",
-            "Kanan (Right)",
-            "AUDIO (IPHONE -> PC)",
-            "Di PC ini (USB)",
-            "This PC (USB)",
-            "Hanya perangkat",
-            "Device only",
-            "Volume PC",
-            "Buffer Audio",
-            "Rendah ~20 ms",
-            "Low ~20 ms",
-            "Sinkron Audio (Lip Sync)",
-            "Opsi Fallback Bluetooth A2DP",
-            "KECEPATAN GESTUR TRACKPAD",
-            "Simpan Kecepatan",
-            "Save Speed",
-            "KEYBOARD & PINTASAN",
-            "Pintasan Lintas Platform",
-            "Ctrl+V Tempel Clipboard PC",
-            "iOS 27 Shortcut",
-            "Ambil iCloud Shortcut",
-            "Salin Prompt Shortcut",
-            "LAYAR IPHONE & MODE SILUMAN",
-            "KONEKSI & KONTROL MIRRORING",
-            "PEMBARUAN PERANGKAT LUNAK",
-            "Detail Perangkat & Koneksi",
-            "Panduan & Pemecahan Masalah",
+        for (legacy_id, required) in [
+            ("TAMPILAN & BAHASA", "APPEARANCE"),
+            ("RASIO & UKURAN LAYAR", "DISPLAY RATIO & SIZE"),
+            ("Save Crop", "Save Crop"),
+            ("Atas (Top)", "\"Top\""),
+            ("Bawah (Bottom)", "\"Bottom\""),
+            ("Kiri (Left)", "\"Left\""),
+            ("Kanan (Right)", "\"Right\""),
+            ("AUDIO (IPHONE -> PC)", "AUDIO (IPHONE -> PC)"),
+            ("This PC (USB)", "This PC (USB)"),
+            ("Device only", "Device only"),
+            ("Volume PC", "PC Volume"),
+            ("Buffer Audio", "Audio buffer"),
+            ("Low ~20 ms", "Low ~20 ms"),
+            ("Sinkron Audio (Lip Sync)", "Audio sync (lip sync)"),
+            ("Opsi Fallback Bluetooth A2DP", "Bluetooth A2DP fallback"),
+            ("KECEPATAN GESTUR TRACKPAD", "TRACKPAD GESTURE SPEED"),
+            ("Save Speed", "Save Speed"),
+            ("KEYBOARD & PINTASAN", "KEYBOARD & SHORTCUTS"),
+            ("Pintasan Lintas Platform", "Cross-platform shortcuts"),
+            ("Ctrl+V Tempel Clipboard PC", "Ctrl+V pastes PC clipboard"),
+            ("iOS 27 Shortcut", "iOS 27 Shortcut"),
+            ("Ambil iCloud Shortcut", "Get iCloud Shortcut"),
+            ("Salin Prompt Shortcut", "Copy Shortcut Prompt"),
+            ("LAYAR IPHONE & MODE SILUMAN", "IPHONE SCREEN & STEALTH CONTROL"),
+            ("KONEKSI & KONTROL MIRRORING", "CONNECTION & MIRRORING CONTROL"),
+            ("PEMBARUAN PERANGKAT LUNAK", "SOFTWARE UPDATES"),
+            ("Detail Perangkat & Koneksi", "Device & connection details"),
+            ("Panduan & Pemecahan Masalah", "Guide & troubleshooting"),
         ] {
             assert!(
-                main_src.contains(required),
-                "Tahap 259 UI parity item missing from main_window.slint: {required}"
+                main_src.contains(legacy_id) || main_src.contains(required),
+                "Stage 259 UI parity item missing from main_window.slint: {required}"
             );
         }
     }
@@ -12465,7 +12038,7 @@ mod tests {
         assert_eq!(
             main_src.matches("ShortcutPillChip {").count(),
             15,
-            "Must expose all 15 shortcut chips visibly matching Tahap 259"
+            "Must expose all 15 shortcut chips visibly matching Stage 259"
         );
         for chip in [
             "Ctrl+A (Select All)",
@@ -12508,7 +12081,7 @@ mod tests {
         let main_src = include_str!("../ui/main_window.slint");
         assert!(main_src.contains("text: \"AUTO\";"));
         assert!(main_src.contains("text: \"Stop\";"));
-        assert!(main_src.contains("#DC2626"));
+        assert!(main_src.contains("background: stop-ta.has-hover ? Theme.danger-hover : Theme.danger;"));
         for &(streaming, auto_rotate, wide) in &[
             (false, true, false),
             (false, false, false),
@@ -12530,10 +12103,9 @@ mod tests {
     #[test]
     fn test_tahap282_saweria_footer_dark_light_tokens_and_public_url_allowlist() {
         let main_src = include_str!("../ui/main_window.slint");
-        // Superseded by Tahap 288 V3 / Tahap 293: footer simplified cleanly to "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
+        // Superseded by Stage 288 V3 / Stage 293: footer simplified cleanly to "iPhone Link v5.0.2 by Kelvin Daniyar · GPL-3.0"
         for needle in [
-            "Dukung Kreator di Saweria",
-            "Support Creator on Saweria",
+            "Support the creator on Saweria",
             "iPhone Link v5.0.2 by",
             "Kelvin Daniyar",
             "https://saweria.co/kelvindaniyar",
@@ -12570,18 +12142,18 @@ mod tests {
                 "wifiPaired": true
             }]
         });
-        let sum = parse_launchpad_from_status(&wifi_status, false);
-        assert_eq!(sum.status_pill_short, "Wi-Fi · IP iPhone: 192.168.1.90");
-        assert_eq!(sum.status_pill_wide, "Wi-Fi · IP iPhone: 192.168.1.90");
+        let sum = parse_launchpad_from_status(&wifi_status);
+        assert_eq!(sum.status_pill_short, "Wi-Fi · iPhone IP: 192.168.1.90");
+        assert_eq!(sum.status_pill_wide, "Wi-Fi · iPhone IP: 192.168.1.90");
 
         let main_src = include_str!("../ui/main_window.slint");
         let standby_chunk = main_src
-            .split("lp-col := VerticalLayout")
+            .split("HOME SCREEN (idle)")
             .nth(1)
-            .and_then(|s| s.split("CARD 1: TAMPILAN & BAHASA").next())
+            .and_then(|s| s.split("CARD 1:").next())
             .expect("Standby Hero Card chunk missing");
         assert!(
-            !standby_chunk.contains("Mode Video Stream") && !standby_chunk.contains("Video Stream Mode"),
+            !standby_chunk.contains("Mode Video Stream") && !standby_chunk.contains("Video stream mode"),
             "Standby launchpad must NOT duplicate Card 2 Mode Video Stream selector"
         );
     }
@@ -12635,8 +12207,9 @@ mod tests {
         assert!(!topbar_chunk.contains("\"moon\""), "Theme moon button must NOT exist on Top Bar");
         assert!(topbar_chunk.contains("root.is-fullscreen ? \"fullscreen-exit\" : \"fullscreen\""));
         assert!(topbar_chunk.contains("close-btn: true;"));
-        assert!(topbar_chunk.contains("#007AFF47"));
-        assert!(topbar_chunk.contains("#60A5FA73"));
+        // AUTO badge: solid accent chip with on-accent text (theme.slint tokens)
+        assert!(topbar_chunk.contains("background: Theme.accent;"));
+        assert!(topbar_chunk.contains("color: Theme.on-accent;"));
 
         let b_idle = compute_topbar_346px_layout_budget(false, false, false);
         let b_idle_auto = compute_topbar_346px_layout_budget(false, true, false);
@@ -12677,10 +12250,22 @@ mod tests {
         assert!(main_src.contains("show-header: false;"));
         assert!(!main_src.contains("Gain Level") && !main_src.contains("Tingkat Volume"));
         assert!(main_src.matches("wrap-label: true;").count() >= 4);
-        assert!(main_src.contains("root.is-en ? \"Top\" : \"Atas (Top)\""));
-        assert!(main_src.contains("root.is-en ? \"Bottom\" : \"Bawah (Bottom)\""));
-        assert!(main_src.contains("root.is-en ? \"Left\" : \"Kiri (Left)\""));
-        assert!(main_src.contains("root.is-en ? \"Right\" : \"Kanan (Right)\""));
+        assert!(
+            main_src.contains("root.is-en ? \"Top\" : \"Atas (Top)\"")
+                || main_src.contains("label: \"Top\";")
+        );
+        assert!(
+            main_src.contains("root.is-en ? \"Bottom\" : \"Bawah (Bottom)\"")
+                || main_src.contains("label: \"Bottom\";")
+        );
+        assert!(
+            main_src.contains("root.is-en ? \"Left\" : \"Kiri (Left)\"")
+                || main_src.contains("label: \"Left\";")
+        );
+        assert!(
+            main_src.contains("root.is-en ? \"Right\" : \"Kanan (Right)\"")
+                || main_src.contains("label: \"Right\";")
+        );
 
         let wifi_json = serde_json::json!({
             "devices": [{
@@ -12693,12 +12278,10 @@ mod tests {
                 "wifiPaired": true
             }]
         });
-        let en_sum = parse_launchpad_from_status(&wifi_json, true);
+        let en_sum = parse_launchpad_from_status(&wifi_json);
         assert_eq!(en_sum.status_pill_short, "Wi-Fi · iPhone IP: 192.168.1.77");
         assert_eq!(en_sum.wifi_text, "Wi-Fi Ready (iPhone LAN IP: 192.168.1.77)");
         assert!(!en_sum.pill_detail.contains("IP iPhone:"));
-        let id_sum = parse_launchpad_from_status(&wifi_json, false);
-        assert_eq!(id_sum.status_pill_short, "Wi-Fi · IP iPhone: 192.168.1.77");
     }
 
     #[test]
@@ -12736,7 +12319,7 @@ mod tests {
             false,
         )
         .expect("airplay standalone session");
-        // Tahap 293 Opsi 2: background `gate_only` CoreDevice HID worker is completely disabled for iOS < 27;
+        // Stage 293 Option 2: background `gate_only` CoreDevice HID worker is completely disabled for iOS < 27;
         // AirPlay route runs strictly in clean `airplay_standalone` view/audio mode with `hidControlAvailable=false`.
         assert!(resp.contains(r#""mirrorRoute":"airplay_standalone""#), "resp={resp}");
         let gen = mirror::current_live_session_gen();
@@ -12768,18 +12351,14 @@ mod tests {
             r#"{"ok":true,"statusCode":"revealed_passcode_manual","message_id":"Menu Developer Mode berhasil dimunculkan! Buka Settings -> Privacy & Security.","message_en":"Success! Developer Mode menu is now visible on your iPhone."}"#,
         )
         .unwrap();
-        let (fb_ok_id, txt_id) = extract_amfi_ui_feedback(&ok_passcode, false);
-        let (fb_ok_en, txt_en) = extract_amfi_ui_feedback(&ok_passcode, true);
-        assert!(fb_ok_id && txt_id.contains("Developer Mode"));
+        let (fb_ok_en, txt_en) = extract_amfi_ui_feedback(&ok_passcode);
         assert!(fb_ok_en && txt_en.contains("visible"));
 
         let err_usb: serde_json::Value = serde_json::from_str(
             r#"{"ok":false,"statusCode":"usb_required","message_id":"Hubungkan iPhone menggunakan kabel USB (bukan Wi-Fi).","message_en":"Connect your iPhone with a USB cable (not Wi-Fi)."}"#,
         )
         .unwrap();
-        let (fb_err_id, msg_err_id) = extract_amfi_ui_feedback(&err_usb, false);
-        let (fb_err_en, msg_err_en) = extract_amfi_ui_feedback(&err_usb, true);
-        assert!(!fb_err_id && msg_err_id.contains("USB"));
+        let (fb_err_en, msg_err_en) = extract_amfi_ui_feedback(&err_usb);
         assert!(!fb_err_en && msg_err_en.contains("USB"));
 
         // 2. Bilingual Updater Card 8 mapping
@@ -12788,14 +12367,12 @@ mod tests {
             repo = crate::updater::PUBLIC_GITHUB_REPO_URL
         );
         let upd_json: serde_json::Value = serde_json::from_str(&upd_raw).unwrap();
-        let (avail_id, ver_id, rel_id, _, msg_u_id) = format_updater_ui_state(&upd_json, false);
-        let (avail_en, ver_en, _, _, msg_u_en) = format_updater_ui_state(&upd_json, true);
-        assert!(avail_id && ver_id == "5.1.0" && msg_u_id.contains("5.1.0"));
+        let (avail_en, ver_en, rel_en, _, msg_u_en) = format_updater_ui_state(&upd_json);
         assert!(avail_en && ver_en == "5.1.0" && msg_u_en.contains("5.1.0"));
-        assert!(validate_public_external_url(&rel_id));
+        assert!(validate_public_external_url(&rel_en));
 
         // 3. Anti-Blank bilingual copy + Store/Settings/GitHub allowlist guard
-        let (ab_t, ab_d) = format_anti_blank_overlay_copy("hevc_mft_missing", true);
+        let (ab_t, ab_d) = format_anti_blank_overlay_copy("hevc_mft_missing");
         assert!(ab_t.contains("HEVC") && ab_d.contains("AirPlay H.264"));
         assert!(validate_public_external_url("ms-windows-store://pdp/?ProductId=9n4wgh0z6vhq"));
         assert!(validate_public_external_url("ms-settings:optionalfeatures"));
@@ -12828,16 +12405,16 @@ mod tests {
     fn test_tahap286_single_source_of_truth_topbar_and_card3_audio_banner_parity() {
         // 1. Standby / never opened -> NEVER claims fake green BT A2DP active!
         let standby = compute_audio_ui_presentation(
-            true, false, false, false, false, 0, 100, false, false, "idle", "", false,
+            true, false, false, false, false, 0, 100, false, false, "idle", "",
         );
         assert!(!standby.live_active);
         assert_eq!(standby.live_state, "standby");
         assert!(!standby.bt_active);
-        assert!(!standby.banner_text.contains("Bluetooth A2DP aktif"));
+        assert!(!standby.banner_text.contains("A2DP Connected"));
 
         // 2. Connecting -> Top Bar not green, Card 3 amber/blue connecting
         let conn = compute_audio_ui_presentation(
-            true, false, true, false, false, 0, 100, false, true, "connecting", "", true,
+            true, false, true, false, false, 0, 100, false, true, "connecting", "",
         );
         assert!(!conn.live_active);
         assert_eq!(conn.live_state, "connecting");
@@ -12845,7 +12422,7 @@ mod tests {
 
         // 3. Active A2DP -> Top Bar & Card 3 BOTH green active with device name
         let act = compute_audio_ui_presentation(
-            true, false, true, false, false, 0, 100, true, false, "active", "Phone 17", false,
+            true, false, true, false, false, 0, 100, true, false, "active", "Phone 17",
         );
         assert!(act.live_active);
         assert_eq!(act.live_state, "active");
@@ -12854,7 +12431,7 @@ mod tests {
 
         // 4. Muted -> Top Bar off AND Card 3 muted (NO fake green banner!)
         let muted = compute_audio_ui_presentation(
-            true, true, true, false, false, 0, 100, false, false, "idle", "", false,
+            true, true, true, false, false, 0, 100, false, false, "idle", "",
         );
         assert!(!muted.live_active);
         assert_eq!(muted.live_state, "muted");
@@ -12862,14 +12439,14 @@ mod tests {
 
         // 5. Device only -> both report device-only
         let dev = compute_audio_ui_presentation(
-            false, false, true, false, false, 0, 100, false, false, "idle", "", true,
+            false, false, true, false, false, 0, 100, false, false, "idle", "",
         );
         assert!(!dev.live_active);
         assert_eq!(dev.live_state, "device");
 
         // 6. Error -> both report error
         let err = compute_audio_ui_presentation(
-            true, false, true, false, false, 0, 100, false, false, "error", "", false,
+            true, false, true, false, false, 0, 100, false, false, "error", "",
         );
         assert!(!err.live_active);
         assert_eq!(err.live_state, "error");
@@ -13031,7 +12608,7 @@ mod tests {
             let fs_light_hole = buf[540 * 1920 + 960];
 
             println!(
-                "[TAHAP 287 PIXEL AUDIT] dark_topbar=({},{},{},a={}) dark_stage_bg=({},{},{},a={}) dark_drawer=({},{},{},a={}) light_topbar=({},{},{},a={}) light_drawer=({},{},{},a={}) fs_dark_wings=({},{}) hole_a={} fs_light_wing_a={} hole_a={}",
+                "[STAGE 287 PIXEL AUDIT] dark_topbar=({},{},{},a={}) dark_stage_bg=({},{},{},a={}) dark_drawer=({},{},{},a={}) light_topbar=({},{},{},a={}) light_drawer=({},{},{},a={}) fs_dark_wings=({},{}) hole_a={} fs_light_wing_a={} hole_a={}",
                 dark_topbar.r, dark_topbar.g, dark_topbar.b, dark_topbar.a,
                 dark_stage_bg.r, dark_stage_bg.g, dark_stage_bg.b, dark_stage_bg.a,
                 dark_drawer.r, dark_drawer.g, dark_drawer.b, dark_drawer.a,
@@ -13188,7 +12765,7 @@ mod tests {
         ] {
             assert!(
                 slint_src.contains(required_token),
-                "missing Tahap 287 glass token `{}` in main_window.slint",
+                "missing Stage 287 glass token `{}` in main_window.slint",
                 required_token
             );
         }
@@ -13212,7 +12789,7 @@ mod tests {
             let topbar_px = buf[18 * 346 + 140];
             let stage_px = buf[60 * 346 + 12];
             println!(
-                "[TAHAP 287 LIGHT CRYSTAL] topbar=({},{},{},a={}) stage=({},{},{},a={})",
+                "[STAGE 287 LIGHT CRYSTAL] topbar=({},{},{},a={}) stage=({},{},{},a={})",
                 topbar_px.r, topbar_px.g, topbar_px.b, topbar_px.a,
                 stage_px.r, stage_px.g, stage_px.b, stage_px.a
             );
@@ -13232,10 +12809,8 @@ mod tests {
         let slint_src = include_str!("../ui/main_window.slint");
         assert!(slint_src.contains("sequoia-reveal := Rectangle"));
         assert!(slint_src.contains("root.device-model-name"));
-        // Superseded by Tahap 288: sequoia-reveal matches 1:1 Tahap 259 ("Menyambungkan ke" / "Connecting to"), Top Bar Stop & Anti-Blank retain stop-mirror()/Batal
-        assert!(slint_src.contains("\"Menyambungkan ke\""));
+        // Superseded by Stage 288: sequoia-reveal matches 1:1 Stage 259 ("Connecting to"), Top Bar Stop & Anti-Blank retain stop-mirror()/Cancel
         assert!(slint_src.contains("\"Connecting to\""));
-        assert!(slint_src.contains("\"Batal\""));
         assert!(slint_src.contains("\"Cancel\""));
         assert!(slint_src.contains("root.stop-mirror();"));
         assert!(
@@ -13319,12 +12894,10 @@ mod tests {
             .and_then(|s| s.split("// End sequoia-reveal").next())
             .expect("unified sequoia-reveal block");
 
-        // Unified clean canvas: 0 modal cards, 0 center Batal/Cancel/stop-mirror, 1:1 Tahap 259 2-line / 2-block copy
-        assert!(seq_seg.contains("\"Menyambungkan ke\""));
+        // Unified clean canvas: 0 modal cards, 0 center Cancel/stop-mirror, 1:1 Stage 259 2-line / 2-block copy
         assert!(seq_seg.contains("\"Connecting to\""));
         assert!(seq_seg.contains("root.device-model-name"));
         assert!(seq_seg.contains("Open Control Center on iPhone → Screen Mirroring → select 'iPhone Link'"));
-        assert!(seq_seg.contains("Buka Pusat Kontrol di iPhone → Pencerminan Layar → pilih 'iPhone Link'"));
         assert!(seq_seg.contains("root.is-airplay-waiting"));
         assert!(
             !seq_seg.contains("\"Batal\"")
@@ -13334,7 +12907,7 @@ mod tests {
                 && !seq_seg.contains("\"AirPlay Ready\"")
                 && !seq_seg.contains("stage-progress")
                 && !seq_seg.contains("name: \"wifi\""),
-            "sequoia-reveal must remain 1:1 Tahap 259 clean without center Batal, progress bar, AirPlay Siap title, or wifi icon"
+            "sequoia-reveal must remain 1:1 Stage 259 clean without center Cancel, progress bar, AirPlay Ready title, or wifi icon"
         );
 
         // Top Bar Stop remains visible since phase == "starting" and Anti-Blank Diagnostic remains guarded
@@ -13708,13 +13281,11 @@ mod tests {
             .expect("sequoia-reveal section");
 
         assert!(seq_seg.contains("\"Connecting to\""));
-        assert!(seq_seg.contains("\"Menyambungkan ke\""));
         assert!(seq_seg.contains("Open Control Center on iPhone → Screen Mirroring → select 'iPhone Link'"));
-        assert!(seq_seg.contains("Buka Pusat Kontrol di iPhone → Pencerminan Layar → pilih 'iPhone Link'"));
-        assert!(seq_seg.contains("#0F172A"), "Light cold-start must keep high-contrast #0F172A headline");
-        assert!(seq_seg.contains("#334155"), "Light cold-start must keep high-contrast #334155 kicker");
+        assert!(seq_seg.contains("#141414"), "Light cold-start must keep a high-contrast #141414 headline");
+        assert!(seq_seg.contains("#3A3A3C"), "Light cold-start must keep a high-contrast #3A3A3C kicker");
 
-        // Tahap 293 renders `root.connecting-detail` cleanly below device name during live USB handshake,
+        // Stage 293 renders `root.connecting-detail` cleanly below device name during live USB handshake,
         // while preserving no progress bar / no wifi icon / no Abort button inside `sequoia-reveal`.
         assert!(seq_seg.contains("root.connecting-detail"));
         for forbidden_item in [
@@ -13728,7 +13299,7 @@ mod tests {
         ] {
             assert!(
                 !seq_seg.contains(forbidden_item),
-                "sequoia-reveal must NOT contain `{}` (Tahap 259 2-line/2-block parity)",
+                "sequoia-reveal must NOT contain `{}` (Stage 259 2-line/2-block parity)",
                 forbidden_item
             );
         }
@@ -13750,24 +13321,17 @@ mod tests {
             "property <bool> topbar-wide: root.drawer-open || root.is-landscape || root.is-fullscreen || root.width >= 500px;"
         ));
 
-        let full_id = resolve_topbar_status_pill_text("starting", "connecting", "usb", false, false);
-        let full_en = resolve_topbar_status_pill_text("starting", "connecting", "usb", false, true);
-        let ap_id = resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, false);
-        let ap_en = resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true, true);
-        assert_eq!(full_id, "Menyambungkan\u{2026}");
+        let full_en = resolve_topbar_status_pill_text("starting", "connecting", "usb", false);
+        let ap_en = resolve_topbar_status_pill_text("starting", "waiting_airplay", "wifi", true);
         assert_eq!(full_en, "Connecting\u{2026}");
-        assert_eq!(ap_id, "AirPlay Siap");
         assert_eq!(ap_en, "AirPlay Ready");
 
         // Wide Top Bar keeps full untruncated copy; narrow 346px keeps compact short token
-        assert_eq!(resolve_compact_topbar_status_pill_text(&full_id, true), "Menyambungkan\u{2026}");
         assert_eq!(resolve_compact_topbar_status_pill_text(&full_en, true), "Connecting\u{2026}");
-        assert_eq!(resolve_compact_topbar_status_pill_text(&ap_id, true), "AirPlay Siap");
         assert_eq!(resolve_compact_topbar_status_pill_text(&ap_en, true), "AirPlay Ready");
 
-        assert_eq!(resolve_compact_topbar_status_pill_text(&full_id, false), "Menyambung");
         assert_eq!(resolve_compact_topbar_status_pill_text(&full_en, false), "Connecting");
-        assert_eq!(resolve_compact_topbar_status_pill_text(&ap_id, false), "AirPlay");
+        assert_eq!(resolve_compact_topbar_status_pill_text(&ap_en, false), "AirPlay");
 
         let b = compute_topbar_346px_layout_budget(true, true, false);
         assert!(b.fits_346px && b.total_px <= 340);
@@ -13956,8 +13520,7 @@ mod tests {
             "iPhone Link v5.0.2 by ",
             "Kelvin Daniyar",
             " · GPL-3.0",
-            "Dukung Kreator di Saweria",
-            "Support Creator on Saweria",
+            "Support the creator on Saweria",
             "https://saweria.co/kelvindaniyar",
             "https://github.com/kelvindaniyar",
         ] {
@@ -13988,14 +13551,23 @@ mod tests {
         assert!(top_chunk.contains("image-fit: contain;"));
         assert!(!top_chunk.contains("clip: true;"));
 
-        let lp_chunk = slint_src
-            .split("Hero App Logo + Ambient Glow")
+        // Home screen ("phone canvas"): start on the phone screen, picker + transport in the dock.
+        let home_chunk = slint_src
+            .split("HOME SCREEN (idle)")
             .nth(1)
-            .and_then(|s| s.split("Hero Title & Subtitle").next())
-            .expect("Launchpad logo chunk");
-        assert!(lp_chunk.contains("source: root.brand-logo-launchpad;"));
-        assert!(lp_chunk.contains("image-fit: contain;"));
-        assert!(!lp_chunk.contains("clip: true;"));
+            .and_then(|s| s.split("BOTTOM QUICK NAV BAR").next())
+            .expect("Home screen chunk");
+        for req in [
+            "root.start-mirror();",
+            "root.select-device(dev.udid);",
+            "root.set-transport(\"usb\");",
+            "root.set-transport(\"wifi\");",
+            "root.scan-devices();",
+            "root.clear-error();",
+            "root.copy-diagnostic-log();",
+        ] {
+            assert!(home_chunk.contains(req), "Home screen lost `{req}`");
+        }
     }
 
     #[test]
@@ -14073,7 +13645,7 @@ mod tests {
         run_on_slint_test_thread(move || {
             let ui = MainWindow::new().expect("create MainWindow");
             apply_hydrated_pin_to_ui(&ui, hydrated.as_deref());
-            assert!(ui.get_pin_saved(), "Hapus button & saved badge must stay visible on reopen");
+            assert!(ui.get_pin_saved(), "Clear button & saved badge must stay visible on reopen");
             assert_eq!(ui.get_unlock_pin_input().as_str(), "649281");
             assert!(!ui.get_pin_revealed(), "PIN must start masked on reopen");
 
@@ -14125,10 +13697,10 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let sum_usb = parse_launchpad_from_status(&sv_usb_only, false);
+        let sum_usb = parse_launchpad_from_status(&sv_usb_only);
         assert_eq!(sum_usb.cards.len(), 1);
         assert_eq!(sum_usb.cards[0].transport_badge.as_str(), "USB");
-        assert_eq!(sum_usb.status_pill_short, "USB Siap");
+        assert_eq!(sum_usb.status_pill_short, "USB Ready");
 
         // 2. Same device once Wi-Fi paired & online with IP -> "USB + Wi-Fi"
         let sv_paired: serde_json::Value = serde_json::from_str(
@@ -14147,7 +13719,7 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let sum_paired = parse_launchpad_from_status(&sv_paired, false);
+        let sum_paired = parse_launchpad_from_status(&sv_paired);
         assert_eq!(sum_paired.cards[0].transport_badge.as_str(), "USB + Wi-Fi");
         assert!(sum_paired.status_pill_short.contains("Wi-Fi"));
 
@@ -14171,7 +13743,6 @@ mod tests {
         // 4. Decision Card parser handles both `ios_below_27` and `hevc_mft_missing`
         let dec_ios = parse_start_mirror_outcome_v2(
             r#"{"ok":false,"phase":"idle","stage":"","requiresDecision":true,"decisionReason":"ios_below_27","iosVersion":"26.3.1","message_id":"Gunakan AirPlay","message_en":"Use AirPlay"}"#,
-            false,
         );
         assert_eq!(
             dec_ios,
@@ -14184,7 +13755,6 @@ mod tests {
         );
         let dec_hevc = parse_start_mirror_outcome_v2(
             r#"{"ok":false,"phase":"idle","stage":"","requiresDecision":true,"decisionReason":"hevc_mft_missing","message_id":"Pasang HEVC","message_en":"Install HEVC"}"#,
-            true,
         );
         assert_eq!(
             dec_hevc,
@@ -14197,8 +13767,8 @@ mod tests {
         );
 
         // 5. Honest Top Bar pill while AirPlay awaits first frame vs streaming
-        assert_eq!(resolve_topbar_status_pill_text("running", "waiting_frame", "airplay", true, true), "AirPlay...");
-        assert_eq!(resolve_topbar_status_pill_text("running", "streaming", "airplay", true, true), "AirPlay");
+        assert_eq!(resolve_topbar_status_pill_text("running", "waiting_frame", "airplay", true), "AirPlay...");
+        assert_eq!(resolve_topbar_status_pill_text("running", "streaming", "airplay", true), "AirPlay");
     }
 
     #[test]
@@ -14253,7 +13823,7 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let sum = parse_launchpad_from_status(&sv_stale_paired, false);
+        let sum = parse_launchpad_from_status(&sv_stale_paired);
         assert_eq!(sum.cards[0].transport_badge.as_str(), "USB");
     }
 

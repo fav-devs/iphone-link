@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iPhone Link v4.0.0 - Obsidian Carbon & Apple Daylight Design System (Tahap 189)
+   iPhone Link v4.0.0 - Obsidian Carbon & Apple Daylight Design System (Stage 189)
    Flagship Dual-Tone Editorial Typography, Optical Liquid Glass & Spatial Mesh
    Zero AI-Slop Purple/Pink - Zero Emoji
    ========================================================================== */
@@ -1687,7 +1687,7 @@ html[data-theme="light"] .stack-card[data-pos="front"] {
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-/* Auto-Morphing Minimalist Frosted Glass Stage (Tahap 190) */
+/* Auto-Morphing Minimalist Frosted Glass Stage (Stage 190) */
 .mock-morph-stage {
   position: relative;
   flex: 1;
@@ -1912,7 +1912,7 @@ html[data-theme="light"] .stack-card[data-pos="front"] {
   height: 18px;
 }
 
-/* Floating Glass Caption Pill & 4 Carousel Dots (Tahap 190) */
+/* Floating Glass Caption Pill & 4 Carousel Dots (Stage 190) */
 .hero-device-caption-pill {
   margin-top: 16px;
   padding: 10px 24px;
@@ -2583,7 +2583,7 @@ html[data-theme="light"] .sim-window[data-sim-theme="light"] .sim-bezel {
   box-shadow: 0 4px 12px -2px rgba(0, 120, 212, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.42);
 }
 
-/* Tahap 192: Simulator Launchpad 3D Liquid Glass Capsules & Segmented Switcher */
+/* Stage 192: Simulator Launchpad 3D Liquid Glass Capsules & Segmented Switcher */
 .sim-launchpad-wrap {
   flex: 1;
   border-radius: 16px;

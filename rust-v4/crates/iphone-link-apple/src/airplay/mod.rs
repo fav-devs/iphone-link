@@ -70,7 +70,7 @@ pub const POLLNVAL: i16 = 0x0004;
 /// Waits up to `timeout_ms` for `stream` to become readable using native Win32 `WSAPoll`
 /// on a non-blocking TCP socket.
 ///
-/// Tahap 255 Hardening: Immune to `SO_RCVTIMEO` IRP cancellations, immune to `FD_SETSIZE = 64`,
+/// Stage 255 Hardening: Immune to `SO_RCVTIMEO` IRP cancellations, immune to `FD_SETSIZE = 64`,
 /// immune to Win64 `fd_set` alignment quirks, wakes instantly when bytes arrive, and uses
 /// 0% idle CPU while honoring `stop` within `<= 50 ms`.
 #[cfg(windows)]
@@ -215,7 +215,7 @@ pub(crate) fn disable_udp_connreset(_sock: &std::net::UdpSocket) -> bool {
 }
 
 // ============================================================================
-// Tahap 255 Pilar 3: In-Memory PII-Free AirPlay Flight Recorder (80 entries)
+// Stage 255 Pillar 3: In-Memory PII-Free AirPlay Flight Recorder (80 entries)
 // Zero disk files, zero IP/UDID/device-name/PIN strings!
 // ============================================================================
 
@@ -228,7 +228,7 @@ struct AirPlayTraceEvent {
     detail: String,
 }
 
-/// Tahap 257/258/259 Pilar 3: Strict PII-free numeric protocol counters exposed alongside `events[]`
+/// Stage 257/258/259 Pillar 3: Strict PII-free numeric protocol counters exposed alongside `events[]`
 /// in `GET /api/debug/airplay-trace` (100% in-memory, 0 disk files, 0 IPs/names/UDIDs).
 #[derive(Clone, Debug)]
 pub struct AirPlayTraceCounters {
@@ -1538,7 +1538,7 @@ mod tests {
     /// and rapid Stop -> Restart #2 on the exact same port with zero `AddrInUse`.
     #[test]
     fn test_tahap252_m2_ios17_4_to_26_hybrid_gate_only_zero_video_rtp_and_device_point() {
-        // 1. ProductVersion router tier verification (Tahap 293 Opsi 2: iOS < 27 -> AirPlayStandalone)
+        // 1. ProductVersion router tier verification (Stage 293 Option 2: iOS < 27 -> AirPlayStandalone)
         assert_eq!(
             resolve_ios_mirror_route("17.4"),
             IosMirrorRoute::AirPlayStandalone
@@ -1603,7 +1603,7 @@ mod tests {
         assert_eq!(map_airplay_touch_to_ios_digitizer(0.0, 1.0, 270), (0, 0));
         assert_eq!(map_airplay_touch_to_ios_digitizer(1.0, 0.0, 270), (65535, 65535));
 
-        // 4. AirPlay Standalone guarantee (Tahap 293 Opsi 2)
+        // 4. AirPlay Standalone guarantee (Stage 293 Option 2)
         let _start_json = crate::mirror::start_airplay_mirror_session(
             Some("00000000-0000000000001850"),
             false,
@@ -2876,7 +2876,7 @@ mod tests {
             .as_dictionary().unwrap()
             .get("dataPort").unwrap().as_unsigned_integer().unwrap() as u16;
 
-        // Send avcC + IDR Frame #1 -> verify phase=="running" AND note updated (NOT stale "Menunggu frame pertama...")!
+        // Send avcC + IDR Frame #1 -> verify phase=="running" AND note updated (NOT stale "Waiting for first ... frame")!
         let fp_key: [u8; 16] = hex_decode("299464065e68f7ed2125fcdd9a06f983").try_into().unwrap();
         let aes = session_key(&fp_key, None);
         let (skey, siv) = stream_key_iv(&aes, conn_id);
@@ -2916,7 +2916,7 @@ mod tests {
         }
         assert!(st_run.contains(r#""phase":"running""#), "st_run={st_run}");
         assert!(
-            !st_run.contains("Menunggu frame pertama"),
+            !st_run.contains("Waiting for first"),
             "Running AirPlay note MUST NOT stay stale: {st_run}"
         );
         assert!(st_run.contains("Streaming AirPlay H.264 (60fps)"), "st_run={st_run}");
@@ -3868,7 +3868,7 @@ mod tests {
         assert_eq!(pkt3, p3);
         assert_eq!(dec.consecutive_bad_ctr, 0);
 
-        // Under Tahap 275 3-miss hysteresis guard, inject 3 consecutive decrypt misses before
+        // Under Stage 275 3-miss hysteresis guard, inject 3 consecutive decrypt misses before
         // genuine counter-0 restart carrying SPS(7)+PPS(8)+IDR(5) resyncs cleanly.
         for tag in 0x11u8..=0x13u8 {
             let mut miss = [0xFA, 0xCE, 0xB0, 0x0C, tag, 0x22, 0x33, 0x44];

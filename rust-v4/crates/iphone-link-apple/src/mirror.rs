@@ -61,9 +61,8 @@ pub const RECENT_FORCE_PORTRAIT_MS: u64 = 5_000;
 pub const IN_CALL: &str =
     "The iPhone or iPad is in a phone or video call. End the call, then try again.";
 
-/// Clear bilingual diagnostics when iOS 27.0.1 terminates cable-free Wi-Fi CoreDevice mirroring.
-pub const WIFI_COREDEVICE_IOS27_DIAGNOSTIC_ID: &str =
-    "Koneksi CoreDevice Wi-Fi gagal: iOS 27.0.1 menutup sesi wireless tanpa kabel (ConnectionTerminated). Pastikan iPhone menyala, layar tidak terkunci, dan terhubung ke Wi-Fi yang sama dengan PC, atau hubungkan kabel USB.";
+/// Clear diagnostics when iOS 27.0.1 terminates cable-free Wi-Fi CoreDevice mirroring.
+pub const WIFI_COREDEVICE_IOS27_DIAGNOSTIC_ID: &str = WIFI_COREDEVICE_IOS27_DIAGNOSTIC_EN;
 pub const WIFI_COREDEVICE_IOS27_DIAGNOSTIC_EN: &str =
     "CoreDevice Wi-Fi connection failed: iOS 27.0.1 closed the cable-free wireless session (ConnectionTerminated). Ensure your iPhone is awake, unlocked, and on the same Wi-Fi network as your PC, or use USB Cable mode.";
 
@@ -1526,7 +1525,7 @@ pub fn snapshot_hevc_bitrate_telemetry(now_ms: u64) -> (u64, u64, u64, u64, u64,
 }
 static LIVE_WORKER_STOP: OnceLock<Mutex<Option<Arc<AtomicBool>>>> = OnceLock::new();
 static LIVE_BROADCAST: OnceLock<(Mutex<LiveBroadcastState>, Condvar)> = OnceLock::new();
-/// Tahap 250 Pilar 2: Active physical worker lifecycle barrier so a newly started Wi-Fi/USB
+/// Stage 250 Pillar 2: Active physical worker lifecycle barrier so a newly started Wi-Fi/USB
 /// session waits cleanly (<= 350 ms) for the previous worker to send best-effort `stopmediastream`
 /// and close `TlsPskStream`/`rp_control`, preventing double-session collisions on iOS `remoted`.
 static PHYSICAL_WORKER_LIFECYCLE: OnceLock<(Mutex<usize>, Condvar)> = OnceLock::new();
@@ -1649,7 +1648,7 @@ pub struct LiveBroadcastChunk {
     pub data: Vec<u8>,
 }
 
-/// Tahap 249 Pilar 2: Selects the **latest IDR** cursor in the rolling broadcast buffer so
+/// Stage 249 Pillar 2: Selects the **latest IDR** cursor in the rolling broadcast buffer so
 /// newly connected `/mirror/live` WebCodecs clients NEVER receive a stale 60–120 frame backlog
 /// from an old `init_keyframe`.
 ///
@@ -1692,7 +1691,7 @@ fn live_broadcast() -> &'static (Mutex<LiveBroadcastState>, Condvar) {
 }
 
 // ============================================================================
-// TAHAP 262 — PILAR 4: Direct In-Process Native Video Sink (Zero HTTP Overhead)
+// STAGE 262 — PILLAR 4: Direct In-Process Native Video Sink (Zero HTTP Overhead)
 // ============================================================================
 
 /// Default bounded capacity of `BoundedNativeVideoQueue` for HEVC (`cap = 6`).
@@ -1952,7 +1951,7 @@ impl NativeVideoEvent {
 }
 
 /// Non-blocking in-process sink registered by native GPU video consumers (`--native-video-preview`
-/// or Tahap 263+ native GUI). When unregistered (default WebView2 mode), cost is a single relaxed atomic read.
+/// or Stage 263+ native GUI). When unregistered (default WebView2 mode), cost is a single relaxed atomic read.
 pub trait NativeVideoSink: Send + Sync + 'static {
     fn on_video_event(&self, event: NativeVideoEvent);
 }
@@ -2315,7 +2314,7 @@ pub fn update_stage_status(session_gen: u64, step: u8, title: &str, detail: &str
     }
 }
 
-/// Tahap 251 Pilar 4: Emits structured DDI / connection progress stage (`connecting`,
+/// Stage 251 Pillar 4: Emits structured DDI / connection progress stage (`connecting`,
 /// `downloading_ddi`, `mounting_ddi`, `reconnecting_rsd`, `waiting_frame`, `streaming`)
 /// so `/api/screen` and `/api/status` expose live progress to the UI overlay.
 pub fn update_stage_code(
@@ -2582,7 +2581,7 @@ pub fn global_on_physical_h264_avcc_frame(
         g.stage_progress = 100;
         g.stage_step = 4;
         g.stage_title = "Streaming AirPlay H.264".to_string();
-        g.stage_detail = "Menerima frame H.264 (AirPlay) 60fps.".to_string();
+        g.stage_detail = "Receiving H.264 frames (AirPlay) 60fps.".to_string();
         g.note = Some("Streaming AirPlay H.264 (60fps)".to_string());
         g.error = None;
         g.audio.screen_phase = "running".to_string();
@@ -2615,7 +2614,7 @@ pub fn global_on_airplay_tcp_packet(session_gen: u64) {
     g.airplay_tcp_packets_read = g.airplay_tcp_packets_read.saturating_add(1);
 }
 
-/// Tahap 275 Pilar 1: Immediately drops AirPlay out of stale `running` state when the last active
+/// Stage 275 Pillar 1: Immediately drops AirPlay out of stale `running` state when the last active
 /// mirror TCP video socket exits while still streaming, emitting `NativeVideoEvent::Stopped`
 /// so Top Bar + Canvas never hang for ~23s on a dead RTSP connection.
 pub fn mark_airplay_stream_disconnected(session_gen: u64) {
@@ -2675,7 +2674,7 @@ pub fn set_hybrid_hid_available(session_gen: u64, available: bool) {
     g.hid_control_available = available;
     if !available && g.mirror_route == "hybrid_airplay_h264" {
         g.note = Some(
-            "Mode tampilan AirPlay H.264 aktif (kontrol sentuh tidak tersedia — aktifkan Developer Mode / hubungkan USB untuk kontrol)."
+            "AirPlay H.264 view-only mode active (touch control unavailable; enable Developer Mode or connect USB for control)."
                 .to_string(),
         );
     }
@@ -2774,10 +2773,10 @@ pub fn set_reconnecting_state(session_gen: u64, reconnecting: bool, attempt: u32
     }
     g.reconnecting = reconnecting;
     if reconnecting {
-        // Tahap 244 Pilar 2: Keep UI reconnect note strictly compact (1-line pill) — never dump raw IO errors.
-        g.note = Some(format!("Menyambung ulang ({attempt}/3)…"));
-        g.stage_title = "Menyambung ulang".to_string();
-        g.stage_detail = format!("Percobaan {attempt}/3...");
+        // Stage 244 Pillar 2: Keep UI reconnect note strictly compact (1-line pill) — never dump raw IO errors.
+        g.note = Some(format!("Reconnecting ({attempt}/3)…"));
+        g.stage_title = "Reconnecting".to_string();
+        g.stage_detail = format!("Attempt {attempt}/3...");
     } else {
         g.note = None;
     }
@@ -2802,7 +2801,7 @@ pub fn global_on_physical_stream_error(session_gen: u64, err_msg: &str) {
         g.stage.clear();
         g.stage_progress = 0;
         g.stage_step = 0;
-        g.stage_title = "Koneksi stream terputus".to_string();
+        g.stage_title = "Stream disconnected".to_string();
         g.stage_detail = clean_err;
         g.tunnel_active = false;
         g.audio.screen_phase = "error".to_string();
@@ -2819,7 +2818,7 @@ pub fn global_on_physical_stream_error(session_gen: u64, err_msg: &str) {
 fn prepare_physical_stream_session(udid: &str, transport_label: &str) -> (String, u64, Arc<AtomicBool>) {
     stop_active_physical_worker();
     clear_latest_airplay_avcc_snapshot();
-    // Tahap 250 Pilar 2: Wait up to 350 ms for the previous worker to complete `stopmediastream`
+    // Stage 250 Pillar 2: Wait up to 350 ms for the previous worker to complete `stopmediastream`
     // and close `TlsPskStream`/`rp_control` cleanly before launching a new session.
     let _ = wait_previous_physical_worker_exit(350);
     crate::physical_stream::reset_physical_session_diagnostics();
@@ -2901,7 +2900,7 @@ pub fn start_real_physical_wifi_lockdown_screen(udid: &str, ip: &str) -> String 
     status_json
 }
 
-/// Tahap 256 Pilar 3: Honest state transition back to `waiting_airplay` when iPhone sends a full
+/// Stage 256 Pillar 3: Honest state transition back to `waiting_airplay` when iPhone sends a full
 /// `TEARDOWN` (or closes the primary RTSP session), clearing stale frames & `init_keyframe` while
 /// keeping RTSP port 7100 + mDNS active so the user can reconnect in 1 click from Control Center.
 pub fn reset_airplay_to_waiting(session_gen: u64) {
@@ -2925,9 +2924,9 @@ pub fn reset_airplay_to_waiting(session_gen: u64) {
             g.stage = "waiting_airplay".to_string();
             g.stage_progress = 20;
             g.stage_step = 2;
-            g.stage_title = "Menunggu Screen Mirroring iPhone".to_string();
+            g.stage_title = "Waiting for iPhone Screen Mirroring".to_string();
             g.stage_detail =
-                "Buka Control Center di iPhone → Screen Mirroring → pilih 'iPhone Link'"
+                "Open Control Center on iPhone → Screen Mirroring → choose 'iPhone Link'"
                     .to_string();
             g.note = Some(g.stage_detail.clone());
             g.audio.screen_phase = "starting".to_string();
@@ -2964,7 +2963,7 @@ impl crate::airplay::AirPlaySink for MirrorAirPlaySink {
                 reset_airplay_to_waiting(self.session_gen);
             }
             crate::airplay::AirPlayState::Connected => {
-                // Tahap 254 FIX: Never regress stage back to `waiting_frame` when iOS opens a
+                // Stage 254 FIX: Never regress stage back to `waiting_frame` when iOS opens a
                 // 2nd concurrent video TCP socket while stream is already `running`!
                 let already_running = mirror_runtime()
                     .lock()
@@ -2975,8 +2974,8 @@ impl crate::airplay::AirPlaySink for MirrorAirPlaySink {
                         self.session_gen,
                         "waiting_frame",
                         75,
-                        "iPhone tersambung via AirPlay",
-                        "Menunggu frame pertama H.264 (AirPlay)...",
+                        "iPhone connected via AirPlay",
+                        "Waiting for first H.264 frame (AirPlay)...",
                     );
                 }
             }
@@ -3019,7 +3018,7 @@ pub fn start_airplay_mirror_session(
     bind_port: Option<u16>,
     advertise_mdns: bool,
 ) -> Result<String, String> {
-    // Tahap 293 Opsi 2: iOS < 27 runs strictly as pure AirPlay Standalone (View & Audio Only)
+    // Stage 293 Option 2: iOS < 27 runs strictly as pure AirPlay Standalone (View & Audio Only)
     // with zero unverified `gate_only` background USB/Wi-Fi workers.
     let effective_hybrid_hid = false;
     stop_active_physical_worker();
@@ -3099,9 +3098,9 @@ pub fn start_airplay_mirror_session(
         g.stage = "waiting_airplay".to_string();
         g.stage_progress = 20;
         g.stage_step = 2;
-        g.stage_title = "Menunggu Screen Mirroring iPhone".to_string();
+        g.stage_title = "Waiting for iPhone Screen Mirroring".to_string();
         g.stage_detail =
-            "Buka Control Center di iPhone → Screen Mirroring → pilih 'iPhone Link'".to_string();
+            "Open Control Center on iPhone → Screen Mirroring → choose 'iPhone Link'".to_string();
         g.note = Some(g.stage_detail.clone());
         g.audio.screen_transport = tr.to_string();
         g.audio.screen_phase = "starting".to_string();
@@ -3173,7 +3172,7 @@ pub fn global_wait_next_live_chunks(
                         out.push(slice[idr_idx].data.clone());
                         *sent_init = true;
                         *last_seq = idr_seq;
-                        // Tahap 253 Pilar 1: AirPlay has NO RTCP PLI! Never truncate trailing deltas
+                        // Stage 253 Pillar 1: AirPlay has NO RTCP PLI! Never truncate trailing deltas
                         // after the latest IDR on a late-joining `/mirror/live` client — emit the
                         // complete contiguous chain up to live so WebCodecs renders immediately.
                         if is_airplay_stream || trailing <= LATEST_IDR_MAX_TRAILING_DELTAS {
@@ -3216,7 +3215,7 @@ pub fn global_wait_next_live_chunks(
             }
         }
         if *sent_init {
-            // Tahap 259 Pilar 1: Zero-Backlog IDR Fast-Forward!
+            // Stage 259 Pillar 1: Zero-Backlog IDR Fast-Forward!
             // If this /mirror/live client fell behind > 12 frames in the rolling ring AND
             // a newer keyframe (IDR) exists in the ring, jump `last_seq` straight to that
             // latest IDR (NEVER drop mid-GOP P-frames!) so video latency never accumulates.
@@ -3332,9 +3331,9 @@ fn global_start_screen_inner(
         g.stage = "connecting".to_string();
         g.stage_progress = 5;
         g.stage_step = 4;
-        g.stage_title = "Mulai stream".to_string();
-        g.stage_detail = "Menunggu frame pertama H.265/HEVC 60fps.".to_string();
-        g.note = Some("Menunggu frame video pertama...".to_string());
+        g.stage_title = "Start stream".to_string();
+        g.stage_detail = "Waiting for first H.265/HEVC 60fps frame.".to_string();
+        g.note = Some("Waiting for first video frame...".to_string());
         g.audio.screen_phase = "starting".to_string();
         MIRROR_STREAM_ACTIVE.store(false, Ordering::SeqCst);
     } else {
@@ -3343,8 +3342,8 @@ fn global_start_screen_inner(
         g.stage = "streaming".to_string();
         g.stage_progress = 100;
         g.stage_step = 4;
-        g.stage_title = "Mulai stream".to_string();
-        g.stage_detail = "Menerima frame H.265/HEVC 60fps.".to_string();
+        g.stage_title = "Start stream".to_string();
+        g.stage_detail = "Receiving H.265/HEVC 60fps frames.".to_string();
         g.note = None;
         g.audio.screen_phase = "running".to_string();
         MIRROR_STREAM_ACTIVE.store(true, Ordering::SeqCst);
@@ -3373,7 +3372,7 @@ pub fn global_on_first_valid_frame(annex_b_nalu: Vec<u8>, is_keyframe: bool) -> 
         g.stage_progress = 100;
         g.stage_step = 4;
         g.stage_title = "Streaming live".to_string();
-        g.stage_detail = "Menerima frame H.265/HEVC 60fps.".to_string();
+        g.stage_detail = "Receiving H.265/HEVC 60fps frames.".to_string();
         g.note = None;
         g.error = None;
         g.audio.screen_phase = "running".to_string();
@@ -3499,26 +3498,17 @@ pub fn global_decode_annexb_test_json(body: &str) -> String {
 }
 
 /// Converts a Wi-Fi `ConnectionTerminatedError` (or tunnel termination on iOS 27.0.1) into an
-/// actionable bilingual error status instead of leaving the UI stuck in `"starting"`.
-pub fn global_on_wifi_coredevice_error(raw_err: &str, lang_is_en: bool) -> String {
+/// actionable error status instead of leaving the UI stuck in `"starting"`.
+pub fn global_on_wifi_coredevice_error(raw_err: &str, _lang_is_en: bool) -> String {
     let mut g = mirror_runtime().lock().unwrap_or_else(|e| e.into_inner());
     let is_term = raw_err.contains("ConnectionTerminated")
         || raw_err.contains("terminated")
         || raw_err.contains("27.0.1");
     let diag = if is_term {
-        if lang_is_en {
-            WIFI_COREDEVICE_IOS27_DIAGNOSTIC_EN.to_string()
-        } else {
-            WIFI_COREDEVICE_IOS27_DIAGNOSTIC_ID.to_string()
-        }
-    } else if lang_is_en {
-        format!(
-            "CoreDevice Wi-Fi connection failed: {}. Ensure your iPhone is unlocked on the same Wi-Fi.",
-            device_error(raw_err)
-        )
+        WIFI_COREDEVICE_IOS27_DIAGNOSTIC_EN.to_string()
     } else {
         format!(
-            "Koneksi CoreDevice Wi-Fi gagal: {}. Pastikan iPhone menyala dan terhubung ke Wi-Fi yang sama dengan PC.",
+            "CoreDevice Wi-Fi connection failed: {}. Ensure your iPhone is unlocked on the same Wi-Fi.",
             device_error(raw_err)
         )
     };
@@ -3555,7 +3545,7 @@ pub fn global_set_screen_error(udid: Option<&str>, transport: &str, err_msg: &st
     g.error = Some(clean_err.clone());
     g.note = Some(clean_err.clone());
     g.stage_step = 0;
-    g.stage_title = "Koneksi gagal".to_string();
+    g.stage_title = "Connection failed".to_string();
     g.stage_detail = clean_err;
     g.tunnel_active = false;
     g.audio.screen_phase = "error".to_string();
@@ -4514,7 +4504,7 @@ mod tests {
         clear_live_pli_request();
         assert!(!is_live_pli_requested());
         // Push 220 frames (exceeding MAX_LIVE_BROADCAST_CHUNKS = 120) and verify normal ring rotation
-        // NEVER sets LIVE_PLI_REQUESTED (root cause of Tahap 239 bitrate collapse eliminated!)
+        // NEVER sets LIVE_PLI_REQUESTED (root cause of Stage 239 bitrate collapse eliminated!)
         let key_au = vec![0x00, 0x00, 0x00, 0x01, 0x26, 0x01, 0xAA, 0xBB];
         let p_au = vec![0x00, 0x00, 0x00, 0x01, 0x02, 0x01, 0xCC, 0xDD];
         global_on_physical_video_frame(key_au, true);
@@ -4688,21 +4678,21 @@ mod tests {
             gen,
             "downloading_ddi",
             42,
-            "Menyiapkan iPhone",
-            "Mengunduh Image.dmg (12.4/29.5 MB)...",
+            "Preparing iPhone",
+            "Downloading Image.dmg (12.4/29.5 MB)...",
         );
         let j1 = global_screen_status_json();
         assert!(j1.contains(r#""phase":"starting""#), "must remain starting during DDI download: {j1}");
         assert!(j1.contains(r#""stage":"downloading_ddi""#), "missing stage=downloading_ddi: {j1}");
         assert!(j1.contains(r#""stageProgress":42"#), "missing stageProgress=42: {j1}");
-        assert!(j1.contains(r#""stageDetail":"Mengunduh Image.dmg (12.4/29.5 MB)...""#), "missing stageDetail: {j1}");
+        assert!(j1.contains(r#""stageDetail":"Downloading Image.dmg (12.4/29.5 MB)...""#), "missing stageDetail: {j1}");
 
         update_stage_code(
             gen,
             "mounting_ddi",
             78,
-            "Menyiapkan iPhone",
-            "Menandatangani & memasang Developer Disk Image ke iPhone...",
+            "Preparing iPhone",
+            "Signing & mounting Developer Disk Image on iPhone...",
         );
         let j2 = global_screen_status_json();
         assert!(j2.contains(r#""stage":"mounting_ddi""#), "missing stage=mounting_ddi: {j2}");
@@ -4711,8 +4701,8 @@ mod tests {
             gen,
             "reconnecting_rsd",
             93,
-            "Menyambung ulang layanan iPhone",
-            "Menyambungkan ulang layanan tampilan iPhone (1/3)...",
+            "Reconnecting iPhone services",
+            "Reconnecting iPhone display service (1/3)...",
         );
         let j3 = global_screen_status_json();
         assert!(j3.contains(r#""stage":"reconnecting_rsd""#), "missing stage=reconnecting_rsd: {j3}");

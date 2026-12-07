@@ -1577,7 +1577,7 @@ unsafe extern "system" fn dcomp_host_wnd_proc(
             0
         }
         WM_NCACTIVATE_MSG => {
-            // Force wParam = 1 (TRUE), lParam = -1 via DefWindowProcW (exact Tahap 176/259 Always-On Acrylic trick)
+            // Force wParam = 1 (TRUE), lParam = -1 via DefWindowProcW (exact Stage 176/259 Always-On Acrylic trick)
             // so Windows 11 DWMSBT_TRANSIENTWINDOW (3) NEVER turns solid grey on focus loss (WA_INACTIVE) with 0 flicker!
             let res = (fns.def_window_proc_w)(hwnd_ptr, msg, 1usize, -1isize);
             if query_windows_build_number() < WIN11_SYSTEMBACKDROP_MIN_BUILD {
@@ -2539,7 +2539,7 @@ mod tests {
         let hwnd = hwnd_ptr as isize;
         assert_ne!(hwnd, 0);
 
-        // Superseded by Tahap 287: On Windows 11 >= 22621, apply_always_on_acrylic selects native
+        // Superseded by Stage 287: On Windows 11 >= 22621, apply_always_on_acrylic selects native
         // hardware DWMSBT_TRANSIENTWINDOW (3) + DefWindowProcW(WM_NCACTIVATE, 1, -1) with zero SWCA
         // (and falls back cleanly to DWMSBT_NONE=1 + SWCA on Windows 10 < 22621).
         let dark_st = apply_always_on_acrylic(hwnd, true, false);
@@ -2698,7 +2698,7 @@ mod tests {
             }
         }
         println!(
-            "[TAHAP287 LIVE HWND] build={} backend={} dwmsbt={:?} always_on={} dark_imm={}",
+            "[STAGE287 LIVE HWND] build={} backend={} dwmsbt={:?} always_on={} dark_imm={}",
             build,
             st_restored.backend.as_str(),
             query_dwm_systembackdrop_type(hwnd),

@@ -940,7 +940,7 @@ impl HevcPipelineConfig {
 }
 
 // ============================================================================
-// TAHAP 262 — PILAR 2: Unified Real COM LiveMfVideoDecoder (HEVC & H.264)
+// STAGE 262 — PILLAR 2: Unified Real COM LiveMfVideoDecoder (HEVC & H.264)
 // ============================================================================
 
 #[link(name = "ole32")]
@@ -3925,7 +3925,7 @@ impl LiveMfVideoDecoder {
             })?
         };
 
-        // Tahap 275 (Pilar 2): Inspect IMFDXGIBuffer's actual GPU surface dims BEFORE acquiring a
+        // Stage 275 (Pillar 2): Inspect IMFDXGIBuffer's actual GPU surface dims BEFORE acquiring a
         // ring slot so adaptive resolution switches (`990x2160 <-> 888x1920 <-> 640x1388`) commit
         // exact surface bounds and never leak uninitialized black bottom/right margins.
         let dxgi_src = if let Ok(dxgi_buf) = buf.query_interface(&IID_IMF_DXGI_BUFFER) {
@@ -4765,7 +4765,7 @@ mod tests {
 
         // 3. True 64x64 -> 96x64 empty-DPB switch latches BOTH awaiting_idr & awaiting_idr_empty_dpb
         //    and holds ALL orphan P-frames strictly until a genuine IDR / Open-GOP I-slice arrives
-        //    (Tahap 279 Opsi A: zero force-unlatch to empty DPB).
+        //    (Stage 279 Option A: zero force-unlatch to empty DPB).
         let f_land = build_synthetic_h264_ipcm_idr(96, 64, 0x9C, 1);
         assert!(dec.update_avcc(&f_land.avcc_config).expect("96x64 avcC"));
         assert!(dec.awaiting_idr());

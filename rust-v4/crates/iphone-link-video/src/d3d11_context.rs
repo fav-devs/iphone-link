@@ -1095,7 +1095,7 @@ impl SharedFrameRing {
 }
 
 // ============================================================================
-// TAHAP 262 — PILAR 1: RAII ComPtr, Persistent LiveD3d11Gpu, & 6-Slot VRAM Ring
+// STAGE 262 — PILLAR 1: RAII ComPtr, Persistent LiveD3d11Gpu, & 6-Slot VRAM Ring
 // ============================================================================
 
 /// Win32 `RECT` compatible with D3D11 VideoProcessor & `SetWindowRgn`.

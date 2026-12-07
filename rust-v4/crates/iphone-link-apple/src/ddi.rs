@@ -88,7 +88,7 @@ pub fn cache_dir(kind: Kind) -> Result<PathBuf, String> {
             .join("ddi")
             .join(kind.folder()));
     }
-    Err("LOCALAPPDATA / USERPROFILE tidak tersedia untuk menyimpan cache DDI.".into())
+    Err("LOCALAPPDATA / USERPROFILE is not available for storing the DDI cache.".into())
 }
 
 /// Candidate directories checked for DDI assets in strict priority order (first match wins):
@@ -181,21 +181,21 @@ pub fn ddi_base_url() -> String {
 /// - Otherwise downloads missing/invalid files atomically (`.part` -> `fs::rename`) via pure
 ///   Win32 WinHTTP (`winhttp.dll`) into `cache_dir(kind)` (`%LOCALAPPDATA%\iPhoneLink\ddi\<folder>`).
 /// - Progress callback receives `(percent: 10..=70, status_text)`.
-/// - On failure (e.g., offline), leaves zero `.part` files behind and returns a clear bilingual error.
+/// - On failure (e.g., offline), leaves zero `.part` files behind and returns a clear error.
 pub fn ensure_ddi_files_downloaded<F>(kind: Kind, mut on_progress: F) -> Result<PathBuf, String>
 where
     F: FnMut(u8, &str),
 {
     let dirs = search_dirs(kind);
     if let Some(existing) = find_valid(kind, &dirs) {
-        on_progress(70, "Komponen Developer Disk Image sudah tersedia secara lokal.");
+        on_progress(70, "Developer Disk Image components are already available locally.");
         return Ok(existing);
     }
 
     let target_dir = cache_dir(kind)?;
     std::fs::create_dir_all(&target_dir).map_err(|e| {
         format!(
-            "Gagal membuat folder cache DDI ({}): {e}",
+            "Failed to create DDI cache folder ({}): {e}",
             target_dir.display()
         )
     })?;
@@ -219,7 +219,7 @@ where
             let pct = 10u8 + (((idx + 1) * 60) / total_files) as u8;
             on_progress(
                 pct.min(70),
-                &format!("Memverifikasi komponen {} ({}/{})...", filename, idx + 1, total_files),
+                &format!("Verifying component {} ({}/{})...", filename, idx + 1, total_files),
             );
             continue;
         }
@@ -230,7 +230,7 @@ where
         on_progress(
             slice_start,
             &format!(
-                "Menyiapkan komponen iOS 27 (pertama kali) - mengunduh {} ({}/{})...",
+                "Preparing iOS 27 components (first time) - downloading {} ({}/{})...",
                 filename,
                 idx + 1,
                 total_files
@@ -260,11 +260,11 @@ where
                 let msg = if let Some(total) = total_opt.filter(|&t| t > 0) {
                     let tot_mb = total as f64 / (1024.0 * 1024.0);
                     format!(
-                        "Mengunduh {} ({:.1}/{:.1} MB)...",
+                        "Downloading {} ({:.1}/{:.1} MB)...",
                         filename, mb, tot_mb
                     )
                 } else {
-                    format!("Mengunduh {} ({:.1} MB)...", filename, mb)
+                    format!("Downloading {} ({:.1} MB)...", filename, mb)
                 };
                 on_progress(sub_pct, &msg);
             },
@@ -272,9 +272,9 @@ where
 
         if let Err(err) = dl_res {
             return Err(format!(
-                "Gagal mengunduh {} (butuh internet 1x untuk penyiapan pertama iPhone). Pastikan PC terhubung ke internet lalu coba lagi. / Failed to download {} (1x internet connection required for first-time setup). Detail: {}",
-                kind.label_id(),
+                "Failed to download {} for {} (1x internet connection required for first-time setup). Make sure the PC is online and try again. Detail: {}",
                 filename,
+                kind.label_id(),
                 err
             ));
         }
@@ -287,7 +287,7 @@ where
             if !valid_manifest {
                 let _ = std::fs::remove_file(&dest);
                 return Err(format!(
-                    "Berkas BuildManifest.plist yang diunduh dari {url} tidak valid."
+                    "BuildManifest.plist downloaded from {url} is invalid."
                 ));
             }
         }
@@ -295,12 +295,12 @@ where
 
     if !is_valid_ddi_dir(kind, &target_dir) {
         return Err(format!(
-            "Verifikasi akhir cache DDI gagal di {}.",
+            "Final DDI cache verification failed at {}.",
             target_dir.display()
         ));
     }
 
-    on_progress(70, "Komponen Developer Disk Image siap dipasang ke iPhone.");
+    on_progress(70, "Developer Disk Image components are ready to mount on iPhone.");
     Ok(target_dir)
 }
 

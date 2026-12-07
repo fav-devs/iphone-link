@@ -112,7 +112,7 @@ impl ReceiverInfo<'_> {
             }
             _ => {}
         }
-        // Tahap 256 Pilar 1 (1:1 zenlink-airplay/src/info.rs:114-116):
+        // Stage 256 Pillar 1 (1:1 zenlink-airplay/src/info.rs:114-116):
         // When iOS sends GET /info with a non-empty Content-Type (qualifier query),
         // reply ONLY with the qualifier dictionary (not the full info blob).
         if content_type.is_some_and(|t| !t.trim().is_empty()) {

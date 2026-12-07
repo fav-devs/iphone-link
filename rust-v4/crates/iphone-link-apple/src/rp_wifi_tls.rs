@@ -417,7 +417,7 @@ fn u256_to_le_bytes(v: &[u64; 4]) -> [u8; 32] {
 }
 
 fn scalar_mul_add_mod_l(r: &[u64; 4], k: &[u64; 4], a: &[u64; 4]) -> [u8; 32] {
-    // Tahap 253 FIX: Knuth Algorithm M schoolbook multiply-accumulate with
+    // Stage 253 FIX: Knuth Algorithm M schoolbook multiply-accumulate with
     // per-step carry propagation into 8x u64 limbs (512 bits).
     // Previously `prod[i + j] += (k[i] as u128) * (a[j] as u128)` accumulated
     // up to 4 full u128 products without propagating carries, overflowing
@@ -1570,15 +1570,15 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// Tahap 250 Pilar 2: Bounded TCP connect timeout for stale/cached/fallback ephemeral ports (`<= 400 ms`).
+/// Stage 250 Pillar 2: Bounded TCP connect timeout for stale/cached/fallback ephemeral ports (`<= 400 ms`).
 pub const FAST_WIFI_CACHED_PORT_TCP_TIMEOUT_MS: u64 = 400;
-/// Tahap 250 Pilar 2: TCP connect timeout for fresh `alt_irk`-verified mDNS targets (`1800 ms`).
+/// Stage 250 Pillar 2: TCP connect timeout for fresh `alt_irk`-verified mDNS targets (`1800 ms`).
 pub const FAST_WIFI_VERIFIED_MDNS_TCP_TIMEOUT_MS: u64 = 1_800;
-/// Tahap 250 Pilar 2: Window after a previous Wi-Fi session ended (`12 s`) during which stale
+/// Stage 250 Pillar 2: Window after a previous Wi-Fi session ended (`12 s`) during which stale
 /// `cached_port` MUST be skipped in favor of fresh mDNS discovery.
 pub const FAST_WIFI_POST_STOP_SKIP_CACHED_PORT_WINDOW_MS: u64 = 12_000;
 
-/// Tahap 250 Pilar 2: Pure mDNS early-break policy.
+/// Stage 250 Pillar 2: Pure mDNS early-break policy.
 /// - When `has_target_alt_irk == true`: break IMMEDIATELY ONLY when an `alt_irk`-verified endpoint
 ///   matches (never cut discovery short on unverified responses from another iPhone on the LAN!).
 /// - When `has_target_alt_irk == false`: allow early-break after second burst (`>= 240 ms`).
@@ -1595,7 +1595,7 @@ pub fn should_early_break_mdns_discovery(
     }
 }
 
-/// Tahap 250 Pilar 2: Determines whether Round 1 should try a saved `cached_port`.
+/// Stage 250 Pillar 2: Determines whether Round 1 should try a saved `cached_port`.
 /// Skips `cached_port` whenever:
 /// - `round > 1`, OR
 /// - no `cached_port` exists, OR
@@ -1618,7 +1618,7 @@ pub fn should_try_cached_rp_port(
     true
 }
 
-/// Tahap 250 Pilar 2: Returns bounded TCP connect timeout (`400 ms` for cached/fallback ports,
+/// Stage 250 Pillar 2: Returns bounded TCP connect timeout (`400 ms` for cached/fallback ports,
 /// `1800 ms` for fresh `alt_irk`-verified mDNS targets).
 pub fn rp_tcp_connect_timeout_ms(is_cached_or_fallback_port: bool) -> u64 {
     if is_cached_or_fallback_port {
@@ -1690,7 +1690,7 @@ pub fn discover_remotepairing_mdns(
         }
     };
 
-    // Tahap 250 Pilar 2: Aggressive 3-burst cadence (0 ms, 120 ms, 360 ms) + instant early-break
+    // Stage 250 Pillar 2: Aggressive 3-burst cadence (0 ms, 120 ms, 360 ms) + instant early-break
     // as soon as 1 alt_irk-verified target endpoint arrives (cuts average discovery to < 150 ms!).
     send_burst(&sockets);
     let started = Instant::now();
@@ -2625,7 +2625,7 @@ async fn recv_rp_pairing_data<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Ve
                 .pointer("/wrappedError/userInfo/NSLocalizedDescription")
                 .and_then(|v| v.as_str())
                 .unwrap_or("pairing rejected by iPhone");
-            return Err(format!("Pairing ditolak iPhone: {desc}"));
+            return Err(format!("Pairing rejected by iPhone: {desc}"));
         }
         if ev.get("awaitingUserConsent").is_some() {
             continue;
@@ -3195,7 +3195,7 @@ pub struct RealWifiCdTunnel {
 
 /// Connects 100% natively over Wi-Fi to an iOS 17–27.2 device via real Apple RemotePairing
 /// (`_remotepairing._tcp.local.` Pair-Verify + `createListener` + TLS 1.2 PSK `0x00A8` + `CDTunnel`).
-/// Tahap 241: Clean previous-session settle guard (`200 ms`), fresh multi-interface 2x-burst mDNS
+/// Stage 241: Clean previous-session settle guard (`200 ms`), fresh multi-interface 2x-burst mDNS
 /// discovery BEFORE every connect attempt, and 3-round resilient auto-retry loop (`450 ms` backoff).
 pub async fn connect_real_apple_rp_wifi_tunnel(
     udid: &str,
@@ -3204,10 +3204,10 @@ pub async fn connect_real_apple_rp_wifi_tunnel(
     let record = crate::wifi::find_record(udid)
         .or_else(|| crate::wifi::all_records().into_iter().next())
         .ok_or_else(|| {
-            "Record RemotePairing Wi-Fi (remote_<udid>.plist) belum ditemukan; colokkan kabel USB sekali lalu klik 'Atur Wi-Fi'.".to_string()
+            "Wi-Fi RemotePairing record (remote_<udid>.plist) not found; plug in the USB cable once and click 'Set up Wi-Fi'.".to_string()
         })?;
     if record.private_key.len() != 32 {
-        return Err("Record private_key Ed25519 tidak valid (bukan 32 byte).".into());
+        return Err("Invalid Ed25519 private_key record (not 32 bytes).".into());
     }
     let mut ed_seed = [0u8; 32];
     ed_seed.copy_from_slice(&record.private_key);
@@ -3244,9 +3244,9 @@ pub async fn connect_real_apple_rp_wifi_tunnel(
         cached_ip
     };
 
-    let mut last_err = String::from("Perangkat iPhone tidak ditemukan di Wi-Fi (_remotepairing._tcp.local.).");
+    let mut last_err = String::from("iPhone not found on Wi-Fi (_remotepairing._tcp.local.).");
 
-    // Step 2 & 3 (Tahap 244/250 Pilar 2): Fast `< 2.5s` 3-Round Resilient Connect Loop —
+    // Step 2 & 3 (Stage 244/250 Pillar 2): Fast `< 2.5s` 3-Round Resilient Connect Loop —
     // fresh 0/120/360 ms mDNS with instant `alt_irk` early-break, skip stale `cached_port`
     // within 12s post-stop, and bounded 400 ms TCP timeout on any cached/fallback ephemeral port!
     for round in 1..=3u8 {
@@ -3536,7 +3536,7 @@ async fn connect_real_rp_single(
     let m4_raw = b64_decode(m4_b64).ok_or("M4 base64 invalid")?;
     let m4_tlv = tlv8_decode(&m4_raw);
     if let Some(err_b) = m4_tlv.get(&0x07) {
-        return Err(format!("Pair-Verify M4 rejected (code {err_b:02X?}); jalankan 'Atur Wi-Fi' sekali via USB."));
+        return Err(format!("Pair-Verify M4 rejected (code {err_b:02X?}); run 'Set up Wi-Fi' once via USB."));
     }
 
     // Step 4: Encrypted `createListener` (`transportProtocolType = "tcp"`)

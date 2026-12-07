@@ -1,4 +1,4 @@
-//! Unified Writable AppData Path Resolver & Legacy Migration (Tahap 293).
+//! Unified Writable AppData Path Resolver & Legacy Migration (Stage 293).
 //!
 //! Ensures installed binaries under `C:\Program Files\iPhone Link\` NEVER fail on read-only
 //! disk writes and never lock onto Admin-owned stale files inside `Program Files`, while

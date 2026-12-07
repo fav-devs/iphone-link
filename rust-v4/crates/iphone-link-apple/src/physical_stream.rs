@@ -353,30 +353,23 @@ pub fn build_video_offer_bplist(call_uuid_str: &str) -> (Vec<u8>, u32) {
 pub fn translate_coredevice_display_error_bilingual(
     code: Option<u32>,
     raw_msg: &str,
-    lang: &str,
+    _lang: &str,
 ) -> String {
     let lower = raw_msg.to_ascii_lowercase();
     let is_9022 = code == Some(9022)
         || raw_msg.contains("9022")
         || (lower.contains("media stream") && (lower.contains("in use") || lower.contains("busy")));
     if is_9022 {
-        if lang.eq_ignore_ascii_case("en") {
-            return "iPhone is currently busy with a Phone/FaceTime call, Camera, or Voice Memos (code 9022). End the call or close that app, then try again.".to_string();
-        }
-        return "iPhone sedang digunakan oleh panggilan (Telepon/FaceTime), Kamera, atau Voice Memos (kode 9022). Akhiri panggilan/tutup aplikasi tersebut lalu coba lagi.".to_string();
+        return "iPhone is currently busy with a Phone/FaceTime call, Camera, or Voice Memos (code 9022). End the call or close that app, then try again.".to_string();
     }
     let clean = raw_msg.trim();
     if clean.is_empty() {
-        if lang.eq_ignore_ascii_case("en") {
-            "DisplayService startmediastream was rejected by the iPhone.".to_string()
-        } else {
-            "DisplayService startmediastream ditolak perangkat.".to_string()
-        }
+        "DisplayService startmediastream was rejected by the iPhone.".to_string()
     } else if let Some(c) = code {
         if clean.contains(&c.to_string()) {
             clean.to_string()
         } else {
-            format!("{clean} (kode {c})")
+            format!("{clean} (code {c})")
         }
     } else {
         clean.to_string()
@@ -384,7 +377,7 @@ pub fn translate_coredevice_display_error_bilingual(
 }
 
 pub fn translate_coredevice_display_error(code: Option<u32>, raw_msg: &str) -> String {
-    translate_coredevice_display_error_bilingual(code, raw_msg, "id")
+    translate_coredevice_display_error_bilingual(code, raw_msg, "en")
 }
 
 #[derive(Debug, Clone)]
@@ -2351,7 +2344,7 @@ impl XpcH2Session {
             })
         })
         .await
-        .map_err(|_| format!("Timeout XpcH2Session::open ke port {port} (> 8 detik)"))?
+        .map_err(|_| format!("XpcH2Session::open timed out on port {port} (> 8 s)"))?
     }
 
     async fn rpc_with_timeout(
@@ -2364,7 +2357,7 @@ impl XpcH2Session {
             .await
             .map_err(|_| {
                 format!(
-                    "Timeout RemoteXPC RPC di port {} (> {} detik)",
+                    "RemoteXPC RPC timed out on port {} (> {} s)",
                     self.conn.dport,
                     timeout.as_secs()
                 )
@@ -2694,7 +2687,7 @@ pub fn active_session_device_identity() -> (String, String, String, String) {
         .unwrap_or_default()
 }
 
-/// Tahap 244 Pilar 2: Pure stream liveness decision separating RTP video pauses (VFR static screens
+/// Stage 244 Pillar 2: Pure stream liveness decision separating RTP video pauses (VFR static screens
 /// like Apple Notes where `RTCP SR` keeps arriving every ~1 s) from true dead tunnels (`>= 12 s`
 /// total silence across ALL RTP + RTCP packets).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2727,7 +2720,7 @@ pub fn evaluate_stream_liveness(
     StreamLivenessAction::Healthy
 }
 
-/// Tahap 255 Pilar 2: Pure helper proving `gate_only` RTP packets are strictly silent-drained
+/// Stage 255 Pillar 2: Pure helper proving `gate_only` RTP packets are strictly silent-drained
 /// and NEVER touch `CodecHeader`, `LIVE_BROADCAST`, or `global_on_physical_video_frame()`.
 pub fn process_rtp_video_packet_guarded(
     gate_only: bool,
@@ -3426,7 +3419,7 @@ fn spawn_physical_hid_worker(
                 while !stop.load(Ordering::Relaxed)
                     && crate::mirror::current_live_session_gen() == session_gen
                 {
-                    // Tahap 243 Pilar 1 (1:1 ZenLink Parity): Keep indigo_xpc & uhid_xpc 100% passive-calm
+                    // Stage 243 Pillar 1 (1:1 ZenLink Parity): Keep indigo_xpc & uhid_xpc 100% passive-calm
                     // (drain-only) during live streaming — answer every iOS TCP ACK, HTTP/2 PING ACK, and
                     // WINDOW_UPDATE, and NEVER send unsolicited HTTP/2 PING or force-reopen idle indigo_xpc
                     // at t=30..35s (which previously destabilized iOS remoted/RTP for 20 seconds!).
@@ -3449,7 +3442,7 @@ fn spawn_physical_hid_worker(
                         }
                     };
 
-                    // Tahap 242 Safe Idle Keep-Awake (45 s): prevents iOS auto-lock screen blanking during
+                    // Stage 242 Safe Idle Keep-Awake (45 s): prevents iOS auto-lock screen blanking during
                     // long passive viewing without ever touching brightness, volume, or active touch drags.
                     if last_real_hid_at.elapsed() >= Duration::from_secs(45)
                         && !crate::hid::is_device_intentionally_locked()
@@ -3607,7 +3600,7 @@ fn spawn_physical_hid_worker(
                                 Ok(sent_this_cmd)
                             }
                             PhysicalHidCommand::Button { page, usage, is_down } => {
-                                // Keep healthy passive-calm indigo_xpc warm (Tahap 271: 0 idle timer kill;
+                                // Keep healthy passive-calm indigo_xpc warm (Stage 271: 0 idle timer kill;
                                 // drain_incoming_h2_nonblocking detects any true peer close/GOAWAY).
                                 if let Some(ref mut ind) = indigo_xpc {
                                     if ind.drain_incoming_h2_nonblocking().is_err() {
@@ -3670,7 +3663,7 @@ fn spawn_physical_hid_worker(
                                 } else {
                                     hold_ms
                                 };
-                                // Exact Tahap 259 Warm-Session Parity: NEVER kill healthy indigo_xpc on an idle
+                                // Exact Stage 259 Warm-Session Parity: NEVER kill healthy indigo_xpc on an idle
                                 // timer; only reopen if drain_incoming_h2_nonblocking() detects peer FIN/GOAWAY.
                                 if let Some(ref mut ind) = indigo_xpc {
                                     if ind.drain_incoming_h2_nonblocking().is_err() {
@@ -4243,7 +4236,7 @@ async fn run_physical_usb_display_async_ex(
     }
     let dev = matched_dev.ok_or_else(|| {
         if last_err.is_empty() {
-            "iPhone USB tidak ditemukan di usbmuxd. Pastikan kabel terhubung dan layar iPhone terbuka.".to_string()
+            "iPhone USB not found in usbmuxd. Make sure the cable is connected and the iPhone is unlocked.".to_string()
         } else {
             crate::diag_log::sanitize_ui_no_raw_udid(&last_err)
         }
@@ -4257,8 +4250,8 @@ async fn run_physical_usb_display_async_ex(
         crate::mirror::update_stage_status(
             session_gen,
             2,
-            "Koneksi aman",
-            "Membuka terowongan CoreDeviceProxy TLS ke iPhone...",
+            "Secure connection",
+            "Opening CoreDeviceProxy TLS tunnel to iPhone...",
         );
     }
 
@@ -4269,18 +4262,18 @@ async fn run_physical_usb_display_async_ex(
     .await
     .map_err(|_| {
         crate::diag_log::record("usb_tunnel", "CoreDeviceProxy connect timeout (>10s)");
-        "Timeout membuka terowongan USB ke iPhone (>10 detik). Pastikan layar iPhone terbuka kuncinya, sudah mengetuk 'Percayai Komputer Ini' (Trust), dan layanan Apple Mobile Device Service (27015) aktif. / USB tunnel connection timed out (>10s). Ensure your iPhone is unlocked, 'Trust This Computer' is accepted, and Apple Mobile Device Service (27015) is running.".to_string()
+        "USB tunnel connection timed out (>10s). Ensure your iPhone is unlocked, 'Trust This Computer' is accepted, and Apple Mobile Device Service (27015) is running.".to_string()
     })?
     .map_err(|e| {
         let es = format!("{e}");
         crate::diag_log::record("usb_tunnel", &format!("CoreDeviceProxy error: {es}"));
         let low = es.to_ascii_lowercase();
         if low.contains("pairing") || low.contains("trust") || low.contains("password") || low.contains("locked") {
-            format!("iPhone belum dipercaya (Trust) atau layar masih terkunci: {es} / iPhone is locked or not trusted yet: {es}")
+            format!("iPhone is locked or not trusted yet: {es}")
         } else if low.contains("27015") || low.contains("connection refused") || low.contains("timed out") {
-            format!("Layanan Apple USB (port 27015) tidak merespons ({es}). Klik 'Perbaiki Driver' atau tutup 3uTools/iTunes bila sedang berjalan. / Apple USB Service (27015) did not respond ({es}).")
+            format!("Apple USB Service (27015) did not respond ({es}). Click 'Repair Driver' or close 3uTools/iTunes if running.")
         } else {
-            format!("CoreDeviceProxy gagal: {es}")
+            format!("CoreDeviceProxy failed: {es}")
         }
     })?;
     let info = proxy.tunnel_info().clone();
@@ -4321,14 +4314,14 @@ async fn run_physical_wifi_lockdown_proxy(
 ) -> Result<(Box<dyn idevice::ReadWrite>, Ipv6Addr, Ipv6Addr, u16, Option<usize>), String> {
     let addr: SocketAddr = format!("{ip}:62078")
         .parse()
-        .map_err(|e| format!("Alamat IP Wi-Fi tidak valid ({ip}): {e}"))?;
+        .map_err(|e| format!("Invalid Wi-Fi IP address ({ip}): {e}"))?;
     let stream = tokio::time::timeout(
         Duration::from_millis(1500),
         tokio::net::TcpStream::connect(addr),
     )
     .await
-    .map_err(|_| format!("Timeout lockdown Wi-Fi ke {ip}:62078"))?
-    .map_err(|e| format!("Gagal konek lockdown Wi-Fi {ip}:62078: {e}"))?;
+    .map_err(|_| format!("Wi-Fi lockdown timed out to {ip}:62078"))?
+    .map_err(|e| format!("Failed to connect Wi-Fi lockdown {ip}:62078: {e}"))?;
     let _ = stream.set_nodelay(true);
     crate::wifi::configure_low_latency_tokio_tcp(&stream);
 
@@ -4338,12 +4331,12 @@ async fn run_physical_wifi_lockdown_proxy(
         lockdown
             .start_session(pf)
             .await
-            .map_err(|e| format!("Lockdown TLS session Wi-Fi gagal: {e}"))?;
+            .map_err(|e| format!("Wi-Fi lockdown TLS session failed: {e}"))?;
     }
     let (svc_port, ssl) = lockdown
         .start_service("com.apple.internal.devicecompute.CoreDeviceProxy")
         .await
-        .map_err(|e| format!("StartService CoreDeviceProxy Wi-Fi ditolak: {e}"))?;
+        .map_err(|e| format!("Wi-Fi StartService CoreDeviceProxy rejected: {e}"))?;
 
     let svc_addr: SocketAddr = format!("{ip}:{svc_port}")
         .parse()
@@ -4353,8 +4346,8 @@ async fn run_physical_wifi_lockdown_proxy(
         tokio::net::TcpStream::connect(svc_addr),
     )
     .await
-    .map_err(|_| format!("Timeout konek CoreDeviceProxy Wi-Fi {svc_addr}"))?
-    .map_err(|e| format!("Gagal konek CoreDeviceProxy Wi-Fi {svc_addr}: {e}"))?;
+    .map_err(|_| format!("Wi-Fi CoreDeviceProxy connection timed out {svc_addr}"))?
+    .map_err(|e| format!("Failed to connect Wi-Fi CoreDeviceProxy {svc_addr}: {e}"))?;
     let _ = svc_tcp.set_nodelay(true);
     crate::wifi::configure_low_latency_tokio_tcp(&svc_tcp);
     #[cfg(windows)]
@@ -4367,18 +4360,18 @@ async fn run_physical_wifi_lockdown_proxy(
 
     let svc_rw: Box<dyn idevice::ReadWrite> = if ssl {
         let pf = pairing_opt.ok_or_else(|| {
-            "PairingFile Lockdown untuk iPhone tidak ditemukan. Hubungkan USB sekali lalu ketuk Trust.".to_string()
+            "Lockdown PairingFile for iPhone not found. Connect via USB once and tap Trust.".to_string()
         })?;
         idevice::tls::upgrade_client_tls(Box::new(svc_tcp), &pf)
             .await
-            .map_err(|e| format!("TLS CoreDeviceProxy Wi-Fi gagal: {e}"))?
+            .map_err(|e| format!("Wi-Fi CoreDeviceProxy TLS failed: {e}"))?
     } else {
         Box::new(svc_tcp)
     };
 
     let proxy = CoreDeviceProxy::new(Idevice::new(svc_rw, "iphone-link"))
         .await
-        .map_err(|e| format!("CoreDeviceProxy handshake Wi-Fi gagal: {e}"))?;
+        .map_err(|e| format!("Wi-Fi CoreDeviceProxy handshake failed: {e}"))?;
     let info = proxy.tunnel_info().clone();
     let src_ip: Ipv6Addr = info
         .client_address
@@ -4406,30 +4399,20 @@ async fn run_physical_wifi_display_async(
     run_physical_wifi_display_async_ex(udid, ip, session_gen, stop, false).await
 }
 
-/// Formats a localized RemotePairing Wi-Fi error message without empty parentheses (Tahap 293).
-pub fn format_wifi_remote_pairing_error(ip: &str, detail: Option<&str>, lang_en: bool) -> String {
+/// Formats a RemotePairing Wi-Fi error message without empty parentheses (Stage 293).
+pub fn format_wifi_remote_pairing_error(ip: &str, detail: Option<&str>, _lang_en: bool) -> String {
     let trimmed_ip = ip.trim();
     if trimmed_ip.is_empty() {
-        return if lang_en {
-            "Wi-Fi is not set up for this iPhone yet (Wi-Fi IP is empty). Connect via USB cable once and click 'Set up Wi-Fi'.".to_string()
-        } else {
-            "Wi-Fi belum diatur untuk iPhone ini (IP Wi-Fi kosong). Hubungkan kabel USB sekali lalu klik 'Atur Wi-Fi'.".to_string()
-        };
+        return "Wi-Fi is not set up for this iPhone yet (Wi-Fi IP is empty). Connect via USB cable once and click 'Set up Wi-Fi'.".to_string();
     }
     let d_part = detail
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(|s| format!(" ({s})"))
         .unwrap_or_default();
-    if lang_en {
-        format!(
-            "Wi-Fi RemotePairing connection to {trimmed_ip} failed{d_part}. Make sure your iPhone is on the same Wi-Fi network and 'Set up Wi-Fi' was completed once via USB."
-        )
-    } else {
-        format!(
-            "Koneksi RemotePairing Wi-Fi ke {trimmed_ip} gagal{d_part}. Pastikan iPhone berada di Wi-Fi yang sama dan sudah pernah klik 'Atur Wi-Fi' sekali via USB."
-        )
-    }
+    format!(
+        "Wi-Fi RemotePairing connection to {trimmed_ip} failed{d_part}. Make sure your iPhone is on the same Wi-Fi network and 'Set up Wi-Fi' was completed once via USB."
+    )
 }
 
 async fn run_physical_wifi_display_async_ex(
@@ -4443,7 +4426,7 @@ async fn run_physical_wifi_display_async_ex(
         crate::diag_log::record("wifi_err", "missing_remote_plist");
         return Err(format_wifi_remote_pairing_error(
             &ip,
-            Some("record RemotePairing (remote_<udid>.plist) belum tersedia"),
+            Some("RemotePairing record (remote_<udid>.plist) not available yet"),
             false,
         ));
     }
@@ -4456,12 +4439,12 @@ async fn run_physical_wifi_display_async_ex(
         crate::mirror::update_stage_status(
             session_gen,
             2,
-            "Koneksi aman",
-            &format!("Membuka terowongan RemotePairing TLS-PSK Wi-Fi ke {stage_target}..."),
+            "Secure connection",
+            &format!("Opening Wi-Fi RemotePairing TLS-PSK tunnel to {stage_target}..."),
         );
     }
 
-    // Path A (Primary - Tahap 240): Real Apple RemotePairing over Wi-Fi (_remotepairing._tcp.local.
+    // Path A (Primary - Stage 240): Real Apple RemotePairing over Wi-Fi (_remotepairing._tcp.local.
     // + Pair-Verify X25519/Ed25519/ChaCha20-Poly1305 + createListener + TLS 1.2 PSK 0x00A8 + CDTunnel)
     let path_a_err = match crate::rp_wifi_tls::connect_real_apple_rp_wifi_tunnel(&udid, &ip).await {
         Ok(raw_rp) => {
@@ -4469,9 +4452,9 @@ async fn run_physical_wifi_display_async_ex(
                 crate::mirror::update_stage_status(
                     session_gen,
                     3,
-                    "Siapkan perangkat",
+                    "Prepare device",
                     &format!(
-                        "Terowongan Wi-Fi RemotePairing TLS-PSK aktif ({}:{}) - memulai DisplayService...",
+                        "Wi-Fi RemotePairing TLS-PSK tunnel active ({}:{}) - starting DisplayService...",
                         raw_rp.resolved_ip, raw_rp.resolved_port
                     ),
                 );
@@ -4534,7 +4517,7 @@ async fn run_physical_wifi_display_async_ex(
         }
     } else {
         crate::diag_log::record("wifi_lockdown_fallback", "skipped empty last_ip");
-        "IP Wi-Fi belum terresolusi via mDNS".to_string()
+        "Wi-Fi IP not resolved via mDNS yet".to_string()
     };
 
     let merged_err = format!("{path_a_err} | {path_b_err}");
@@ -4629,7 +4612,7 @@ async fn run_physical_tunnel_display_async(
     };
     let (mut disp_port, mut indigo_port, mut uhid_port) = extract_ports(&peer_info);
 
-    // Tahap 251 Pilar 4: Auto-mount real DDI (Cryptex1 iOS 27+ / Personalized iOS 17–26) +
+    // Stage 251 Pillar 4: Auto-mount real DDI (Cryptex1 iOS 27+ / Personalized iOS 17–26) +
     // RSD reconnect (up to 3x @ 400 ms) whenever fresh-reboot iPhone omits DisplayService.
     if disp_port == 0 {
         if stop.load(Ordering::Relaxed) {
@@ -4650,7 +4633,7 @@ async fn run_physical_tunnel_display_async(
                         session_gen,
                         stage.as_str(),
                         pct,
-                        "Menyiapkan iPhone",
+                        "Preparing iPhone",
                         detail,
                     );
                 }
@@ -4671,9 +4654,9 @@ async fn run_physical_tunnel_display_async(
                     session_gen,
                     "reconnecting_rsd",
                     90u8.saturating_add(attempt * 3),
-                    "Menyambung ulang layanan iPhone",
+                    "Reconnecting iPhone services",
                     &format!(
-                        "Menyambungkan ulang layanan tampilan iPhone ({}/3)...",
+                        "Reconnecting iPhone display service ({}/3)...",
                         attempt + 1
                     ),
                 );
@@ -4712,7 +4695,7 @@ async fn run_physical_tunnel_display_async(
                 return Err(crate::link::WIFI_DDI_POST_REBOOT_BILINGUAL.into());
             }
             return Err(
-                "Developer Disk Image sudah terpasang, tetapi layanan DisplayService belum aktif. Buka kunci layar iPhone lalu coba lagi. / Developer Disk Image mounted, but DisplayService is not active yet. Unlock your iPhone and retry."
+                "Developer Disk Image mounted, but DisplayService is not active yet. Unlock your iPhone and retry."
                     .into(),
             );
         }
@@ -4727,8 +4710,8 @@ async fn run_physical_tunnel_display_async(
         crate::mirror::update_stage_status(
             session_gen,
             3,
-            "Siapkan perangkat",
-            "Memulai layanan layar DisplayService iPhone...",
+            "Prepare device",
+            "Starting iPhone DisplayService...",
         );
     }
 
@@ -4816,7 +4799,7 @@ async fn run_physical_tunnel_display_async(
             .dict_get("userInfo")
             .and_then(|u| u.dict_get("NSLocalizedDescription"))
             .and_then(XpcVal::as_str)
-            .unwrap_or("DisplayService startmediastream ditolak perangkat");
+            .unwrap_or("DisplayService startmediastream was rejected by the iPhone");
         return Err(translate_coredevice_display_error(code, msg));
     }
 
@@ -4848,9 +4831,9 @@ async fn run_physical_tunnel_display_async(
         crate::mirror::update_stage_status(
             session_gen,
             4,
-            "Mulai stream",
+            "Start stream",
             &format!(
-                "Menerima stream video H.265/HEVC (RTCP port={rtcp_port}, ours=0x{ours_ssrc:08x}, theirs=0x{theirs_ssrc:08x})..."
+                "Receiving H.265/HEVC video stream (RTCP port={rtcp_port}, ours=0x{ours_ssrc:08x}, theirs=0x{theirs_ssrc:08x})..."
             ),
         );
     }
@@ -4881,7 +4864,7 @@ async fn run_physical_tunnel_display_async(
     let mut video_frames_count: u64 = 0;
     let mut rtcp_sr_count: u64 = 0;
 
-    // Tahap 243 ROOT-CAUSE FIX (Xcode / Golden v4.0.0 Byte-Exact RTCP RR + Empty-CNAME SDES):
+    // Stage 243 ROOT-CAUSE FIX (Xcode / Golden v4.0.0 Byte-Exact RTCP RR + Empty-CNAME SDES):
     // Apple AVConference enables `RTCPTimeoutEnabled=True, RTCPTimeoutInterval=20s` and negotiates
     // `allowRTCPFB=0`. Previously, appending unnegotiated Google REMB (`PT=206 FMT=15`) and/or a
     // mismatched fallback `ours_ssrc` (`0x41424344` when negative Int64 failed `as_u64()`) caused
@@ -4928,7 +4911,7 @@ async fn run_physical_tunnel_display_async(
                     rtcp_port = sport;
                 }
                 if is_rtcp(&data) {
-                    // Tahap 244 Pilar 2: Any incoming RTCP packet (especially RFC 3550 SR PT=200
+                    // Stage 244 Pillar 2: Any incoming RTCP packet (especially RFC 3550 SR PT=200
                     // sent every ~1 s on static screens like Apple Notes) proves the tunnel is 100% ALIVE!
                     last_any_tunnel_rx_at = Instant::now();
                     // Parse incoming RFC 3550 Sender Report (PT=200) -> extract LSR and echo
@@ -4963,7 +4946,7 @@ async fn run_physical_tunnel_display_async(
                 };
                 last_pkt_at = Instant::now();
                 last_any_tunnel_rx_at = Instant::now();
-                // Tahap 255 Pilar 2: Absolute `gate_only` isolation! If any RTP video packet arrives
+                // Stage 255 Pillar 2: Absolute `gate_only` isolation! If any RTP video packet arrives
                 // while running as a Hybrid HID gate, perform silent drain-only — NEVER request PLI,
                 // NEVER update CodecHeader (would overwrite AirPlay `avc1` -> `hev1`!), and NEVER
                 // push frames into `LIVE_BROADCAST`.
@@ -5062,7 +5045,7 @@ async fn run_physical_tunnel_display_async(
                         if codec_ready && (sent_first_key || has_key) {
                             if !sent_first_key {
                                 set_last_disconnect_reason(None);
-                                // Tahap 249 Pilar 2: On Wi-Fi cold-start first IDR, immediately send 1x exact
+                                // Stage 249 Pillar 2: On Wi-Fi cold-start first IDR, immediately send 1x exact
                                 // 44-byte Xcode RTCP RR+SDES (ZERO REMB/RCTL) so AVConference ramps cleanly.
                                 if is_wifi_transport && rtcp_port != 0 {
                                     let media = picker.main.unwrap_or(theirs_ssrc);
@@ -5114,7 +5097,7 @@ async fn run_physical_tunnel_display_async(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
 
-        // Tahap 243 Pilar 1 (1:1 ZenLink Parity): Passive drain-only every <= 80 ms on display_xpc,
+        // Stage 243 Pillar 1 (1:1 ZenLink Parity): Passive drain-only every <= 80 ms on display_xpc,
         // rsd_xpc, and RPPairing control TCP to answer every iOS TCP ACK / HTTP/2 PING ACK /
         // WINDOW_UPDATE without sending unsolicited PINGs that upset iOS 27.2 DisplayService!
         if last_ctrl_drain_at.elapsed() >= Duration::from_millis(80) {
@@ -5134,7 +5117,7 @@ async fn run_physical_tunnel_display_async(
             }
         }
 
-        // Tahap 243: Exact 44-byte Xcode RTCP RR (LSR/DLSR, 0% loss) + empty-CNAME SDES every 1000 ms
+        // Stage 243: Exact 44-byte Xcode RTCP RR (LSR/DLSR, 0% loss) + empty-CNAME SDES every 1000 ms
         // (matching `screen_stream.py` 1:1 — zero unnegotiated REMB/RCTL packets!).
         if rtcp_port > 0 && last_rtcp_at.elapsed() >= Duration::from_millis(1000) {
             last_rtcp_at = Instant::now();
@@ -5150,7 +5133,7 @@ async fn run_physical_tunnel_display_async(
             );
         }
 
-        // Tahap 244 Pilar 2 — RTCP SR Liveness Guard for Static Screens (e.g. Apple Notes):
+        // Stage 244 Pillar 2 — RTCP SR Liveness Guard for Static Screens (e.g. Apple Notes):
         // Separate RTP video silence (normal when iOS H.265 VFR pauses on a static screen while
         // RTCP SR keeps arriving every ~1 s) from true total tunnel silence (RTP + RTCP SR dead >= 12 s).
         let last_hid_ms = LAST_HID_TX_EPOCH_MS.load(Ordering::Relaxed);
@@ -5172,7 +5155,7 @@ async fn run_physical_tunnel_display_async(
         );
         let need_soft_recovery_pli = liveness == StreamLivenessAction::SendSoftPli;
 
-        // Tahap 241/244: Match ZenLink clean PLI policy — send PLI ONLY at startup (!sent_first_key),
+        // Stage 241/244: Match ZenLink clean PLI policy — send PLI ONLY at startup (!sent_first_key),
         // genuine loss/rotation/wake request, or post-HID silent refresh (never unsolicited periodic PLI!).
         // In Hybrid `gate_only` mode (iOS 17.4–26.x), DisplayService carries 0 video frames so skip PLI.
         let urgent_cooldown = if sent_first_key {
@@ -5214,7 +5197,7 @@ async fn run_physical_tunnel_display_async(
             let reason = if let Some(cause) = router.exit_reason() {
                 format!("Tunnel RX silence 12s ({cause})")
             } else {
-                "Koneksi tunnel iPhone terhenti selama 12 detik (tidak ada RTP/RTCP).".to_string()
+                "iPhone tunnel connection stalled for 12 seconds (no RTP/RTCP).".to_string()
             };
             let disc_cat = if is_wifi_transport { "wifi_stream" } else { "usb_stream" };
             crate::diag_log::record(
@@ -5229,7 +5212,7 @@ async fn run_physical_tunnel_display_async(
         }
     }
 
-    // Tahap 250 Pilar 2: Gracefully stop CoreDevice DisplayService with bounded <= 120 ms best-effort
+    // Stage 250 Pillar 2: Gracefully stop CoreDevice DisplayService with bounded <= 120 ms best-effort
     // timeout (non-blocking) and explicitly drop XPC, RPPairing control TCP, and CDTunnel router so
     // `remoted`/`dtremotedisplayd` release the session immediately for fast back-to-back reconnects.
     if let Some(mut disp_xpc) = disp_xpc_opt.take() {
@@ -5305,7 +5288,7 @@ pub fn compose_preserved_stream_disconnect_error(
         if let Some(init) = initial_err.map(str::trim).filter(|s| !s.is_empty()) {
             let clean_init = crate::diag_log::sanitize_ui_no_raw_udid(init);
             if !clean_init.is_empty() && clean_init != clean_last {
-                return format!("{clean_init} (Sambung ulang gagal: {clean_last})");
+                return format!("{clean_init} (Reconnect failed: {clean_last})");
             }
             if !clean_init.is_empty() {
                 return clean_init;
@@ -5458,7 +5441,7 @@ pub fn spawn_physical_wifi_display_worker(
                             had_frames_ever,
                         );
                         set_last_disconnect_reason(Some(preserved_now));
-                        // Tahap 244 Pilar 4: Allow 1 automatic cold-start retry (matching USB!) when
+                        // Stage 244 Pillar 4: Allow 1 automatic cold-start retry (matching USB!) when
                         // iOS `remoted` drops `rsd_xpc`/`DisplayService` with `early eof` on first
                         // wake before frame #1, and up to 3 transparent reconnects once streaming.
                         let max_retries = if had_frames { 3 } else { 1 };
@@ -5475,8 +5458,8 @@ pub fn spawn_physical_wifi_display_worker(
                                 crate::mirror::update_stage_status(
                                     session_gen,
                                     2,
-                                    "Menyambungkan Wi-Fi",
-                                    "Mencoba ulang koneksi DisplayService Wi-Fi...",
+                                    "Connecting Wi-Fi",
+                                    "Retrying Wi-Fi DisplayService connection...",
                                 );
                             }
                             if !sleep_interruptible(&stop, session_gen, 300) {
@@ -5503,7 +5486,7 @@ pub fn spawn_physical_wifi_display_worker(
         });
 }
 
-/// Tahap 293 (Opsi 2): Hybrid AirPlay+HID background `gate_only` worker is disabled for iOS < 27
+/// Stage 293 (Option 2): Hybrid AirPlay+HID background `gate_only` worker is disabled for iOS < 27
 /// so iOS 17-26 runs cleanly as pure View & Audio Only AirPlay without unverified USB HID background tasks.
 pub fn spawn_physical_hybrid_hid_gate_worker(
     _udid: String,
@@ -6673,13 +6656,13 @@ mod tests {
         let sid1_varint = encode_protobuf_varint_u32(sid1);
         assert_eq!(&roundtrip_pb[7..7 + sid1_varint.len()], sid1_varint.as_slice());
 
-        // 5. CoreDevice 9022 friendly bilingual translation
+        // 5. CoreDevice 9022 friendly translation
         let err_id = translate_coredevice_display_error(Some(9022), "Failed with code 9022");
         assert!(err_id.contains("9022") && err_id.contains("FaceTime") && err_id.contains("Voice Memos"));
         let err_en = translate_coredevice_display_error_bilingual(Some(9022), "Error 9022", "en");
         assert!(err_en.contains("9022") && err_en.contains("FaceTime"));
 
-        // 6. ProductVersion -> IosMirrorRoute mapping (Tahap 293 Opsi 2: iOS < 27 -> AirPlayStandalone)
+        // 6. ProductVersion -> IosMirrorRoute mapping (Stage 293 Option 2: iOS < 27 -> AirPlayStandalone)
         assert_eq!(resolve_ios_mirror_route("16.7.10"), IosMirrorRoute::AirPlayStandalone);
         assert_eq!(resolve_ios_mirror_route("17.2.1"), IosMirrorRoute::AirPlayStandalone);
         assert_eq!(resolve_ios_mirror_route("17.4.1"), IosMirrorRoute::AirPlayStandalone);
@@ -6913,14 +6896,14 @@ mod tests {
 
     #[test]
     fn test_tahap293_wifi_error_never_prints_empty_parens_and_matches_locale() {
-        let err_empty_id = format_wifi_remote_pairing_error("", Some("IP Wi-Fi kosong"), false);
+        let err_empty_id = format_wifi_remote_pairing_error("", Some("empty Wi-Fi IP"), false);
         assert!(
             !err_empty_id.contains("()"),
             "Empty IP error must NEVER contain empty parens: {err_empty_id}"
         );
         assert!(
-            err_empty_id.contains("'Atur Wi-Fi'") && !err_empty_id.contains("Set up Wi-Fi"),
-            "Indonesian error must match UI button 'Atur Wi-Fi': {err_empty_id}"
+            err_empty_id.contains("'Set up Wi-Fi'"),
+            "Error must match UI button 'Set up Wi-Fi': {err_empty_id}"
         );
 
         let err_empty_en = format_wifi_remote_pairing_error("", Some("empty"), true);
@@ -6930,7 +6913,7 @@ mod tests {
         );
 
         let err_ip_id = format_wifi_remote_pairing_error("198.51.100.42", Some("timeout"), false);
-        assert!(err_ip_id.contains("198.51.100.42") && err_ip_id.contains("'Atur Wi-Fi'"));
+        assert!(err_ip_id.contains("198.51.100.42") && err_ip_id.contains("'Set up Wi-Fi'"));
     }
 
     fn build_test_ipv6_tcp_win(
@@ -7354,7 +7337,7 @@ mod tests {
         // 2. Active-stream attempt=0 root cause MUST survive retry failure (attempt=1..3) without raw UDIDs
         let preserved = compose_preserved_stream_disconnect_error(
             Some("CDTunnel read EOF (peer closed tunnel)"),
-            "iPhone USB 00008101-0011223344556677 tidak ditemukan di usbmuxd.",
+            "iPhone USB 00008101-0011223344556677 not found in usbmuxd.",
             true,
         );
         assert!(
@@ -7362,7 +7345,7 @@ mod tests {
             "missing initial root cause in: {preserved}"
         );
         assert!(
-            preserved.contains("Sambung ulang gagal:"),
+            preserved.contains("Reconnect failed:"),
             "missing retry context in: {preserved}"
         );
         assert!(
@@ -7373,9 +7356,9 @@ mod tests {
         // 3. Before first frame (`had_frames = false`), return sanitized latest error
         let pre_frame = compose_preserved_stream_disconnect_error(
             Some("early eof"),
-            "iPhone USB 00008101-0011223344556677 tidak ditemukan di usbmuxd.",
+            "iPhone USB 00008101-0011223344556677 not found in usbmuxd.",
             false,
         );
-        assert_eq!(pre_frame, "iPhone USB tidak ditemukan di usbmuxd.");
+        assert_eq!(pre_frame, "iPhone USB not found in usbmuxd.");
     }
 }

@@ -114,7 +114,7 @@ impl DevModeUnlockResult {
     }
 }
 
-/// Classifies AMFI Lockdown/Pairing/Passcode errors into actionable bilingual UX status codes.
+/// Classifies AMFI Lockdown/Pairing/Passcode errors into actionable UX status codes.
 pub fn classify_amfi_connect_or_reveal_error(err: &str) -> (&'static str, String, String) {
     let low = err.to_ascii_lowercase();
     if low.contains("passwordprotected")
@@ -128,13 +128,13 @@ pub fn classify_amfi_connect_or_reveal_error(err: &str) -> (&'static str, String
     {
         return (
             "device_locked_or_untrusted",
-            format!("Buka kunci layar iPhone lalu ketuk 'Percayai Komputer Ini' (Trust This Computer), kemudian klik Developer Mode lagi. ({err})"),
+            format!("Unlock your iPhone screen and tap 'Trust This Computer', then click Developer Mode again. ({err})"),
             format!("Unlock your iPhone screen and tap 'Trust This Computer', then click Developer Mode again. ({err})"),
         );
     }
     (
         "amfi_error",
-        format!("Pastikan iPhone tersambung lewat kabel USB, layar terbuka kuncinya, & telah mengetuk Trust This Computer. ({err})"),
+        format!("Make sure your iPhone is connected via USB cable, unlocked, and Trust This Computer was accepted. ({err})"),
         format!("Make sure your iPhone is connected via USB cable, unlocked, and Trust This Computer was accepted. ({err})"),
     )
 }
@@ -296,14 +296,14 @@ pub fn resolve_developer_mode_for_diagnostics(
                     Some(true),
                     "enabled",
                     "Enabled (Active)",
-                    "Aktif (Enabled)",
+                    "Enabled (Active)",
                 );
             } else {
                 return (
                     Some(false),
                     "disabled",
                     "Disabled (Click Unlock)",
-                    "Nonaktif (Klik Unlock)",
+                    "Disabled (Click Unlock)",
                 );
             }
         }
@@ -320,14 +320,14 @@ pub fn resolve_developer_mode_for_diagnostics(
                     Some(true),
                     "enabled",
                     "Enabled (Active)",
-                    "Aktif (Enabled)",
+                    "Enabled (Active)",
                 )
             } else {
                 (
                     Some(false),
                     "disabled",
                     "Disabled (Click Unlock)",
-                    "Nonaktif (Klik Unlock)",
+                    "Disabled (Click Unlock)",
                 )
             };
         }
@@ -337,7 +337,7 @@ pub fn resolve_developer_mode_for_diagnostics(
         None,
         "disconnected",
         "Connect iPhone via USB",
-        "Hubungkan iPhone via USB",
+        "Connect iPhone via USB",
     )
 }
 
@@ -366,7 +366,7 @@ pub fn unlock_developer_mode_menu(
                 developer_mode_status: "disconnected".to_string(),
                 status_code: "usb_required".to_string(),
                 error: Some("No USB iPhone connected (Developer Mode requires USB cable)".to_string()),
-                message_id: "Hubungkan iPhone menggunakan kabel data USB terlebih dahulu (Unlock Developer Mode hanya berjalan via USB, bukan Wi-Fi), buka kunci layar, dan ketuk Trust This Computer.".to_string(),
+                message_id: "Connect your iPhone with a USB data cable first (Unlock Developer Mode requires USB, not Wi-Fi), unlock the screen, and tap Trust This Computer.".to_string(),
                 message_en: "Connect your iPhone with a USB data cable first (Unlock Developer Mode requires USB, not Wi-Fi), unlock the screen, and tap Trust This Computer.".to_string(),
             });
         }
@@ -468,20 +468,20 @@ pub fn unlock_developer_mode_menu(
         let (status_code, msg_id, msg_en) = if dev_enabled {
             (
                 "already_enabled",
-                "Developer Mode sudah aktif di iPhone Anda. Siap langsung melakukan mirroring.",
+                "Developer Mode is already enabled on your iPhone. Ready to start mirroring.",
                 "Developer Mode is already enabled on your iPhone. Ready to start mirroring.",
             )
         } else if arm_enable && enable_ok {
             (
                 "revealed_prompt_reboot",
-                "Berhasil! Perintah Developer Mode terkirim — periksa layar iPhone untuk restart & konfirmasi Nyalakan (Turn On), atau buka Settings -> Privacy & Security -> Developer Mode.",
-                "Success! Developer Mode prompt sent — restart your iPhone and tap Turn On when prompted, or open Settings -> Privacy & Security -> Developer Mode.",
+                "Developer Mode prompt sent. Restart your iPhone and tap Turn On when prompted, or open Settings -> Privacy & Security -> Developer Mode.",
+                "Developer Mode prompt sent. Restart your iPhone and tap Turn On when prompted, or open Settings -> Privacy & Security -> Developer Mode.",
             )
         } else {
             (
                 "revealed_passcode_manual",
-                "Berhasil! Menu Developer Mode telah dimunculkan di iPhone Anda (jika Passcode aktif, aktifkan manual): buka Settings -> Privacy & Security -> Developer Mode (paling bawah) -> Nyalakan -> Restart iPhone.",
-                "Success! Developer Mode menu is now visible on your iPhone. Open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone.",
+                "Developer Mode menu is now visible on your iPhone (if a passcode is set, turn it on manually): open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone.",
+                "Developer Mode menu is now visible on your iPhone (if a passcode is set, turn it on manually): open Settings -> Privacy & Security -> Developer Mode -> Turn On -> Restart iPhone.",
             )
         };
 
@@ -664,7 +664,7 @@ mod tests {
             resolve_developer_mode_for_diagnostics(None, false, false, false);
         assert_eq!(st_disc, "disconnected");
         assert_eq!(lbl_en, "Connect iPhone via USB");
-        assert_eq!(lbl_id, "Hubungkan iPhone via USB");
+        assert_eq!(lbl_id, "Connect iPhone via USB");
 
         // Connected USB check never yields None/'-' even when offline
         clear_devmode_cache(None);
@@ -845,7 +845,7 @@ mod tests {
 
         let (sc_locked, id_locked, en_locked) = classify_amfi_connect_or_reveal_error("PasswordProtected");
         assert_eq!(sc_locked, "device_locked_or_untrusted");
-        assert!(id_locked.contains("Percayai Komputer Ini"));
+        assert!(id_locked.contains("Trust This Computer"));
         assert!(en_locked.contains("Trust This Computer"));
     }
 }

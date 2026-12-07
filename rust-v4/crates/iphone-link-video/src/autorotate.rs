@@ -1,5 +1,5 @@
 //! Smart Auto-Rotate 32 Scenarios State Machine and Pixel Probe Grid.
-//! Ported directly from handset/web/mirror.js (Tahap 77-94).
+//! Ported directly from handset/web/mirror.js (Stage 77-94).
 //! Features zero-allocation grid analysis, eFootball 2027 hard horizontal lock (270 deg),
 //! YouTube fullscreen dual clean corridors with Ambient Mode glow, and absolute portrait guards.
 
@@ -2960,8 +2960,8 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         }
     };
 
-    // --- Skenario 1..12: eFootball 2027 Games (Expected: Landscape270) ---
-    // 1. Intro Merah KONAMI
+    // --- Scenario 1..12: eFootball 2027 Games (Expected: Landscape270) ---
+    // 1. KONAMI red intro
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(210, 15, 20);
@@ -2970,7 +2970,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(1, "eFootball_Intro_Red_Konami", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // 2. Intro Hitam Logo 'e'
+    // 2. Black intro, 'e' logo
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(10, 10, 12);
@@ -2978,7 +2978,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(2, "eFootball_Intro_Black_eLogo", &grid, true, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // 3. Intro Biru "THE PITCH IS OURS"
+    // 3. Blue intro "THE PITCH IS OURS"
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(15, 25, 95);
@@ -2998,7 +2998,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(4, "eFootball_Neon_Poster_Messi_Yamal", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // 5. Menu Utama / Beranda Brasileirao (mirror.js:1905-1935, 2123-2144)
+    // 5. Main menu / Home Brasileirao (mirror.js:1905-1935, 2123-2144)
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(60, 70, 90);
@@ -3010,7 +3010,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(5, "eFootball_MainMenu_Brasileirao", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // 6. Menu Utama J.LEAGUE
+    // 6. Main menu J.LEAGUE
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(50, 60, 80);
@@ -3022,12 +3022,12 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(6, "eFootball_MainMenu_JLeague", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // 7. Taktik / Formasi 3-2-2-3 (mirror.js:1949-1960)
+    // 7. Tactics / Formation 3-2-2-3 (mirror.js:1949-1960)
     {
         let mut grid = ProbeGrid120x260::new();
         grid.fill_all(20, 20, 25);
         grid.fill_rect(22, 45, 96, 195, 30, 110, 40);
-        grid.fill_rect(4, 11, 24, 26, 20, 105, 215); // Blue "< Kembali" button
+        grid.fill_rect(4, 11, 24, 26, 20, 105, 215); // Blue "< Back" button
         grid.fill_rect(40, 2, 80, 11, 10, 10, 10);
         grid.fill_rect(106, 0, 119, 259, 14, 16, 22); // Right panel dark <= 38
         grid.fill_rect(80, 190, 116, 245, 15, 15, 20);
@@ -3092,7 +3092,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(12, "eFootball_Victory_Screen", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // --- Skenario 13..19: YouTube Fullscreen Landscape (Expected: Landscape270) ---
+    // --- Scenario 13..19: YouTube Fullscreen Landscape (Expected: Landscape270) ---
     // 13. YouTube 16:9 Fullscreen (Dual Clean Corridors)
     {
         let mut grid = ProbeGrid120x260::new();
@@ -3157,7 +3157,7 @@ pub fn run_32_autorotate_scenarios_self_test() -> (usize, usize) {
         if check(19, "YouTube_Landscape_With_AssistiveTouch", &grid, false, OrientationMode::Landscape270) { passed += 1; }
     }
 
-    // --- Skenario 20..32: Portrait Guard Screens (Expected: Portrait0) ---
+    // --- Scenario 20..32: Portrait Guard Screens (Expected: Portrait0) ---
     // 20. iPhone 11 Pro Max Notch Colored Clock Pill (Blue) + battery right + Home Dock exit proof
     {
         let mut grid = ProbeGrid120x260::new();

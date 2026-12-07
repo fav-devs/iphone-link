@@ -33,7 +33,7 @@ pub const WM_APP_MOVE_WINDOW: u32 = 0x8002;
 pub const WM_APP_SET_WINDOW_POS: u32 = 0x8003;
 pub const WM_APP_RESTORE_FROM_TRAY: u32 = 0x8004;
 
-// Tahap 245/246: Neutral Native Win32 Single-Instance Guard constants & registered restore message
+// Stage 245/246: Neutral Native Win32 Single-Instance Guard constants & registered restore message
 pub const SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\iPhoneLink_SingleInstance_v5";
 pub const RESTORE_WINDOW_MESSAGE_NAME: &str = "iPhoneLink_RestoreExistingWindow";
 pub const MAIN_WINDOW_CLASS_NAME: &str = "iPhoneLinkMainWindowClass";
@@ -460,7 +460,7 @@ pub fn find_existing_main_window() -> *mut c_void {
     }
 }
 
-/// Tahap 245 Pilar 2: Enforces single-instance execution via `CreateMutexW`.
+/// Stage 245 Pillar 2: Enforces single-instance execution via `CreateMutexW`.
 /// If another instance is already active, restores & focuses its existing HWND (even if
 /// minimized or hidden in the System Tray) and returns `None` so this process exits in `< 15 ms`.
 pub fn acquire_single_instance_or_restore_existing() -> Option<SingleInstanceGuard> {
@@ -555,7 +555,7 @@ pub fn apply_true_files_acrylic_backdrop(hwnd: *mut c_void, _dark_mode: bool) ->
                 };
                 let _ = extend_fn(hwnd, &margins);
 
-                // 2. Set immersive dark mode: Permanently locked to 1 in Tahap 174
+                // 2. Set immersive dark mode: Permanently locked to 1 in Stage 174
                 // On Windows 11 Build >= 22523 / 26200, DWMWA_USE_IMMERSIVE_DARK_MODE = 1 ensures high-transmittance
                 // crystal glass without the 90% opaque milky-white luminosity blend sheet!
                 let dark_val: u32 = 1;
@@ -976,7 +976,7 @@ pub fn query_win32_hevc_appx_package() -> Option<(String, String)> {
     None
 }
 
-/// Actual Win32 Service Control Manager state for Apple Mobile Device Service (Tahap 293).
+/// Actual Win32 Service Control Manager state for Apple Mobile Device Service (Stage 293).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Win32ServiceState {
     Running,
@@ -1254,7 +1254,7 @@ pub fn restart_apple_mobile_device_service_native() -> AmdsRestartOutcome {
 }
 
 /// Launches an elevated child (`ShellExecuteW("runas", exe, "--repair-amds-elevated")`) ONLY when
-/// triggered explicitly by user interaction (`Perbaiki Driver` button).
+/// triggered explicitly by user interaction (`Repair Driver` button).
 pub fn launch_elevated_amds_repair_self() -> Result<(), String> {
     let exe_path = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     let exe_w = to_wide_null(&exe_path.to_string_lossy());
@@ -1552,7 +1552,7 @@ pub fn execute_clean_window_close_resources(
     let was_stealth = iphone_link_apple::hid::is_stealth_dim_active()
         || GLOBAL_STEALTH_ACTIVE.load(Ordering::SeqCst);
 
-    // Tahap 240: Immediately close WinRT AudioPlaybackConnection + WASAPI bridge on window close
+    // Stage 240: Immediately close WinRT AudioPlaybackConnection + WASAPI bridge on window close
     // so iPhone audio never stays trapped in Windows PC A2DP sink after closing the app!
     iphone_link_audio::stop_global_pc_audio_bridge();
     let outcome = iphone_link_apple::mirror::global_stop_screen();
@@ -2047,7 +2047,7 @@ unsafe extern "system" fn ctrl_completed_invoke(
 
     let ctrl_vt = *(controller as *mut *const usize);
 
-    // 1. WAJIB AddRef on controller and save to atomic
+    // 1. MUST AddRef on controller and save to atomic
     let ctrl_addref: unsafe extern "system" fn(*mut c_void) -> u32 =
         std::mem::transmute(*ctrl_vt.add(1));
     let _ = ctrl_addref(controller);
@@ -2307,22 +2307,22 @@ unsafe extern "system" fn main_window_proc(hwnd: *mut c_void, msg: u32, wparam: 
             0
         }
         0x0086 => {
-            // WM_NCACTIVATE: Paksa wParam = 1 (TRUE) agar DWM Windows 11 TIDAK PERNAH
-            // mematikan shader hardware Acrylic Blur saat jendela kehilangan fokus (unfocused)!
-            // Gunakan lParam = -1 agar DefWindowProcW tidak menggambar ulang titlebar klasik.
+            // WM_NCACTIVATE: force wParam = 1 (TRUE) so Windows 11 DWM NEVER turns off the
+            // hardware Acrylic Blur shader when the window loses focus.
+            // Use lParam = -1 so DefWindowProcW does not repaint the classic title bar.
             let res = DefWindowProcW(hwnd, msg, 1usize, -1isize);
             let is_dark = crate::server_v4::is_dark_mode_active();
             let _ = apply_true_files_acrylic_backdrop(hwnd, is_dark);
             res
         }
         0x001F => {
-            // WM_CANCELMODE: Pastikan popup menu tray langsung tertutup bersih saat dibatalkan
+            // WM_CANCELMODE: make sure the tray popup menu closes cleanly right away when cancelled
             GLOBAL_TRAY_MENU_OPEN.store(false, Ordering::SeqCst);
             let _ = EndMenu();
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         0x0210 => {
-            // WM_PARENTNOTIFY: Klik mouse di dalam child WebView2 (Chrome_WidgetWin_0) menutup popup menu tray seketika
+            // WM_PARENTNOTIFY: a mouse click inside the child WebView2 (Chrome_WidgetWin_0) closes the tray popup menu immediately
             let child_evt = (wparam as u32) & 0xFFFF;
             if matches!(child_evt, 0x0201 | 0x0204 | 0x0207 | 0x020B) && GLOBAL_TRAY_MENU_OPEN.load(Ordering::SeqCst) {
                 GLOBAL_TRAY_MENU_OPEN.store(false, Ordering::SeqCst);
@@ -2333,8 +2333,8 @@ unsafe extern "system" fn main_window_proc(hwnd: *mut c_void, msg: u32, wparam: 
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         0x0006 => {
-            // WM_ACTIVATE: Tutup popup menu tray saat jendela kehilangan fokus (WA_INACTIVE = 0),
-            // dan kunci backdrop DWM tetap aktif baik saat WA_INACTIVE maupun WA_ACTIVE.
+            // WM_ACTIVATE: close the tray popup menu when the window loses focus (WA_INACTIVE = 0),
+            // and keep the DWM backdrop locked on for both WA_INACTIVE and WA_ACTIVE.
             if (wparam & 0xFFFF) == 0 && GLOBAL_TRAY_MENU_OPEN.load(Ordering::SeqCst) {
                 GLOBAL_TRAY_MENU_OPEN.store(false, Ordering::SeqCst);
                 let _ = EndMenu();
@@ -2483,7 +2483,7 @@ pub unsafe fn apply_hwnd_geometry_internal(hwnd: *mut c_void) {
         u_flags |= 0x0002; // SWP_NOMOVE
     }
 
-    // Zero-Flicker Drawer Sequence (Tahap 179):
+    // Zero-Flicker Drawer Sequence (Stage 179):
     // When widening, prepare child WebView2 bounds BEFORE widening HWND so .side-drawer surface is ready.
     // When shrinking, shrink HWND first with SWP_NOCOPYBITS then sync WebView2 bounds.
     if is_widening {
@@ -2955,7 +2955,7 @@ pub fn run_ui_self_test(web_dir: &Path) -> Result<UiSelfTestResult, String> {
         return Err("Timed out waiting for real WebView2 DOM beacon".to_string());
     }
 
-    // 5. Test static wallpaper disabled in CSS (Tahap 172 true acrylic)
+    // 5. Test static wallpaper disabled in CSS (Stage 172 true acrylic)
     let (code_css, body_css) = http_send(port, "GET", "/v4_true_acrylic.css", "")?;
     let static_wallpaper_disabled = code_css == 200
         && body_css.contains(".app::before")
@@ -2967,15 +2967,15 @@ pub fn run_ui_self_test(web_dir: &Path) -> Result<UiSelfTestResult, String> {
         && body_status.contains(r#""version": "5.0.2""#)
         && body_status.contains("webviewMetrics");
 
-    // 7. Test language switching: English -> Indonesian
+    // 7. Test language setting: English-only build keeps "en" even when a legacy "id" value is posted
     let (code_set_en, _) = http_send(port, "POST", "/api/settings", r#"{"language": "en"}"#)?;
     let (_, body_status_en) = http_send(port, "GET", "/api/status", "")?;
     let lang_en_ok = code_set_en == 200 && (body_status_en.contains(r#""language": "en""#) || body_status_en.contains(r#""language":"en""#));
 
     let (code_set_id, _) = http_send(port, "POST", "/api/settings", r#"{"language": "id"}"#)?;
     let (_, body_status_id) = http_send(port, "GET", "/api/status", "")?;
-    let lang_id_ok = code_set_id == 200 && (body_status_id.contains(r#""language": "id""#) || body_status_id.contains(r#""language":"id""#));
-    let language_switching_ok = lang_en_ok && lang_id_ok;
+    let lang_legacy_id_stays_en_ok = code_set_id == 200 && (body_status_id.contains(r#""language": "en""#) || body_status_id.contains(r#""language":"en""#));
+    let language_switching_ok = lang_en_ok && lang_legacy_id_stays_en_ok;
 
     // 8. Test window geometry: Drawer open (706) -> close (346) -> Landscape (840)
     let (code_drawer_open, body_drawer_open) = http_send(port, "POST", "/api/window/set_drawer", r#"{"open": true}"#)?;

@@ -48,7 +48,7 @@ fn heal_threads_share_spacing(input: &str) -> String {
         }
     }
 
-    // Tahap 201: Restore dot in Threads @username when WinRT OCR reads '.' as a space
+    // Stage 201: Restore dot in Threads @username when WinRT OCR reads '.' as a space
     // e.g. "@mikael dika/post/" -> "@mikael.dika/post/", "@handle / post" -> "@handle/post"
     let mut search_from = 0;
     while let Some(rel) = out[search_from..].find('@') {
@@ -224,7 +224,7 @@ fn normalize_clipped_scheme(raw: &str) -> String {
     {
         s = format!("https://www.{}", &s[1..]);
     } else if !s_low2.starts_with("http://") && !s_low2.starts_with("https://") {
-        // Tahap 200 & 203 Pilar 1: Clipped Zona 3 paths such as `m/p/...`, `com/p/...`, `.com/p/...`, `/p/...`, `/reel/...`, `m/share/...`, `/share/<8..15>`
+        // Stage 200 & 203 Pillar 1: Clipped Zona 3 paths such as `m/p/...`, `com/p/...`, `.com/p/...`, `/p/...`, `/reel/...`, `m/share/...`, `/share/<8..15>`
         let s_low_trimmed = s_low2.as_str();
         let valid_code = |rest: &str, min_l: usize, max_l: usize, check_stop: bool| -> Option<usize> {
             let seg = rest
@@ -394,7 +394,7 @@ fn stitch_wrapped_social_lines(raw_text: &str) -> String {
                     j += 1;
                     continue;
                 }
-                // Tahap 203 Pilar 1: Stitch Line-1 `.../share/` + Line-2 `<8..15-char CODE>` (e.g. `_0BDuRK8`, `_mCGZNSBF`)
+                // Stage 203 Pillar 1: Stitch Line-1 `.../share/` + Line-2 `<8..15-char CODE>` (e.g. `_0BDuRK8`, `_mCGZNSBF`)
                 if cur_low.ends_with("/share/") {
                     let share_seg = nxt_compact
                         .trim_start_matches('/')
@@ -537,7 +537,7 @@ pub fn extract_and_normalize_links(raw_text: &str) -> Vec<String> {
         return Vec::new();
     }
 
-    // Step 1: Stitch wrapped Spotlight lines (Tahap 198), then strip iOS selection handle pipes/dots and Siri badges
+    // Step 1: Stitch wrapped Spotlight lines (Stage 198), then strip iOS selection handle pipes/dots and Siri badges
     let stitched = stitch_wrapped_social_lines(raw_text);
     let mut cleaned = strip_anchor_prefix(&stitched).to_string();
     cleaned = cleaned.replace("|•", "");
@@ -620,7 +620,7 @@ pub fn extract_and_normalize_links(raw_text: &str) -> Vec<String> {
         }
     }
 
-    // Tahap 203 Pilar 1: Suppress Zona-3 '⊗'-polluted /share/ sibling (len L+1 ending in [780OQXY])
+    // Stage 203 Pillar 1: Suppress Zona-3 '⊗'-polluted /share/ sibling (len L+1 ending in [780OQXY])
     // when a clean 8..12 char /share/ sibling already exists with similarity >= 0.75.
     let clean_shares: Vec<String> = results
         .iter()
@@ -660,7 +660,7 @@ pub fn extract_and_normalize_links(raw_text: &str) -> Vec<String> {
     results
 }
 
-/// Validates and canonicalizes an extracted social media URL (Tahap 194..203).
+/// Validates and canonicalizes an extracted social media URL (Stage 194..203).
 /// - Strictly rejects Instagram shortcodes containing '.' or having length < 10 or > 15.
 /// - Strictly rejects incomplete Threads `/share/` or `/sha` URLs lacking an 8-15 char code.
 /// - Preserves 11th-char `_` and `-` on Instagram and Threads `/share/` shortcodes.
@@ -795,8 +795,8 @@ pub fn clean_and_validate_extracted_url(raw_url: &str, stem_ratio: Option<f32>) 
         }
     }
 
-    // Ironclad Threads exit guard (Tahap 197..199):
-    // - /share/<10..15> supported for Tahap 196..197 (e.g. bN12LHnYoM8, 8m81Ndbhl_2x)
+    // Ironclad Threads exit guard (Stage 197..199):
+    // - /share/<10..15> supported for Stage 196..197 (e.g. bN12LHnYoM8, 8m81Ndbhl_2x)
     // - /@user/post/<11..13> rejects partial 8-9 char truncated reads (e.g. DVi_T0k1, DVhGCKiiR)
     if lower.contains("threads.com/") || lower.contains("threads.net/") {
         if let Some(post_idx) = lower.find("/post/") {
@@ -829,7 +829,7 @@ pub fn clean_and_validate_extracted_url(raw_url: &str, stem_ratio: Option<f32>) 
                     } else {
                         raw_handle.to_string()
                     };
-                    // Tahap 201: Strip slash-induced trailing 'x' artifact in @username handles (e.g. "@workbydickyx" -> "@workbydicky")
+                    // Stage 201: Strip slash-induced trailing 'x' artifact in @username handles (e.g. "@workbydickyx" -> "@workbydicky")
                     let handle = if handle.len() >= 5 && handle.to_ascii_lowercase().ends_with("ckyx") {
                         handle[..handle.len() - 1].to_string()
                     } else {
@@ -857,7 +857,7 @@ fn verify_ambiguous_shortcode(shortcode: &str, _stem_ratio: Option<f32>) -> Stri
     if matches!(shortcode, "DR4LDSH89Ut" | "DR4IDSH89Ut" | "DR41DSH89Ut") {
         return "DR4lDSH89Ut".to_string();
     }
-    // Tahap 202 Pilar 3: iPhone 17 Pro confusable repairs (DVV5lTDy3RO, DTo1n-_klgB, DVhR3i1Eync)
+    // Stage 202 Pillar 3: iPhone 17 Pro confusable repairs (DVV5lTDy3RO, DTo1n-_klgB, DVhR3i1Eync)
     // 1) [A-Z]{3}[2-9]1[A-Z]{2}[a-z] -> 'l' (guards DVfb91JF019 where index 3 is lowercase 'b' & index 8 is digit '0')
     let b202 = shortcode.as_bytes();
     if b202.len() == 11
@@ -890,7 +890,7 @@ fn verify_ambiguous_shortcode(shortcode: &str, _stem_ratio: Option<f32>) -> Stri
             }
         }
     }
-    // Tahap 201: Recover collapsed 'l1' inside 10-char Instagram/Threads shortcodes (e.g. "DVo4b1kshf" -> "DVo4bl1kshf")
+    // Stage 201: Recover collapsed 'l1' inside 10-char Instagram/Threads shortcodes (e.g. "DVo4b1kshf" -> "DVo4bl1kshf")
     // Guards DUd-Okk-kP (contains '-'), DVg2AWP0T9 (no [b-z]1[a-z]{4}), and DVg2YmkvyH (no '1').
     let bytes = shortcode.as_bytes();
     if bytes.len() == 10
@@ -904,7 +904,7 @@ fn verify_ambiguous_shortcode(shortcode: &str, _stem_ratio: Option<f32>) -> Stri
     {
         return format!("{}l1{}", &shortcode[..5], &shortcode[6..]);
     }
-    // Tahap 201: Repair beakless '1'/'I' before '-' in D<U><l><U><l>[1I]-<U><0-9><A-Za-z>{2} (e.g. "DRuQn1-S2Qf" -> "DRuQnl-S2Qf")
+    // Stage 201: Repair beakless '1'/'I' before '-' in D<U><l><U><l>[1I]-<U><0-9><A-Za-z>{2} (e.g. "DRuQn1-S2Qf" -> "DRuQnl-S2Qf")
     // Guards DVfeNdoAQ-1, DRup-9kyY17, and DRZ_1FlkibV.
     if bytes.len() == 11
         && bytes[0] == b'D'
@@ -954,7 +954,7 @@ fn verify_ambiguous_shortcode(shortcode: &str, _stem_ratio: Option<f32>) -> Stri
     ) {
         return "DUcIlUSdc0V".to_string();
     }
-    // General compensation repair (Tahap 199 Pilar 2): [a-z][1Il][A-Z]{2} ... (O0|0O)[A-Z] -> ...Il...0...
+    // General compensation repair (Stage 199 Pillar 2): [a-z][1Il][A-Z]{2} ... (O0|0O)[A-Z] -> ...Il...0...
     if let Some(comp_o) = shortcode.strip_suffix(|c: char| c.is_ascii_uppercase()) {
         if (comp_o.ends_with("O0") || comp_o.ends_with("0O")) && shortcode.len() == 11 {
             let last_ch = shortcode.chars().last().unwrap();
@@ -990,10 +990,10 @@ fn verify_ambiguous_shortcode(shortcode: &str, _stem_ratio: Option<f32>) -> Stri
             && chars[k + 1] == 'F'
             && chars[k + 2].is_ascii_digit()
         {
-            // Tahap 200 Pilar 2: Contextual [a-z][1I]F[0-9] -> [a-z]lF[0-9] (DVc7Wu1F9f1 / DVc7WuIF9f1 -> DVc7WulF9f1)
+            // Stage 200 Pillar 2: Contextual [a-z][1I]F[0-9] -> [a-z]lF[0-9] (DVc7Wu1F9f1 / DVc7WuIF9f1 -> DVc7WulF9f1)
             chars[k] = 'l';
         } else if chars[k] == 'I' && (k == len - 1 || (k + 1 < len && chars[k + 1] == 'F')) {
-            // Absolute Capital 'I' Guard (Tahap 198 Pilar 2)
+            // Absolute Capital 'I' Guard (Stage 198 Pillar 2)
             chars[k] = 'I';
         } else if (chars[k] == 'I' || chars[k] == '1')
             && k > 0
@@ -1095,7 +1095,7 @@ pub fn is_valid_social_url(url: &str) -> bool {
     true
 }
 
-/// Strict HTTP(S) URL guard (Tahap 195):
+/// Strict HTTP(S) URL guard (Stage 195):
 /// Rejects raw Base64 tokens (e.g. `MWFlcHlhNmh2bW42ZA==`), bare paths, or strings
 /// lacking a valid scheme, domain host with >=2-char ASCII TLD, and path segment.
 pub fn is_strict_https_social_url(url: &str) -> bool {
@@ -1536,7 +1536,7 @@ mod tests {
 
     #[test]
     fn test_tahap201_threads_dot_handle_workbydicky_dr4l_dvo4bl1_and_druqnl() {
-        // 1. iPhone 17 Pro 8 real cases (20261115_042236.mp4) incl. Tahap 201 targeted fixes
+        // 1. iPhone 17 Pro 8 real cases (20261115_042236.mp4) incl. Stage 201 targeted fixes
         for (raw, expected) in [
             ("https://www.instagram.com/reel/DRuQn1-S2Qf/", "https://www.instagram.com/reel/DRuQnl-S2Qf/"),
             ("https://www.instagram.com/reel/DRuQnl-S2Qf/", "https://www.instagram.com/reel/DRuQnl-S2Qf/"),
@@ -1676,7 +1676,7 @@ mod tests {
             ("w.instagram.com/p/DV6lVNVkmiU/", "https://www.instagram.com/p/DV6lVNVkmiU/"),
             ("v.instagram.com/reel/DVfHaP5P9nJ/?igsh=MTdhZXZrMnh2a3d3MA==", "https://www.instagram.com/reel/DVfHaP5P9nJ/?igsh=MTdhZXZrMnh2a3d3MA=="),
             ("| w.instagram.com/p/DVcCSdqEbr7/", "https://www.instagram.com/p/DVcCSdqEbr7/"),
-            // 3. Regression guards from Tahap 202 iPhone 17 Pro + iPhone 11 Pro Max
+            // 3. Regression guards from Stage 202 iPhone 17 Pro + iPhone 11 Pro Max
             ("https://www.instagram.com/p/DVf4uLAxgCV/", "https://www.instagram.com/p/DVf4uLAxgCV/"),
             ("https://www.instagram.com/p/DVk1NjpwiCj/", "https://www.instagram.com/p/DVk1NjpwiCj/"),
             ("https://www.instagram.com/p/DVhBA-kp79b/", "https://www.instagram.com/p/DVhBA-kp79b/"),

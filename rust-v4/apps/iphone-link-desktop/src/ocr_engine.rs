@@ -3,10 +3,10 @@
 //!
 //! 100% Pure Native Rust — ZERO PowerShell / ZERO Python subprocesses.
 //! Provides:
-//! - PILAR 1: Pixel-level AssistiveTouch Non-Destructive Masker, Dark Balloon
+//! - PILLAR 1: Pixel-level AssistiveTouch Non-Destructive Masker, Dark Balloon
 //!   `[ AutoFill | Paste ]` Masker, Yellow/Blue Selection Highlight Scanner (+4 handle weight),
 //!   Virtual Keyboard Clamper, Spellcheck Red-Dot Neutralizer, & Dual-Candidate Fusion
-//! - PILAR 2: In-Process WinRT COM (`combase.dll` `Windows.Media.Ocr.OcrEngine`) Probe,
+//! - PILLAR 2: In-Process WinRT COM (`combase.dll` `Windows.Media.Ocr.OcrEngine`) Probe,
 //!   15+ Optical Repairs, 4-Layer Anti-Contamination, CPython `difflib.SequenceMatcher`,
 //!   & Bidirectional Multi-Frame Stitcher (Golden Rules 1-3 + Smart Auto-Clear)
 //! - Native Win32 Bidirectional Clipboard FFI + Persistent Chunk State (`RECENT_LONG_OCR_CHUNKS`)
@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Long-Session Endurance Invariant 1 constants (Paritas Tahap 94).
+/// Long-Session Endurance Invariant 1 constants (Parity Stage 94).
 pub const MAX_VIEWPORT_HISTORY: usize = 4;
 pub const VIEWPORT_HISTORY_TTL_SECS: f64 = 45.0;
 pub const VIEWPORT_CAPTURE_COOLDOWN_MS: u64 = 2_500;
@@ -249,7 +249,7 @@ pub fn clear_copy_cache() {
 }
 
 // ============================================================================
-// PILAR 1: Native Rust Dual-Candidate Pre-Processor, Highlight & Maskers
+// PILLAR 1: Native Rust Dual-Candidate Pre-Processor, Highlight & Maskers
 // ============================================================================
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1038,7 +1038,7 @@ pub fn format_parsed_lines_to_text(
 }
 
 // ============================================================================
-// PILAR 2A: In-Process WinRT COM OCR & GDI+ PNG/JPEG Decoder (`combase.dll` + `gdiplus.dll`)
+// PILLAR 2A: In-Process WinRT COM OCR & GDI+ PNG/JPEG Decoder (`combase.dll` + `gdiplus.dll`)
 // ============================================================================
 
 #[cfg(windows)]
@@ -1249,7 +1249,7 @@ mod winrt_com {
         }
     }
 
-    /// Tahap 243 Pilar 2: Process-lifetime `GdiplusStartup` token (initialized ONCE, NEVER shut down).
+    /// Stage 243 Pillar 2: Process-lifetime `GdiplusStartup` token (initialized ONCE, NEVER shut down).
     static GDIPLUS_TOKEN: OnceLock<usize> = OnceLock::new();
     static GDIPLUS_API: OnceLock<Option<GdiplusApi>> = OnceLock::new();
     /// Process-lifetime `combase.dll` API table (loaded ONCE, NEVER `FreeLibrary`d during async WinRT OCR).
@@ -1835,7 +1835,7 @@ mod winrt_com {
             return Vec::new();
         }
         let owned = rgba[..width * height * 4].to_vec();
-        // Tahap 243 Pilar 2: Always run WinRT OCR inside a dedicated 8 MB stack MTA worker + catch_unwind
+        // Stage 243 Pillar 2: Always run WinRT OCR inside a dedicated 8 MB stack MTA worker + catch_unwind
         // so deep WinRT COM frames NEVER overflow an HTTP worker stack or force-close the process!
         std::thread::Builder::new()
             .name("iphone-ocr-worker".into())
@@ -2012,7 +2012,7 @@ pub fn difflib_ratio(a_str: &str, b_str: &str) -> f64 {
 }
 
 // ============================================================================
-// PILAR 2B: Character Classification, Filters & 15+ Optical Repairs
+// PILLAR 2B: Character Classification, Filters & 15+ Optical Repairs
 // ============================================================================
 
 fn normalize_line_for_match(text: &str) -> String {
@@ -2808,7 +2808,7 @@ pub fn clean_ocr_line(line: &str) -> String {
 
     t = strip_stray_word_underscores(&t);
 
-    // Tahap 193 Lollipop handle repairs
+    // Stage 193 Lollipop handle repairs
     t = replace_ascii_case_insensitive_word(&t, "enggalnih", "engga nih");
     t = replace_ascii_case_insensitive_word(&t, "engga1nih", "engga nih");
     t = replace_ascii_case_insensitive_word(&t, "enga1nih", "enga nih");
@@ -2940,7 +2940,7 @@ fn pick_cleaner_line(line1: &str, line2: &str) -> String {
     }
 }
 
-/// Broken Word Un-splitter (Tahap 29): rejoin trailing 1..=6 lowercase fragments onto previous line.
+/// Broken Word Un-splitter (Stage 29): rejoin trailing 1..=6 lowercase fragments onto previous line.
 pub fn unsplit_broken_lines(lines: &[String]) -> Vec<String> {
     if lines.is_empty() {
         return Vec::new();
@@ -2998,7 +2998,7 @@ pub fn unsplit_broken_lines(lines: &[String]) -> Vec<String> {
 }
 
 // ============================================================================
-// PILAR 2C: 4-Layer Anti-Contamination, Scoring, & Mention Completion
+// PILLAR 2C: 4-Layer Anti-Contamination, Scoring, & Mention Completion
 // ============================================================================
 
 pub fn is_generic_template_line(line: &str) -> bool {
@@ -4083,7 +4083,7 @@ pub fn ensure_paragraph_formatting(
     joined
 }
 
-/// Synchronize candidate casing with iPhone screen OCR casing when Caps Lock caused an all-caps/lower mismatch (Tahap 194).
+/// Synchronize candidate casing with iPhone screen OCR casing when Caps Lock caused an all-caps/lower mismatch (Stage 194).
 pub fn sync_candidate_case_to_ocr(ocr_text: &str, candidate_text: &str) -> String {
     if ocr_text.is_empty() || candidate_text.is_empty() {
         return candidate_text.to_string();
@@ -5196,7 +5196,7 @@ fn crop_band_rgba(
     Some((rgba[byte_start..byte_end].to_vec(), w, ch))
 }
 
-/// Tahap 244/245: Mini 2x bilinear upscale with configurable contrast factor (`1.0` = natural
+/// Stage 244/245: Mini 2x bilinear upscale with configurable contrast factor (`1.0` = natural
 /// for iOS 27.2 Liquid Glass; `1.35` = gentle contrast; `1.45` = crisp contrast) strictly for
 /// narrow Spotlight URL strips (`h <= 360 px` -> `<= 7.0 MB` RGBA).
 pub fn upscale_2x_bilinear_with_factor_rgba(
@@ -5468,7 +5468,7 @@ fn extract_spotlight_url_continuation(line: &str) -> Option<String> {
     }
 }
 
-/// Tahap 245 Pilar 1: Unwraps multi-line Spotlight URLs wrapped by iOS 27.2 (`iPhone 17 Pro`)
+/// Stage 245 Pillar 1: Unwraps multi-line Spotlight URLs wrapped by iOS 27.2 (`iPhone 17 Pro`)
 /// such as `https://www.instagram.com/p/\nDWUra9vEgZ1/?\nigsh=MTQyY213azh0eTR4OQ==\nAsk Siri`
 /// into complete single-line URLs while rejecting iOS UI labels and preserving original lines.
 pub fn unwrap_multiline_spotlight_urls(raw_ocr: &str) -> String {

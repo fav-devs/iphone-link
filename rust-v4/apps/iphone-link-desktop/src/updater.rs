@@ -369,7 +369,7 @@ impl Default for UpdateStateCache {
             download_url: String::new(),
             release_url: String::new(),
             release_notes: String::new(),
-            message: "iPhone Link sudah versi terbaru.".to_string(),
+            message: "iPhone Link is up to date.".to_string(),
             progress: 0,
             offline_fallback: false,
             last_checked_ms: 0,
@@ -402,7 +402,7 @@ impl UpdateStateCache {
         self.download_url.clear();
         self.release_url.clear();
         self.release_notes.clear();
-        self.message = "iPhone Link sudah versi terbaru.".to_string();
+        self.message = "iPhone Link is up to date.".to_string();
         self.progress = 0;
         self.offline_fallback = true;
         self.last_checked_ms = Self::now_ms();
@@ -446,7 +446,7 @@ impl UpdateStateCache {
             self.release_url = extract_json_string(body, "releaseUrl").unwrap_or_default();
             self.release_notes = extract_json_string(body, "releaseNotes").unwrap_or_default();
             self.message = extract_json_string(body, "message")
-                .unwrap_or_else(|| format!("Tersedia pembaruan: iPhone Link v{}", self.latest_version));
+                .unwrap_or_else(|| format!("Update available: iPhone Link v{}", self.latest_version));
         } else {
             self.latest_version = CURRENT_VERSION.to_string();
             self.update_available = false;
@@ -454,7 +454,7 @@ impl UpdateStateCache {
             self.download_url.clear();
             self.release_url.clear();
             self.release_notes.clear();
-            self.message = "iPhone Link sudah versi terbaru.".to_string();
+            self.message = "iPhone Link is up to date.".to_string();
         }
     }
 
@@ -905,7 +905,7 @@ pub fn parse_github_releases_json(raw_json: &str, channel: &str) -> Result<Updat
         release_url
     };
     out.release_notes = notes;
-    out.message = format!("Tersedia pembaruan: iPhone Link v{clean_ver}");
+    out.message = format!("Update available: iPhone Link v{clean_ver}");
     Ok(out)
 }
 

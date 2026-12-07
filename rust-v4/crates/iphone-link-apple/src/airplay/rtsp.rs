@@ -86,7 +86,7 @@ impl RtspReader {
     ) -> io::Result<Option<RtspRequest>> {
         let _ = stream.set_nonblocking(true);
 
-        // Tahap 256 Pilar 1 (1:1 zenlink-airplay/src/rtsp.rs:33-35):
+        // Stage 256 Pillar 1 (1:1 zenlink-airplay/src/rtsp.rs:33-35):
         // Strip stray leading blank lines (\r\n) between pipelined RTSP requests instead of closing!
         let header_end = loop {
             while self.buf.starts_with(b"\r\n") {
@@ -219,7 +219,7 @@ impl RtspResponse {
     }
 
     pub fn encode(&self, cseq: Option<&str>) -> Vec<u8> {
-        // Tahap 256 Pilar 1 (1:1 zenlink-airplay/src/rtsp.rs:66-73):
+        // Stage 256 Pillar 1 (1:1 zenlink-airplay/src/rtsp.rs:66-73):
         // Status line -> CSeq -> Server: AirTunes/220.68 -> extra headers -> Content-Length.
         let cseq_val = cseq.unwrap_or("0");
         let mut head = format!(

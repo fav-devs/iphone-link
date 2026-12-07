@@ -367,7 +367,7 @@ pub fn normalize_text_for_hid(text: &str) -> String {
         .replace('\r', "\n")
 }
 
-/// Generate Multi-Step Shift Latching sequence for a single character (Tahap 53):
+/// Generate Multi-Step Shift Latching sequence for a single character (Stage 53):
 /// - Shifted: `[0xE1] (14ms) -> [0xE1, key] (18ms) -> [0xE1] (8ms) -> [] (12ms)`
 /// - Unshifted: `[key] (20ms) -> [] (15ms)`
 pub fn generate_key_steps_for_char(ch: char) -> Option<Vec<KeyStep>> {
@@ -644,7 +644,7 @@ impl IndigoHidController {
     }
 
     /// Execute synchronous lock screen with 0.5s (500 ms) power hold.
-    /// Standar Emas Tahap 143 V2: exactly 2 button events, 0 keyboard events!
+    /// Gold Standard Stage 143 V2: exactly 2 button events, 0 keyboard events!
     pub fn execute_synchronous_lock(&mut self) -> (Duration, Vec<ButtonEvent>) {
         let (page, usage) = IndigoButton::PowerLock.usage();
         let start = Instant::now();
@@ -2329,7 +2329,7 @@ pub fn dispatch_physical_button_name(name: &str, state: &str) -> Result<bool, St
     }
 
     let (page, usage, hold_ms) = resolve_named_button(&n)
-        .ok_or_else(|| format!("Tombol HID tidak dikenal: {name}"))?;
+        .ok_or_else(|| format!("Unknown HID button: {name}"))?;
     let ev_down = ButtonEvent {
         page,
         usage,
@@ -2478,12 +2478,12 @@ pub fn dispatch_physical_swipe_direction(direction: &str) -> Result<bool, String
         }
         "notifications" | "notif" | "control" | "control-center" | "control_center" => {
             let steps = build_system_top_edge_swipe_steps(&dir, get_active_rotation_deg())
-                .ok_or_else(|| format!("Arah gestur tidak dikenal: {direction}"))?;
+                .ok_or_else(|| format!("Unknown gesture direction: {direction}"))?;
             let sent = dispatch_physical_touch_steps(&steps);
             crate::mirror::request_live_pli();
             Ok(sent)
         }
-        _ => Err(format!("Arah gestur tidak dikenal: {direction}")),
+        _ => Err(format!("Unknown gesture direction: {direction}")),
     }
 }
 
@@ -2931,7 +2931,7 @@ mod tests {
         assert!(check_and_build_idle_keep_awake_pulse(current_epoch_secs()).is_none());
 
         // Wake + Auto-Unlock PIN with Win32 DPAPI & Zero Leakage to Typed Buffer
-        record_typed_text("pesan rahasia aman\n");
+        record_typed_text("secret safe message\n");
         let b64 = store_encrypted_pin("123456").unwrap();
         assert!(!b64.contains("123456"));
         let pin = load_decrypted_pin().unwrap().unwrap();
@@ -2940,7 +2940,7 @@ mod tests {
         let wake = wake_and_unlock_iphone(&pin);
         assert!(wake.unlocked && wake.pin_steps.len() == 12);
         let buf = get_typed_lines_buffer();
-        assert_eq!(buf, vec!["pesan rahasia aman".to_string()]);
+        assert_eq!(buf, vec!["secret safe message".to_string()]);
         assert!(!buf.iter().any(|l| l.contains("123456")));
 
         // Idle keep-awake fires at >= 50s ONLY when stealth dim is active and unlocked & not dragging

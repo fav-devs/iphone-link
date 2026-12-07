@@ -1,4 +1,4 @@
-//! Tahap 262 — Native GPU Video Selftest (`--native-video-selftest`) and Opt-In
+//! Stage 262 — Native GPU Video Selftest (`--native-video-selftest`) and Opt-In
 //! Zero-WebView2 Live D3D11 Preview Window (`--native-video-preview [--transport usb|wifi|airplay]`).
 //!
 //! Runs 100% in a single OS process (`0` `msedgewebview2.exe`) using persistent `LiveD3d11Gpu`,

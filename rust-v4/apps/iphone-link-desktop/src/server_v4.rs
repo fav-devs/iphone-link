@@ -1,4 +1,4 @@
-//! In-Process Native Rust HTTP Server and Live Streaming Bridge (v4.0.0 - Tahap 156).
+//! In-Process Native Rust HTTP Server and Live Streaming Bridge (v4.0.0 - Stage 156).
 //!
 //! Provides:
 //! - Multi-directory static web & assets serving with query string (?v=...) stripping
@@ -83,7 +83,7 @@ pub const INPROCESS_ROUTE_COUNT: usize = 50;
 pub const APP_VERSION_V5: &str = "5.0.2";
 pub const APP_EDITION_V5: &str = "100% Pure Native Rust (Zero Python & Zero PowerShell)";
 
-// Compile-time Zero-I/O Embedded Web & Icon Assets (Tahap 232)
+// Compile-time Zero-I/O Embedded Web & Icon Assets (Stage 232)
 pub const EMBEDDED_INDEX_HTML: &str = include_str!("../../../../handset/web/index.html");
 pub const EMBEDDED_APP_JS: &str = include_str!("../../../../handset/web/app.js");
 pub const EMBEDDED_APP_CSS: &str = include_str!("../../../../handset/web/app.css");
@@ -139,7 +139,7 @@ pub const DEFAULT_PORT: u16 = 8765;
 // EMBEDDED FALLBACKS FOR TRUE ACRYLIC AND NATIVE BRIDGE
 // ============================================================================
 
-pub const V4_TRUE_ACRYLIC_CSS: &str = r#"/* iPhone Link v4.0 Spatial Liquid Glass (Tahap 175) */
+pub const V4_TRUE_ACRYLIC_CSS: &str = r#"/* iPhone Link v4.0 Spatial Liquid Glass (Stage 175) */
 :root,
 html,
 body,
@@ -168,7 +168,7 @@ body[data-theme="dark"],
   --spring-apple-snappy: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* 1. Variabel Global Light Mode: 100% Transparan pada Latar Utama & Frosted Pearl */
+/* 1. Light Mode global variables: 100% transparent main background & Frosted Pearl */
 html[data-theme="light"],
 body[data-theme="light"],
 .app[data-theme="light"],
@@ -229,7 +229,7 @@ body[data-theme="light"],
   text-rendering: geometricPrecision !important;
 }
 
-/* ELIMINASI TOTAL WIREFRAME BOXES PADA ELEMEN TEKS, BRAND, PLACEHOLDER, & BARIS SLIDER */
+/* FULLY ELIMINATE WIREFRAME BOXES ON TEXT, BRAND, PLACEHOLDER, & SLIDER ROW ELEMENTS */
 html body .brand,
 html body .app-title-area,
 html body .brand-title,
@@ -268,7 +268,7 @@ html body .row:not(.card):not(.seg) {
   -webkit-backdrop-filter: none !important;
 }
 
-/* TIER 1: LAUNCHPAD / STAGE KIRI (Paling Bening + Ambient Hero Glow Halus) */
+/* TIER 1: LEFT LAUNCHPAD / STAGE (Clearest + Soft Ambient Hero Glow) */
 html[data-theme="dark"] body .app,
 html body .app,
 html body .app:not(.is-fullsize) {
@@ -310,7 +310,7 @@ body[data-theme="light"] .app,
   position: relative !important;
 }
 
-/* Ambient Hero Glow di Tengah Launchpad Saat Belum Mirroring */
+/* Ambient Hero Glow in the center of the Launchpad before mirroring */
 html body .app:not(.is-streaming) .display-col {
   background: radial-gradient(circle at 50% 42%, rgba(10, 132, 255, 0.14) 0%, rgba(56, 189, 248, 0.04) 40%, transparent 72%) !important;
 }
@@ -318,7 +318,7 @@ html[data-theme="light"] body .app:not(.is-streaming) .display-col {
   background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.36) 0%, rgba(186, 230, 253, 0.16) 42%, transparent 74%) !important;
 }
 
-/* Seluruh Wrapper Dalam di Dark & Light Mode WAJIB 100% Transparan */
+/* All inner wrappers in Dark & Light Mode MUST be 100% transparent */
 html body .main-body,
 html body .display-col,
 html body .app:not(.is-landscape) .display-col,
@@ -355,7 +355,7 @@ html[data-theme="light"] body .app:not(.is-streaming) #phone-screen {
   box-shadow: none !important;
 }
 
-/* Tahap 181: Biarkan latar #phone-screen transparan agar pembulatan sub-piksel HiDPI tidak pernah menyisakan garis #000000 */
+/* Stage 181: Keep #phone-screen background transparent so HiDPI sub-pixel rounding never leaves a #000000 line */
 html body #app-root.app.is-mirroring #phone-screen,
 html body #app-root.app.is-streaming #phone-screen,
 html body .app.is-streaming #phone-screen {
@@ -393,7 +393,7 @@ body::-webkit-scrollbar {
   -webkit-user-select: none !important;
 }
 
-/* TIER 2: TOP BAR, QUICK NAV, & SIDE DRAWER KANAN (Elevasi Kaca Tegas & Berkarakter) */
+/* TIER 2: TOP BAR, QUICK NAV, & RIGHT SIDE DRAWER (Crisp, Distinct Glass Elevation) */
 html body .app-bar,
 html[data-theme="dark"] body .app-bar {
   border-radius: 0px !important;
@@ -562,7 +562,7 @@ html[data-theme="light"] body .card-details {
   -webkit-backdrop-filter: none !important;
 }
 
-/* PILAR 3: Track & Tombol Segmented Controls (Concentric 12px / 9px) */
+/* PILLAR 3: Segmented Control Track & Buttons (Concentric 12px / 9px) */
 html body .seg,
 html body .segmented,
 html body .seg-group,
@@ -609,7 +609,7 @@ html[data-theme="light"] body div.seg {
   box-sizing: border-box !important;
 }
 
-/* Seluruh Tombol di Dalam Segmented Control: Concentric Inner Radius 9px (12px - 3px = 9px) */
+/* All buttons inside Segmented Control: Concentric Inner Radius 9px (12px - 3px = 9px) */
 html body .seg > button,
 html body .seg button,
 html body .segmented button,
@@ -649,7 +649,7 @@ html[data-theme="light"] body .seg button[id] {
   color: #1e293b !important;
 }
 
-/* Tombol ACTIVE di Dalam Segmented Control: Presisi 9px Concentric Crystal-Blue Pill */
+/* ACTIVE button inside Segmented Control: Precise 9px Concentric Crystal-Blue Pill */
 html body .seg > button.active,
 html body .seg > button.is-active,
 html body .seg button.active,
@@ -722,7 +722,7 @@ html[data-theme="light"] body .seg button[id][aria-pressed="true"] {
     0 2px 6px rgba(0, 102, 204, 0.32) !important;
 }
 
-/* Badge Kecil ID / EN / Icon di Dalam Tombol Segmented: Bebas Kotak Biru Tua Belang! */
+/* Small ID / EN / Icon badge inside Segmented buttons: no dark-blue box artifacts */
 html body .seg button span,
 html body .seg button .badge,
 html body .seg button .lang-badge,
@@ -786,7 +786,7 @@ html[data-theme="light"] body .segmented button[aria-checked="true"] span {
   color: #ffffff !important;
 }
 
-/* Tombol Aksi Biasa (Non-Segmented & Non-Primary) di Dark & Light Mode */
+/* Regular action buttons (Non-Segmented & Non-Primary) in Dark & Light Mode */
 html body .bar-btn,
 html body .icon-btn,
 html body .nav-btn,
@@ -806,7 +806,7 @@ html[data-theme="light"] body .card button:not(.primary):not(.active):not(.is-ac
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
 }
 
-/* Tahap 182: Software Update Card & #update-channel-group Concentric Crystal-Blue Toggle (Light & Dark Mode) */
+/* Stage 182: Software Update Card & #update-channel-group Concentric Crystal-Blue Toggle (Light & Dark Mode) */
 html body #update-channel-group,
 html body #card-updater #update-channel-group,
 html[data-theme="dark"] body #update-channel-group,
@@ -939,7 +939,7 @@ html body #launchpad-error[hidden] {
   display: none !important;
 }
 
-/* Input & Select di Light Mode */
+/* Input & Select in Light Mode */
 html[data-theme="light"] body input[type="text"],
 html[data-theme="light"] body input[type="password"],
 html[data-theme="light"] body input[type="number"],
@@ -950,7 +950,7 @@ html[data-theme="light"] body select {
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06) !important;
 }
 
-/* Keterbacaan Teks Tajam di Atas Kaca Bening Light Mode */
+/* Sharp text legibility on clear Light Mode glass */
 html[data-theme="light"] body,
 html[data-theme="light"] body h1,
 html[data-theme="light"] body h2,
@@ -974,7 +974,7 @@ html[data-theme="light"] body .section-label {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55) !important;
 }
 
-/* Sembunyikan tombol Restart & Stop saat belum mirroring (Ready / Stop) */
+/* Hide Restart & Stop buttons before mirroring starts (Ready / Stop) */
 .app:not(.is-streaming) #restart-screen,
 .app:not(.is-streaming) #stop-screen,
 #restart-screen[hidden],
@@ -984,7 +984,7 @@ html[data-theme="light"] body .section-label {
   opacity: 0 !important;
   pointer-events: none !important;
 }
-/* Saat streaming berjalan, tombol Restart tampil sebagai ikon ringkas tanpa teks "Restart" */
+/* While streaming, the Restart button shows as a compact icon without the "Restart" text */
 #restart-screen .btn-label {
   display: none !important;
 }
@@ -1068,7 +1068,7 @@ html body #app-root.app:not(.is-stopping-dissolve):has(#screen-empty:not([hidden
   background-color: transparent !important;
 }
 
-/* Tahap 179: Zero-Flicker Top Bar Lock (38px 1-Row Invariant) & Zero-Transition Drawer Layout */
+/* Stage 179: Zero-Flicker Top Bar Lock (38px 1-Row Invariant) & Zero-Transition Drawer Layout */
 html body #app-root .app-bar,
 html body .app-bar {
   height: 38px !important;
@@ -1114,7 +1114,7 @@ html body .control-pane {
   animation: none !important;
 }
 
-/* Tahap 242 Pilar 3: Zero gray/white blank flash during WebView2 iframe init & seamless reconnect */
+/* Stage 242 Pillar 3: Zero gray/white blank flash during WebView2 iframe init & seamless reconnect */
 html body #phone-screen,
 html body iframe#screen-view {
   background: #05070c !important;
@@ -1143,7 +1143,7 @@ html body iframe#screen-view {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
-/* Tahap 243 Pilar 4: Visible spin animation on Launchpad & Drawer refresh buttons */
+/* Stage 243 Pillar 4: Visible spin animation on Launchpad & Drawer refresh buttons */
 @keyframes v4Spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -1228,7 +1228,7 @@ html body #app-root .side-drawer .drawer-content {
   box-sizing: border-box !important;
 }
 
-/* Anti-Stretch Glitch Lock saat Menutup Drawer (Portrait iPhone / iPad & Landscape Non-Fullsize) */
+/* Anti-Stretch Glitch Lock when closing the Drawer (Portrait iPhone / iPad & Landscape Non-Fullsize) */
 html body #app-root.app .display-col,
 html body #app-root.app .workspace,
 html body #app-root.app .stage,
@@ -1274,7 +1274,7 @@ html body .app:not(.is-landscape):not(.is-fullsize):not(.drawer-open) #phone-scr
   flex: 1 1 auto !important;
 }
 
-/* Tahap 180: Pure Real-Time Transparent Launchpad Full Screen across Auto, iPhone, & iPad (Zero #000000 Box) */
+/* Stage 180: Pure Real-Time Transparent Launchpad Full Screen across Auto, iPhone, & iPad (Zero #000000 Box) */
 html body #app-root.app:not(.is-mirroring):not(.is-streaming) .display-col,
 html body #app-root.app:not(.is-mirroring):not(.is-streaming) .workspace,
 html body #app-root.app:not(.is-mirroring):not(.is-streaming) .stage,
@@ -1321,7 +1321,7 @@ html[data-theme="light"] body #app-root.app.is-fullsize #screen-empty {
   box-shadow: none !important;
 }
 
-/* Tahap 181 Langkah 2: Rasio Full Screen Portrait Mirroring (--v4-clean-aspect) + Sub-Pixel Transparent #phone-screen */
+/* Stage 181 Step 2: Full Screen Portrait Mirroring ratio (--v4-clean-aspect) + Sub-Pixel Transparent #phone-screen */
 html body #app-root.app.is-fullsize.is-mirroring:not(.is-landscape):not(.is-ipad) #phone-screen,
 html body #app-root.app.is-fullsize.is-streaming:not(.is-landscape):not(.is-ipad):not(:has(#screen-empty:not([hidden]))) #phone-screen {
   height: calc(100vh - 84px) !important;
@@ -1351,7 +1351,7 @@ html body #app-root.app.is-mirroring #phone-screen > iframe#screen-view {
   background-color: transparent !important;
 }
 
-/* Tahap 181 Langkah 3: Sync Full Screen + Drawer Open Layout (0 frame menempel di kiri saat masuk Full Screen) */
+/* Stage 181 Step 3: Sync Full Screen + Drawer Open Layout (no frame stuck to the left when entering Full Screen) */
 html body #app-root.app.is-fullsize.drawer-open .main-body {
   display: flex !important;
   flex-direction: row !important;
@@ -1382,7 +1382,7 @@ html body #app-root.app.is-fullsize.drawer-open #control-pane {
   margin-right: 0 !important;
 }
 
-/* TAHAP 192: 3D TACTILE LIQUID GLASS LAUNCHPAD CAPSULES & CONNECTION SWITCHER */
+/* STAGE 192: 3D TACTILE LIQUID GLASS LAUNCHPAD CAPSULES & CONNECTION SWITCHER */
 html body .launchpad-device-card,
 html body #launchpad-device-card,
 html[data-theme="dark"] body .launchpad-device-card,
@@ -1633,7 +1633,7 @@ html body .launchpad-start-btn:hover {
   transform: translateY(-1px) !important;
 }
 
-/* Tahap 195: Apple-Grade Fluid Motion & Spring Physics UI (100% GPU Compositor) */
+/* Stage 195: Apple-Grade Fluid Motion & Spring Physics UI (100% GPU Compositor) */
 @keyframes appleLaunchpadReveal {
   0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.98); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
@@ -1717,7 +1717,7 @@ html body .app.is-mirroring-active #phone-screen {
   transition: transform 360ms var(--spring-apple-sheet), opacity 280ms var(--spring-apple-fluid), box-shadow 360ms var(--spring-apple-fluid);
 }
 
-/* Tahap 206: True Cross-Dissolve Stop Mirroring (0ms black flash) + Restorasi Full Screen Vertikal */
+/* Stage 206: True Cross-Dissolve Stop Mirroring (0ms black flash) + Vertical Full Screen restore */
 @keyframes sequoiaScreenViewFadeOut {
   0% {
     opacity: 1;
@@ -1756,7 +1756,7 @@ html body .app.is-stopping-dissolve #screen-empty {
   background-color: transparent !important;
 }
 
-/* Tahap 207 / 208 / 209: Transparent #phone-screen pra-frame-1 + Full Screen Stop Dissolve + Unified Sequoia Full Screen Flush 0px Corners */
+/* Stage 207 / 208 / 209: Transparent #phone-screen pre-frame-1 + Full Screen Stop Dissolve + Unified Sequoia Full Screen Flush 0px Corners */
 html body #app-root.app.is-fullsize:not(.has-first-frame) #phone-screen,
 html body #app-root.app.is-fullsize.is-stopping-dissolve #phone-screen,
 html body .app.is-fullsize.is-stopping-dissolve #phone-screen {
@@ -1829,7 +1829,7 @@ html body .app.is-fullsize:not(.is-landscape):not(.is-ipad) #sequoia-connect-ove
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Tahap 222: High-Contrast Light & Dark Mode Override for iOS 27 Shortcut Card & Side Drawer */
+/* Stage 222: High-Contrast Light & Dark Mode Override for iOS 27 Shortcut Card & Side Drawer */
 html body #shortcut-url-box,
 html body .shortcut-url-card {
   background: rgba(14, 116, 144, 0.14) !important;
@@ -2025,7 +2025,7 @@ html[data-theme="light"] body #status-note.warn {
   color: #b45309 !important;
 }
 
-/* Tahap 235 (Paritas Tahap 91 & 94): GPU Layer Containment, Single-Pass Acrylic Drawer, & Compact Quick Nav */
+/* Stage 235 (Parity with Stage 91 & 94): GPU Layer Containment, Single-Pass Acrylic Drawer, & Compact Quick Nav */
 .display-col,
 #phone-screen {
   contain: layout style paint;
@@ -2060,7 +2060,7 @@ html[data-theme="light"] body #status-note.warn {
   text-overflow: clip !important;
 }
 
-/* Tahap 247: Smart Multi-iPhone Launchpad Device Picker (WinUI 3 Liquid Glass, Dark & Light Mode) */
+/* Stage 247: Smart Multi-iPhone Launchpad Device Picker (WinUI 3 Liquid Glass, Dark & Light Mode) */
 .launchpad-idle-view.has-multi-devices {
   gap: 8px !important;
 }
@@ -2294,7 +2294,7 @@ html[data-theme="light"] .launchpad-switch-wifi-btn:hover {
   background: rgba(2, 132, 199, 0.22) !important;
 }
 
-/* Tahap 248 Pilar 3: Anti-Blank-Putih Light Mode pre-first-frame lock.
+/* Stage 248 Pillar 3: Anti-White-Blank Light Mode pre-first-frame lock.
  * Specificity (0,2,3,3) beats (0,2,2,3) transparent streaming override until frame 1 renders. */
 html body #app-root.app.is-streaming:not(.has-first-frame) #phone-screen,
 html body #app-root.app.is-streaming:not(.has-first-frame) iframe#screen-view {
@@ -2302,7 +2302,7 @@ html body #app-root.app.is-streaming:not(.has-first-frame) iframe#screen-view {
   background-color: #090d16 !important;
 }
 
-/* Tahap 255 Pilar 2: Honest bilingual stream-mode description inside Settings Drawer (0-diff app.css) */
+/* Stage 255 Pillar 2: Honest stream-mode description inside Settings Drawer (0-diff app.css) */
 #stream-mode-desc {
   margin-top: 6px;
   font-size: 11px;
@@ -2314,7 +2314,7 @@ html[data-theme="light"] #stream-mode-desc {
 }
 "#;
 
-pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pywebview.api (Tahap 184 / v5.0.0) */
+pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pywebview.api (Stage 184 / v5.0.0) */
 (function() {
     console.log("[iPhone Link v5.0 Native Rust] Bridge initialized");
 
@@ -2326,7 +2326,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         if (!initData || typeof initData !== 'object') return;
         try {
             window.__v4BootSettings = Object.assign({}, window.__v4BootSettings || {}, initData);
-            var lang = (initData.language === 'en') ? 'en' : 'id';
+            var lang = 'en';
             window.__v4CurrentLang = lang;
             localStorage.setItem('iphone_link_lang', lang);
             localStorage.setItem('iphone_link_language', lang);
@@ -2374,7 +2374,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             } else if (!initData.hasUserSettingsFile) {
                 localStorage.removeItem('handset-transport');
             }
-            // Tahap 255 Pilar 1: Fresh install (!hasUserSettingsFile) MUST purge any stale streamMode
+            // Stage 255 Pillar 1: Fresh install (!hasUserSettingsFile) MUST purge any stale streamMode
             // keys left in the persistent WebView2 profile so Click #1 never hijacks Auto -> AirPlay!
             if (!initData.hasUserSettingsFile) {
                 localStorage.removeItem('iphone_link_stream_mode');
@@ -2541,7 +2541,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
 
             var resolvedBtn = null;
             if (group.id === 'language-toggle-group') {
-                var authLang = window.__v4CurrentLang || document.documentElement.getAttribute('data-lang') || localStorage.getItem('iphone_link_language') || localStorage.getItem('iphone_link_lang') || 'id';
+                var authLang = window.__v4CurrentLang || document.documentElement.getAttribute('data-lang') || localStorage.getItem('iphone_link_language') || localStorage.getItem('iphone_link_lang') || 'en';
                 resolvedBtn = buttons.find(function(b) { return b.getAttribute('data-lang') === authLang; });
             } else if (group.querySelector('[data-theme-choice]')) {
                 var th = localStorage.getItem('pane-theme') || bs.theme;
@@ -2851,17 +2851,14 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
 
     window.__v4ShowMainHevcBanner = function(codec) {
         var existing = document.getElementById('v4-hevc-install-banner');
-        var isId = (window.__v4CurrentLang || 'id') === 'id';
         if (!existing) {
             existing = document.createElement('div');
             existing.id = 'v4-hevc-install-banner';
             existing.style.cssText = 'position:fixed;left:16px;right:16px;bottom:58px;z-index:99999;padding:12px 14px;border-radius:14px;background:rgba(15,23,42,0.88);backdrop-filter:blur(16px);border:1px solid rgba(56,189,248,0.45);color:#f8fafc;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 28px rgba(0,0,0,0.42);font-size:12px;';
             document.body.appendChild(existing);
         }
-        var msg = isId
-            ? 'Windows Anda belum memiliki Microsoft HEVC Video Extensions untuk mendekode video iPhone.'
-            : 'Your Windows PC is missing Microsoft HEVC Video Extensions to decode the iPhone video stream.';
-        var btnLabel = isId ? 'Pasang Codec Video HEVC (1-Klik)' : 'Install HEVC Video Codec (1-Click)';
+        var msg = 'Your Windows PC is missing Microsoft HEVC Video Extensions to decode the iPhone video stream.';
+        var btnLabel = 'Install HEVC Video Codec (1-Click)';
         existing.innerHTML = '';
         var p = document.createElement('div');
         p.textContent = msg + (codec ? ' (' + codec + ')' : '');
@@ -2875,14 +2872,14 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         btn.style.cssText = 'flex:1;padding:7px 12px;border-radius:9px;border:none;background:#0A84FF;color:#ffffff;font-weight:600;cursor:pointer;font-size:12px;';
         btn.onclick = function() {
             btn.disabled = true;
-            btn.textContent = isId ? 'Memasang HEVC Codec...' : 'Installing HEVC Codec...';
+            btn.textContent = 'Installing HEVC Codec...';
             fetch('/api/system/install_hevc', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: '{}'
             }).then(function(r) { return r.json(); }).then(function(res) {
                 if (res && res.installed) {
-                    btn.textContent = isId ? 'Terpasang! Memuat ulang stream...' : 'Installed! Reloading stream...';
+                    btn.textContent = 'Installed! Reloading stream...';
                     setTimeout(function() {
                         try { existing.remove(); } catch (_) {}
                         var mf = document.getElementById('screen-view');
@@ -2896,16 +2893,10 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                         body: JSON.stringify({ target: target })
                     }).catch(function() {});
                     btn.disabled = false;
-                    btn.textContent = isId
-                        ? 'Muat Ulang Stream (Setelah Pasang)'
-                        : 'Reload Stream (After Install)';
+                    btn.textContent = 'Reload Stream (After Install)';
                     p.textContent = (res && res.mediaFeaturePackMissing)
-                        ? (isId
-                            ? 'Pengaturan Optional Features dibuka. Pasang Media Feature Pack lalu restart PC.'
-                            : 'Windows Optional Features opened. Install Media Feature Pack then restart PC.')
-                        : (isId
-                            ? 'Microsoft Store dibuka (HEVC OEM Gratis). Setelah terpasang, klik tombol di bawah untuk muat ulang stream.'
-                            : 'Microsoft Store opened (Free OEM HEVC). Once installed, click below to reload the stream.');
+                        ? ('Windows Optional Features opened. Install Media Feature Pack then restart PC.')
+                        : ('Microsoft Store opened (Free OEM HEVC). Once installed, click below to reload the stream.');
                     btn.onclick = function() {
                         try { existing.remove(); } catch (_) {}
                         var mf2 = document.getElementById('screen-view');
@@ -3727,7 +3718,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             if (deviceAspect > 0.35 && deviceAspect < 0.72) {
                 var idealW = 346;
                 if (deviceAspect >= 0.440 && deviceAspect <= 0.475) {
-                    // Tahap 182: Super Retina iPhone portrait stream (1178x2598, 1202x2598, 1290x2796)
+                    // Stage 182: Super Retina iPhone portrait stream (1178x2598, 1202x2598, 1290x2796)
                     // stays locked at 346px boot width so 0px 346->340 calibration resize jump occurs.
                     idealW = 346;
                 } else {
@@ -4015,8 +4006,6 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
     function ensureUpdaterCardExistsInDom() {
         try {
             var card = document.getElementById('card-updater');
-            var langNow = (window.__v4CurrentLang === 'en' || document.documentElement.getAttribute('data-lang') === 'en') ? 'en' : 'id';
-            var isEn = (langNow === 'en');
             if (!card) {
                 var drawerBody = document.querySelector('#control-pane .drawer-content')
                     || document.querySelector('#control-pane .drawer-scroll')
@@ -4036,7 +4025,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                     '    <div class="update-icon-badge" aria-hidden="true">',
                     '      <svg class="fluent-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>',
                     '    </div>',
-                    '    <span class="update-card-title" data-i18n="updater.title">' + (isEn ? 'SOFTWARE UPDATE' : 'PEMBARUAN PERANGKAT LUNAK') + '</span>',
+                    '    <span class="update-card-title" data-i18n="updater.title">' + ('SOFTWARE UPDATE') + '</span>',
                     '  </div>',
                     '  <div class="update-header-actions">',
                     '    <button type="button" class="update-icon-btn" id="btn-update-info" title="Update info" aria-label="Update info" aria-expanded="false">',
@@ -4053,19 +4042,19 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                     '<div class="update-card-body" id="update-card-body">',
                     '  <div class="update-version-label" id="update-current-version">iPhone Link v5.0.2</div>',
                     '  <div class="update-row">',
-                    '    <span class="update-row-label" data-i18n="updater.auto_check">' + (isEn ? 'Check automatically on startup' : 'Cek pembaruan otomatis saat dibuka') + '</span>',
+                    '    <span class="update-row-label" data-i18n="updater.auto_check">' + ('Check automatically on startup') + '</span>',
                     '    <button type="button" class="toggle-switch is-active" id="toggle-auto-update-check" role="switch" aria-checked="true" aria-label="Auto check updates"><span class="toggle-switch-thumb"></span></button>',
                     '  </div>',
                     '  <div class="update-row">',
-                    '    <span class="update-row-label" data-i18n="updater.channel">' + (isEn ? 'Channel' : 'Saluran Pembaruan') + '</span>',
+                    '    <span class="update-row-label" data-i18n="updater.channel">' + ('Channel') + '</span>',
                     '    <div class="segmented segmented-channel" id="update-channel-group" role="radiogroup" aria-label="Update Channel">',
-                    '      <button type="button" class="seg is-active" id="btn-channel-stable" data-channel="stable" role="radio" aria-checked="true"><span class="btn-label" data-i18n="updater.stable">' + (isEn ? 'Stable' : 'Stabil') + '</span></button>',
+                    '      <button type="button" class="seg is-active" id="btn-channel-stable" data-channel="stable" role="radio" aria-checked="true"><span class="btn-label" data-i18n="updater.stable">' + ('Stable') + '</span></button>',
                     '      <button type="button" class="seg" id="btn-channel-beta" data-channel="beta" role="radio" aria-checked="false"><span class="btn-label" data-i18n="updater.beta">Beta</span></button>',
                     '    </div>',
                     '  </div>',
-                    '  <div class="update-status-row"><p class="update-status-text" id="update-status-text" data-i18n="updater.status_up_to_date">' + (isEn ? 'iPhone Link is up to date.' : 'iPhone Link sudah versi terbaru.') + '</p></div>',
+                    '  <div class="update-status-row"><p class="update-status-text" id="update-status-text" data-i18n="updater.status_up_to_date">' + ('iPhone Link is up to date.') + '</p></div>',
                     '  <div class="update-progress-wrap" id="update-progress-wrap" hidden><div class="update-progress-bar"><div class="update-progress-fill" id="update-progress-fill" style="width: 0%;"></div></div><div class="update-progress-label" id="update-progress-label">0%</div></div>',
-                    '  <div class="update-action-row"><button type="button" class="ctl ctl-accent update-action-btn" id="btn-check-update"><span class="btn-label" data-i18n="updater.check_btn">' + (isEn ? 'Check for updates' : 'Periksa Pembaruan') + '</span></button></div>',
+                    '  <div class="update-action-row"><button type="button" class="ctl ctl-accent update-action-btn" id="btn-check-update"><span class="btn-label" data-i18n="updater.check_btn">' + ('Check for updates') + '</span></button></div>',
                     '</div>'
                 ].join('');
 
@@ -4129,8 +4118,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                 if (bChk) {
                     bChk.addEventListener('click', function() {
                         var stEl = document.getElementById('update-status-text');
-                        var curEn = (window.__v4CurrentLang === 'en');
-                        if (stEl) stEl.textContent = curEn ? 'Checking for updates...' : 'Memeriksa pembaruan...';
+                        if (stEl) stEl.textContent = 'Checking for updates...';
                         var ch = (bBe && bBe.classList.contains('is-active')) ? 'beta' : 'stable';
                         postApi('/api/update/check', { channel: ch });
                     });
@@ -4147,30 +4135,29 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         window.__v4TranslatingDom = true;
         try {
             ensureUpdaterCardExistsInDom();
-            var isEn = (lang === 'en');
             var drawerTitle = document.querySelector('.drawer-title');
             if (drawerTitle) {
-                var nextTitle = isEn ? 'Settings & Controls' : 'Pengaturan & Kontrol';
+                var nextTitle = 'Settings & Controls';
                 if (drawerTitle.textContent !== nextTitle) drawerTitle.textContent = nextTitle;
             }
             var updTitle = document.querySelector('#card-updater .update-card-title');
             if (updTitle) {
-                var nextUpdTitle = isEn ? 'SOFTWARE UPDATE' : 'PEMBARUAN PERANGKAT LUNAK';
+                var nextUpdTitle = 'SOFTWARE UPDATE';
                 if (updTitle.textContent.trim() !== nextUpdTitle) updTitle.textContent = nextUpdTitle;
             }
             var updAutoLbl = document.querySelector('#card-updater [data-i18n="updater.auto_check"]');
             if (updAutoLbl) {
-                var nextAutoLbl = isEn ? 'Check automatically on startup' : 'Cek pembaruan otomatis saat dibuka';
+                var nextAutoLbl = 'Check automatically on startup';
                 if (updAutoLbl.textContent.trim() !== nextAutoLbl) updAutoLbl.textContent = nextAutoLbl;
             }
             var updChLbl = document.querySelector('#card-updater [data-i18n="updater.channel"]');
             if (updChLbl) {
-                var nextChLbl = isEn ? 'Channel' : 'Saluran Pembaruan';
+                var nextChLbl = 'Channel';
                 if (updChLbl.textContent.trim() !== nextChLbl) updChLbl.textContent = nextChLbl;
             }
             var updStLbl = document.querySelector('#btn-channel-stable .btn-label') || document.getElementById('btn-channel-stable');
             if (updStLbl) {
-                var nextStLbl = isEn ? 'Stable' : 'Stabil';
+                var nextStLbl = 'Stable';
                 if (updStLbl.textContent.trim() !== nextStLbl) updStLbl.textContent = nextStLbl;
             }
             var updBeLbl = document.querySelector('#btn-channel-beta .btn-label') || document.getElementById('btn-channel-beta');
@@ -4179,31 +4166,29 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             }
             var updInfoP = document.querySelector('#update-info-box p');
             if (updInfoP) {
-                var nextInfoP = isEn
-                    ? 'Checks for new GitHub releases, downloads the installer, verifies SHA-256 integrity, and updates smoothly while keeping your settings.'
-                    : 'Memeriksa rilis baru di GitHub, mengunduh berkas instalasi, memverifikasi integritas SHA-256, dan memperbarui aplikasi tanpa menghapus pengaturan Anda.';
+                var nextInfoP = 'Checks for new GitHub releases, downloads the installer, verifies SHA-256 integrity, and updates smoothly while keeping your settings.';
                 if (updInfoP.textContent.trim() !== nextInfoP) updInfoP.textContent = nextInfoP;
             }
             var updStatusEl = document.getElementById('update-status-text');
             if (updStatusEl) {
                 var curUpdStatus = updStatusEl.textContent.trim();
-                if (!curUpdStatus || curUpdStatus === 'iPhone Link is up to date.' || curUpdStatus === 'iPhone Link sudah versi terbaru.') {
-                    var targetUpdStatus = isEn ? 'iPhone Link is up to date.' : 'iPhone Link sudah versi terbaru.';
+                if (!curUpdStatus || curUpdStatus === 'iPhone Link is up to date.') {
+                    var targetUpdStatus = 'iPhone Link is up to date.';
                     if (curUpdStatus !== targetUpdStatus) updStatusEl.textContent = targetUpdStatus;
                 }
             }
             var updBtnEl = document.getElementById('btn-check-update');
             if (updBtnEl && !updBtnEl.disabled && !updBtnEl.classList.contains('has-update')) {
                 var updBtnLbl = updBtnEl.querySelector('.btn-label') || updBtnEl;
-                var nextBtnLbl = isEn ? 'Check for updates' : 'Periksa Pembaruan';
+                var nextBtnLbl = 'Check for updates';
                 if (updBtnLbl.textContent.trim() !== nextBtnLbl) updBtnLbl.textContent = nextBtnLbl;
             }
             var showScreen = document.getElementById('show-screen');
             if (showScreen) {
                 var showTxt = (showScreen.textContent || '').trim();
                 var lblSpan = showScreen.querySelector('.btn-label');
-                if (!showTxt || showTxt === 'Start mirroring' || showTxt === 'Mulai mirroring') {
-                    var targetShow = isEn ? 'Start mirroring' : 'Mulai mirroring';
+                if (!showTxt || showTxt === 'Start mirroring') {
+                    var targetShow = 'Start mirroring';
                     if (lblSpan) {
                         if (lblSpan.textContent.trim() !== targetShow) lblSpan.textContent = targetShow;
                     } else {
@@ -4214,26 +4199,22 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             var lpStartLbl = document.querySelector('#launchpad-start-btn .btn-label');
             if (lpStartLbl) {
                 var lpTxt = lpStartLbl.textContent.trim();
-                if (!lpTxt || lpTxt === 'Start mirroring' || lpTxt === 'Mulai mirroring') {
-                    lpStartLbl.textContent = isEn ? 'Start mirroring' : 'Mulai mirroring';
+                if (!lpTxt || lpTxt === 'Start mirroring') {
+                    lpStartLbl.textContent = 'Start mirroring';
                 }
             }
             var audioPcLbl = document.querySelector('#btn-audio-out-pc .btn-label');
-            if (audioPcLbl) audioPcLbl.textContent = isEn ? 'On this PC (USB)' : 'Di PC ini (USB)';
+            if (audioPcLbl) audioPcLbl.textContent = 'On this PC (USB)';
             var audioDevLbl = document.querySelector('#btn-audio-out-device .btn-label');
-            if (audioDevLbl) audioDevLbl.textContent = isEn ? 'Device only' : 'Hanya perangkat';
+            if (audioDevLbl) audioDevLbl.textContent = 'Device only';
 
             var audioBadgeLbl = document.querySelector('#audio-status-badge .btn-label');
             if (audioBadgeLbl) {
                 var activeAudioDev = (window.__v4ActiveAudioDevice || '').trim();
                 if (activeAudioDev) {
-                    audioBadgeLbl.textContent = isEn
-                        ? ('A2DP Connected: ' + activeAudioDev + ' (48 kHz WASAPI)')
-                        : ('A2DP Terhubung: ' + activeAudioDev + ' (48 kHz WASAPI)');
+                    audioBadgeLbl.textContent = ('A2DP Connected: ' + activeAudioDev + ' (48 kHz WASAPI)');
                 } else {
-                    audioBadgeLbl.textContent = isEn
-                        ? 'PC Audio Bridge (48 kHz WASAPI \u00B7 ~40 ms)'
-                        : 'Audio PC Bridge (48 kHz WASAPI \u00B7 ~40 ms)';
+                    audioBadgeLbl.textContent = 'PC Audio Bridge (48 kHz WASAPI \u00B7 ~40 ms)';
                 }
             }
 
@@ -4242,9 +4223,9 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                 var activeBufBtn = document.querySelector('#segmented-audio-buffer .seg.is-active, #segmented-audio-buffer .seg.active');
                 var bufVal = activeBufBtn ? activeBufBtn.getAttribute('data-audio-buffer') : 'normal';
                 if (bufVal === 'low') {
-                    bufHint.textContent = isEn ? 'Low \u00B7 ~20 ms' : 'Rendah \u00B7 ~20 ms';
+                    bufHint.textContent = 'Low \u00B7 ~20 ms';
                 } else if (bufVal === 'high') {
-                    bufHint.textContent = isEn ? 'High \u00B7 ~80 ms' : 'Tinggi \u00B7 ~80 ms';
+                    bufHint.textContent = 'High \u00B7 ~80 ms';
                 } else {
                     bufHint.textContent = 'Normal \u00B7 ~40 ms';
                 }
@@ -4253,52 +4234,50 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             var lipSeg = document.getElementById('segmented-lip-sync');
             var lipItem = lipSeg ? lipSeg.closest('.setting-toggle-item') : null;
             var lipLbl = lipItem ? lipItem.querySelector('.setting-toggle-header .btn-label') : null;
-            if (lipLbl) lipLbl.textContent = isEn ? 'Lip Sync' : 'Sinkron Audio (Lip Sync)';
+            if (lipLbl) lipLbl.textContent = 'Lip Sync';
 
             var btSummary = document.querySelector('.audio-bt-fallback summary');
-            if (btSummary) btSummary.textContent = isEn ? 'Bluetooth A2DP Fallback Options' : 'Opsi Fallback Bluetooth A2DP';
+            if (btSummary) btSummary.textContent = 'Bluetooth A2DP Fallback Options';
             var btUseLbl = document.querySelector('#btn-audio-out-bt .btn-label');
-            if (btUseLbl) btUseLbl.textContent = isEn ? 'Use Bluetooth' : 'Gunakan Bluetooth';
+            if (btUseLbl) btUseLbl.textContent = 'Use Bluetooth';
             var btPairLbl = document.querySelector('#btn-audio-pair .btn-label');
-            if (btPairLbl) btPairLbl.textContent = isEn ? 'Pair BT' : 'Pasangkan BT';
+            if (btPairLbl) btPairLbl.textContent = 'Pair BT';
 
             var stealthCard = document.getElementById('panel-screen-stealth');
             var stealthHdrLbl = stealthCard ? stealthCard.querySelector('.setting-toggle-header .btn-label') : null;
-            if (stealthHdrLbl) stealthHdrLbl.textContent = isEn ? 'Stealth Dim Mode (Alt+D)' : 'Mode Redup Stealth (Alt+D)';
+            if (stealthHdrLbl) stealthHdrLbl.textContent = 'Stealth Dim Mode (Alt+D)';
             var stealthBtnLbl = document.querySelector('#btn-stealth-mode .btn-label');
             var stealthHintEl = document.getElementById('stealth-mode-hint');
             if (stealthBtnLbl && stealthHintEl) {
                 var isStealthOn = stealthHintEl.textContent.trim().toUpperCase() === 'ON';
-                stealthBtnLbl.textContent = isEn
-                    ? ('Stealth Dim Mode: ' + (isStealthOn ? 'ON' : 'OFF'))
-                    : ('Mode Redup Stealth: ' + (isStealthOn ? 'ON' : 'OFF'));
+                stealthBtnLbl.textContent = ('Stealth Dim Mode: ' + (isStealthOn ? 'ON' : 'OFF'));
             }
 
             var pinInput = document.getElementById('input-unlock-pin');
             if (pinInput) {
-                pinInput.setAttribute('placeholder', isEn ? '4 or 6 digit PIN' : '4 atau 6 digit PIN');
+                pinInput.setAttribute('placeholder', '4 or 6 digit PIN');
             }
 
-            // Tahap 222: Sync iOS 27 Shortcut Card Bilingual Labels (EN / ID)
+            // Stage 222: Sync iOS 27 Shortcut Card Labels (English)
             var scOcrNote = document.getElementById('shortcut-ocr-note');
             if (scOcrNote) {
-                scOcrNote.textContent = isEn ? 'Auto 100% accurate without OCR' : 'Auto 100% akurat tanpa OCR';
+                scOcrNote.textContent = 'Auto 100% accurate without OCR';
             }
             var scGuideLink = document.getElementById('link-shortcut-guide-hint');
             if (scGuideLink) {
-                scGuideLink.textContent = isEn ? 'Setup Guide' : 'Panduan Setup';
+                scGuideLink.textContent = 'Setup Guide';
             }
             var scCopyUrlLbl = document.querySelector('#btn-copy-shortcut-url .btn-label') || document.getElementById('btn-copy-shortcut-url');
             if (scCopyUrlLbl) {
-                scCopyUrlLbl.textContent = isEn ? 'Copy URL' : 'Salin URL';
+                scCopyUrlLbl.textContent = 'Copy URL';
             }
             var scGetIcloudLbl = document.querySelector('#btn-open-icloud-shortcut .btn-label') || document.getElementById('btn-open-icloud-shortcut');
             if (scGetIcloudLbl) {
-                scGetIcloudLbl.textContent = isEn ? 'Get iCloud Shortcut' : 'Ambil iCloud Shortcut';
+                scGetIcloudLbl.textContent = 'Get iCloud Shortcut';
             }
             var scCopyPromptLbl = document.querySelector('#btn-copy-siri-prompt .btn-label') || document.getElementById('btn-copy-siri-prompt');
             if (scCopyPromptLbl) {
-                scCopyPromptLbl.textContent = isEn ? 'Copy Prompt Shortcut' : 'Salin Prompt Shortcut';
+                scCopyPromptLbl.textContent = 'Copy Prompt Shortcut';
             }
             if (typeof window.renderShortcutIpComparison === 'function') {
                 try { window.renderShortcutIpComparison(); } catch (_) {}
@@ -4309,7 +4288,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
     }
 
     function applyV4LanguageUiAfterAppJs(targetLang, persistToServer) {
-        var target = (targetLang === 'en') ? 'en' : 'id';
+        var target = 'en';
         window.__v4CurrentLang = target;
         document.documentElement.setAttribute('lang', target);
         document.documentElement.setAttribute('data-lang', target);
@@ -4317,7 +4296,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             localStorage.setItem('iphone_link_lang', target);
             localStorage.setItem('iphone_link_language', target);
         } catch (_) {}
-        var targetBtn = document.getElementById(target === 'en' ? 'btn-lang-en' : 'btn-lang-id');
+        var targetBtn = document.getElementById('btn-lang-en');
         if (targetBtn) {
             enforceSingleActivePerSegmentedGroup(targetBtn);
         }
@@ -4334,7 +4313,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             var origApplyLang = window.applyLanguage;
             window.__v4OrigApplyLanguage = origApplyLang;
             var wrappedApplyLang = function(lang, save) {
-                var target = (lang === 'en') ? 'en' : 'id';
+                var target = 'en';
                 window.__v4CurrentLang = target;
                 document.documentElement.setAttribute('lang', target);
                 document.documentElement.setAttribute('data-lang', target);
@@ -4353,7 +4332,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                 window.__v4ShowScreenLangObs = true;
                 var ssObs = new MutationObserver(function() {
                     if (window.__v4TranslatingDom) return;
-                    applyV4DomTranslations(window.__v4CurrentLang || 'id');
+                    applyV4DomTranslations(window.__v4CurrentLang || 'en');
                 });
                 ssObs.observe(showScreenEl, { childList: true, characterData: true, subtree: true });
             }
@@ -4367,7 +4346,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             seedLocalStorageFromSettings(data);
             hydratePinFromSettings(data);
 
-            var lang = (data.language === 'en') ? 'en' : 'id';
+            var lang = 'en';
             if (typeof window.__v4OrigApplyLanguage === 'function') {
                 try { window.__v4OrigApplyLanguage(lang, false); } catch (_) {}
             } else if (typeof window.applyLanguage === 'function') {
@@ -4606,7 +4585,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             if (!target) return;
 
             if (target.id === 'btn-lang-id' || target.id === 'btn-lang-en' || target.hasAttribute('data-lang')) {
-                var nextLang = (target.getAttribute('data-lang') === 'en' || target.id === 'btn-lang-en') ? 'en' : 'id';
+                var nextLang = 'en';
                 window.__v4LastToggleChangeMs = Date.now();
                 wrapApplyLanguageIfReady();
                 setTimeout(function() {
@@ -4686,7 +4665,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             if (target.hasAttribute('data-audio-buffer')) {
                 var ab = target.getAttribute('data-audio-buffer') || 'normal';
                 enforceSingleActivePerSegmentedGroup(target);
-                setTimeout(function() { applyV4DomTranslations(window.__v4CurrentLang || 'id'); }, 0);
+                setTimeout(function() { applyV4DomTranslations(window.__v4CurrentLang || 'en'); }, 0);
                 persistSettingPartial({ audioBufferPreset: ab }, false);
                 return;
             }
@@ -5048,7 +5027,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                 }
                 setTimeout(function() {
                     ensureUpdaterCardExistsInDom();
-                    applyV4DomTranslations(window.__v4CurrentLang || 'id');
+                    applyV4DomTranslations(window.__v4CurrentLang || 'en');
                     var cardUpd = document.getElementById('card-updater');
                     if (cardUpd) {
                         cardUpd.classList.remove('is-collapsed');
@@ -5218,7 +5197,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             if (!window.__v4LastToggleChangeMs && window.__V4_BOOT_SETTINGS__) {
                 hydrateAllTogglesFromSettings(window.__V4_BOOT_SETTINGS__);
             }
-            applyV4DomTranslations(window.__v4CurrentLang || 'id');
+            applyV4DomTranslations(window.__v4CurrentLang || 'en');
             sanitizeAllSegmentedGroupsOnBoot();
             syncVersionLabels();
             bindPinPersistence();
@@ -5232,7 +5211,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
             if (!window.__v4LastToggleChangeMs && window.__V4_BOOT_SETTINGS__) {
                 hydrateAllTogglesFromSettings(window.__V4_BOOT_SETTINGS__);
             }
-            applyV4DomTranslations(window.__v4CurrentLang || 'id');
+            applyV4DomTranslations(window.__v4CurrentLang || 'en');
             sanitizeAllSegmentedGroupsOnBoot();
             syncVersionLabels();
             bindPinPersistence();
@@ -5247,7 +5226,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                 sanitizeErrorBanners();
                 syncVersionLabels();
                 guardPinInputAgainstAccidentalWipe();
-                applyV4DomTranslations(window.__v4CurrentLang || 'id');
+                applyV4DomTranslations(window.__v4CurrentLang || 'en');
                 fetch('/api/status').then(function(r){ return r.json(); }).then(function(s) {
                     if (s && s.pendingClick) {
                         window.__v4ClickSelector(s.pendingClick);
@@ -5321,16 +5300,15 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                         }
                     } catch (_) {}
                     try {
-                        // Tahap 249 Pilar 3: Eliminate stale boot pill ("Memuat..." / "Menunggu iPhone")
+                        // Stage 249 Pillar 3: Eliminate stale boot pill ("Loading..." / "Waiting for iPhone")
                         // and keep #status-pill synced in real time across phase & Wi-Fi online transitions.
                         var stopLatchActive = typeof window._isUserStopLatchActive === 'function' && window._isUserStopLatchActive();
                         if (s && !stopLatchActive && typeof window.renderPills === 'function') {
                             var spEl = document.getElementById('status-pill') || document.getElementById('pill-connection');
                             var spTxt = spEl ? (spEl.textContent || '').trim().toLowerCase() : '';
                             var isBootPlaceholder = !spTxt
-                                || spTxt.indexOf('memuat') !== -1
                                 || spTxt.indexOf('loading') !== -1
-                                || ((spTxt === 'menunggu iphone' || spTxt === 'waiting for iphone') && Array.isArray(s.devices) && s.devices.length > 0);
+                                || (spTxt === 'waiting for iphone' && Array.isArray(s.devices) && s.devices.length > 0);
                             var curPhase = (s.screen && s.screen.phase) ? String(s.screen.phase) : 'idle';
                             var curOnlineSig = Array.isArray(s.devices)
                                 ? s.devices.map(function(d) { return d ? (d.udid + ':' + (d.usb ? 'U' : '') + (d.wifiOnline ? 'W' : '')) : ''; }).join('|')
@@ -5345,7 +5323,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                         }
                     } catch (_) {}
                     try {
-                        // Tahap 241 + 243 + 249 Pilar 3: Fresh-Install Auto-Audio Safety Sync
+                        // Stage 241 + 243 + 249 Pillar 3: Fresh-Install Auto-Audio Safety Sync
                         // respecting pcBridgeConnecting, preserving .btn-label, with up to 3 spaced retries.
                         var audioObj = (s && s.audio) ? s.audio : null;
                         if (audioObj) {
@@ -5362,10 +5340,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                             }
                             var audioBadgeLblLive = document.querySelector('#audio-status-badge .btn-label') || document.getElementById('audio-status-badge');
                             if (audioBadgeLblLive && bridgeOnNow && bridgeDevNow) {
-                                var isEnAud = (window.__v4CurrentLang || 'id').toLowerCase() === 'en';
-                                audioBadgeLblLive.textContent = isEnAud
-                                    ? ('A2DP Connected: ' + bridgeDevNow + ' (48 kHz WASAPI)')
-                                    : ('A2DP Terhubung: ' + bridgeDevNow + ' (48 kHz WASAPI)');
+                                audioBadgeLblLive.textContent = ('A2DP Connected: ' + bridgeDevNow + ' (48 kHz WASAPI)');
                             }
                         }
                         if (s && s.screen && s.screen.phase === 'running') {
@@ -5592,7 +5567,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         }
     };
 
-    // Tahap 242 Pilar 3: Seamless Reconnect Overlay Pill + Anti-Blank-Gray Guard
+    // Stage 242 Pillar 3: Seamless Reconnect Overlay Pill + Anti-Blank-Gray Guard
     // Observes existing `/api/screen` responses without adding any extra polling timer.
     (function installTahap242ReconnectGuard() {
         if (window.__v4Tahap242ReconnectGuard) return;
@@ -5608,12 +5583,9 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
                         pill.id = 'v4-reconnect-pill';
                         host.appendChild(pill);
                     }
-                    var lang = (window.__v4CurrentLang || 'id').toLowerCase();
                     var attemptMatch = (typeof noteText === 'string') ? noteText.match(/\((\d+\/\d+)\)/) : null;
                     var attemptSuffix = attemptMatch ? (' (' + attemptMatch[1] + ')') : '';
-                    pill.textContent = lang === 'en'
-                        ? ('\u27F3 Reconnecting' + attemptSuffix + '\u2026')
-                        : ('\u27F3 Menyambung ulang' + attemptSuffix + '\u2026');
+                    pill.textContent = ('\u27F3 Reconnecting' + attemptSuffix + '\u2026');
                     pill.hidden = false;
                     pill.style.display = 'block';
                     var sv = document.getElementById('screen-view');
@@ -5660,7 +5632,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         }
     })();
 
-    // Tahap 243 Pilar 4: Launchpad Startup Wi-Fi Auto-Detect & Live Refresh Button Hook
+    // Stage 243 Pillar 4: Launchpad Startup Wi-Fi Auto-Detect & Live Refresh Button Hook
     (function installTahap243LaunchpadRefreshAndWifiBoot() {
         if (window.__v4Tahap243LaunchpadHook) return;
         window.__v4Tahap243LaunchpadHook = true;
@@ -5746,14 +5718,14 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
         }, 450);
     })();
 
-    // Tahap 239: Ensure #wifi-pair stays clickable whenever any iPhone is connected (USB or Wi-Fi)
+    // Stage 239: Ensure #wifi-pair stays clickable whenever any iPhone is connected (USB or Wi-Fi)
     // and ensure Copy iPhone Text (Alt+C) feedback stays accurate.
     setInterval(function() {
         try {
             var wp = document.getElementById('wifi-pair');
             if (wp) {
                 var txt = (wp.textContent || '').toLowerCase();
-                var inProgress = txt.indexOf('setting up') !== -1 || txt.indexOf('menyiapkan') !== -1;
+                var inProgress = txt.indexOf('setting up') !== -1;
                 var devSel = document.getElementById('device-select');
                 var hasDevice = Boolean(
                     (devSel && devSel.options && devSel.options.length > 0 && devSel.value) ||
@@ -5776,7 +5748,7 @@ pub const V4_BRIDGE_JS: &str = r#"/* v4_bridge.js - Native Rust IPC Shim for pyw
 // APP STATE & CONFIGURATION
 // ============================================================================
 
-/// Tahap 244 Pilar 1: Zero-I/O resolver for the currently mirrored iPhone's
+/// Stage 244 Pillar 1: Zero-I/O resolver for the currently mirrored iPhone's
 /// `(preferred_device_name, preferred_marketing_model, preferred_bluetooth_mac)`
 /// so WinRT `AudioPlaybackConnection` targets the exact iPhone by DeviceName / Bluetooth MAC.
 fn resolve_active_audio_device_target(
@@ -5914,7 +5886,7 @@ pub struct AppState {
 impl Default for AppState {
     fn default() -> Self {
         Self {
-            language: Lang::Id,
+            language: Lang::En,
             theme: "dark".to_string(),
             is_streaming: false,
             is_drawer_open: false,
@@ -6483,7 +6455,7 @@ pub fn user_settings_file_path() -> PathBuf {
     resolved
 }
 
-/// Clean Slate PIN Guard (Tahap 55 + Tahap 293 Program Files fix): returns `true` only when
+/// Clean Slate PIN Guard (Stage 55 + Stage 293 Program Files fix): returns `true` only when
 /// `folderInstanceId` stored in `settings_file` differs from the SHA-256 of `exe_dir`.
 pub fn is_fresh_extracted_folder_for(exe_dir: &Path, settings_file: &Path) -> bool {
     if !settings_file.is_file() {
@@ -6497,7 +6469,7 @@ pub fn is_fresh_extracted_folder_for(exe_dir: &Path, settings_file: &Path) -> bo
     true
 }
 
-/// Clean Slate PIN Guard (Tahap 55 parity): returns `true` when extracted into a new folder
+/// Clean Slate PIN Guard (Stage 55 parity): returns `true` when extracted into a new folder
 /// whose `folderInstanceId` does not match the persisted `user_settings.json`.
 pub fn is_fresh_extracted_folder() -> bool {
     let exe_dir = current_exe_dir_normalized();
@@ -6634,7 +6606,8 @@ pub fn apply_settings_json_body_to_state(raw: &str, st: &mut AppState) -> bool {
             st.language = Lang::En;
             touched = true;
         } else if lang == "id" {
-            st.language = Lang::Id;
+            // English-only build: legacy "id" settings map to English.
+            st.language = Lang::En;
             touched = true;
         }
     }
@@ -6869,7 +6842,7 @@ pub fn init_persistent_settings_from_disk_from(
             clear_stored_pin();
         }
     }
-    // Tahap 249 Pilar 3: Even on a true Fresh Install (no user_settings.json on disk yet),
+    // Stage 249 Pillar 3: Even on a true Fresh Install (no user_settings.json on disk yet),
     // keep GLOBAL_AUDIO_PC_ACTIVE and MirrorRuntimeState::audio aligned with `AppState::default()`
     // (`audio_routing = "pc"`, `streaming = false` so 0-device idle stays silent until mirror starts).
     GLOBAL_AUDIO_PC_ACTIVE.store(
@@ -6922,10 +6895,10 @@ pub fn get_hydrated_unlock_pin() -> Option<String> {
 pub fn save_unlock_pin_sync(state: &Arc<Mutex<AppState>>, pin: &str) -> Result<String, String> {
     let digits: String = pin.trim().chars().filter(|c| c.is_ascii_digit()).collect();
     if digits.is_empty() {
-        return Err("PIN kosong".to_string());
+        return Err("PIN is empty".to_string());
     }
     if !(4..=8).contains(&digits.len()) {
-        return Err("PIN harus 4-8 digit".to_string());
+        return Err("PIN must be 4-8 digits".to_string());
     }
     store_encrypted_pin(&digits)?;
     if let Ok(mut g) = SAVED_UNLOCK_PIN.lock() {
@@ -7231,7 +7204,7 @@ pub struct AppleUsbDiagEval {
     pub tcp_port_label_id: &'static str,
 }
 
-/// Pure testable evaluator for the honest 5-point USB diagnostic matrix (Tahap 293):
+/// Pure testable evaluator for the honest 5-point USB diagnostic matrix (Stage 293):
 /// - `service_running` reflects REAL Win32 SCM `SERVICE_RUNNING` (never registry key alone!)
 /// - `tcp_port_27015_normal` reflects PURE TCP `127.0.0.1:27015` reachability (never OR'd with service!)
 pub fn evaluate_apple_usb_diagnostics_pure(
@@ -7241,9 +7214,9 @@ pub fn evaluate_apple_usb_diagnostics_pure(
 ) -> AppleUsbDiagEval {
     let service_running = svc_state == Win32ServiceState::Running;
     let (service_label_en, service_label_id) = match svc_state {
-        Win32ServiceState::Running => ("Running (Started)", "Berjalan (Started)"),
-        Win32ServiceState::Stopped => ("Installed, but Stopped", "Terpasang, tapi Berhenti"),
-        Win32ServiceState::NotInstalled => ("Not Installed", "Belum Terpasang"),
+        Win32ServiceState::Running => ("Running (Started)", "Running (Started)"),
+        Win32ServiceState::Stopped => ("Installed, but Stopped", "Installed, but Stopped"),
+        Win32ServiceState::NotInstalled => ("Not Installed", "Not Installed"),
     };
     AppleUsbDiagEval {
         driver_installed: driver_files_present || svc_state != Win32ServiceState::NotInstalled,
@@ -7252,7 +7225,7 @@ pub fn evaluate_apple_usb_diagnostics_pure(
         service_label_id,
         tcp_port_27015_normal: port_27015_open,
         tcp_port_label_en: if port_27015_open { "Normal" } else { "Unreachable" },
-        tcp_port_label_id: if port_27015_open { "Normal" } else { "Tidak Terjangkau" },
+        tcp_port_label_id: if port_27015_open { "Normal" } else { "Unreachable" },
     }
 }
 
@@ -7515,7 +7488,7 @@ fn build_native_driver_diagnostics_json_with_opts(force_refresh: bool, is_stream
         String::new()
     } else {
         format!(
-            "Terdeteksi {} sedang berjalan di latar belakang. Tutup sementara agar tidak berebut koneksi USB iPhone.",
+            "Detected {} running in background. Close temporarily so it does not compete for iPhone USB connection.",
             conflicts.join(", ")
         )
     };
@@ -7552,7 +7525,7 @@ fn build_native_driver_diagnostics_json_with_opts(force_refresh: bool, is_stream
         has_usb,
         drv_installed,
         if drv_installed { "Installed" } else { "Not Installed" },
-        if drv_installed { "Terpasang" } else { "Belum Terpasang" },
+        if drv_installed { "Installed" } else { "Not Installed" },
         svc_running,
         usb_eval.service_label_en,
         usb_eval.service_label_id,
@@ -7561,7 +7534,7 @@ fn build_native_driver_diagnostics_json_with_opts(force_refresh: bool, is_stream
         usb_eval.tcp_port_label_id,
         hevc_ok,
         if hevc_ok { "Installed (60fps)" } else { "Missing" },
-        if hevc_ok { "Terpasang (60fps)" } else { "Belum Ada" },
+        if hevc_ok { "Installed (60fps)" } else { "Missing" },
         cap.installed,
         cap.hevc_mft_available,
         cap.h264_mft_available,
@@ -7591,7 +7564,7 @@ pub fn is_effective_streaming_now(state: &Arc<Mutex<AppState>>) -> bool {
         || state.lock().map(|s| s.is_streaming).unwrap_or(false)
 }
 
-/// Builds a strictly Zero-PII diagnostic snapshot for 1-click user clipboard export (Tahap 293).
+/// Builds a strictly Zero-PII diagnostic snapshot for 1-click user clipboard export (Stage 293).
 pub fn build_zero_pii_diagnostic_report(state: &Arc<Mutex<AppState>>) -> String {
     let diag_raw = build_native_driver_diagnostics_json_with_opts(false, is_effective_streaming_now(state));
     let diag_clean = iphone_link_apple::diag_log::sanitize_pii_for_diagnostic_log(&diag_raw);
@@ -8258,7 +8231,7 @@ fn stream_live_passthrough(client: &mut TcpStream) -> Result<(), std::io::Error>
     let _ = client.set_read_timeout(None);
     let _ = client.set_write_timeout(None);
 
-    // Phase 3 (Tahap 237): Continuous Condvar-driven hvcC/avcC WebCodecs stream for real physical USB/Wi-Fi/AirPlay.
+    // Phase 3 (Stage 237): Continuous Condvar-driven hvcC/avcC WebCodecs stream for real physical USB/Wi-Fi/AirPlay.
     if iphone_link_apple::mirror::is_physical_stream_session_active() {
         let _live_client_guard = iphone_link_apple::mirror::LiveClientGuard::enter();
         client.write_all(
@@ -8289,7 +8262,7 @@ fn stream_live_passthrough(client: &mut TcpStream) -> Result<(), std::io::Error>
         return Ok(());
     }
 
-    // Phase 1 (Tahap 230): Serve queued in-process native HEVC Annex-B frames when synthetic native mirror session is active.
+    // Phase 1 (Stage 230): Serve queued in-process native HEVC Annex-B frames when synthetic native mirror session is active.
     let native_chunks = iphone_link_apple::mirror::global_take_live_stream_snapshot();
     if !native_chunks.is_empty() || iphone_link_apple::mirror::is_mirror_streaming_fast() {
         client.write_all(
@@ -8492,7 +8465,7 @@ pub fn build_shortcut_setup_info_json(port: u16) -> String {
     let (ip_warning_id, ip_warning_en) = if !iphone_ip.is_empty() && iphone_ip != ip {
         (
             format!(
-                "[GUNAKAN IP PC: {}] — Jangan gunakan IP iPhone ({}) di Shortcut!",
+                "[USE PC IP: {}] — Do not use iPhone IP ({}) in Shortcut!",
                 ip, iphone_ip
             ),
             format!(
@@ -8503,7 +8476,7 @@ pub fn build_shortcut_setup_info_json(port: u16) -> String {
     } else {
         (
             format!(
-                "[GUNAKAN IP PC: {}] — Pastikan memakai IP PC di atas (bukan IP iPhone).",
+                "[USE PC IP: {}] — Make sure to use the PC IP above (not iPhone IP).",
                 ip
             ),
             format!(
@@ -8583,7 +8556,7 @@ pub fn normalize_and_validate_digital_shortcut_url(raw_url: &str) -> Option<Stri
     Some(trimmed.to_string())
 }
 
-/// Tahap 243 Pilar 2: Sanitizes non-ASCII Unicode characters (`…`, `•`, `—`, `🔍`, `İ`, emoji)
+/// Stage 243 Pillar 2: Sanitizes non-ASCII Unicode characters (`…`, `•`, `—`, `🔍`, `İ`, emoji)
 /// into ASCII spaces BEFORE invoking frozen `link_grabber.rs` (whose `split_concatenated_url_tokens`
 /// advances byte-by-byte and slices `&lower[pos..]`, which panics on multi-byte UTF-8 boundaries).
 fn sanitize_for_link_grabber(raw: &str) -> String {
@@ -8752,7 +8725,7 @@ fn extract_best_link_from_candidates(raw_texts: &[String]) -> Option<String> {
         if tr.is_empty() {
             continue;
         }
-        // Tahap 245 Pilar 1: Unwrap multi-line iOS 27.2 Spotlight URLs BEFORE sanitization & link_grabber!
+        // Stage 245 Pillar 1: Unwrap multi-line iOS 27.2 Spotlight URLs BEFORE sanitization & link_grabber!
         let unwrapped = crate::ocr_engine::unwrap_multiline_spotlight_urls(tr);
         if !unwrapped.trim().is_empty() && !expanded.contains(&unwrapped) {
             expanded.push(unwrapped);
@@ -8853,7 +8826,7 @@ fn read_fresh_shortcut_url_within_ms(max_age_ms: u64) -> Option<String> {
     None
 }
 
-/// Unified Tahap 242 + 243 `Grab Link (Alt+B)` handler powering `/api/qr/scan`, `/api/social/grab-link`,
+/// Unified Stage 242 + 243 `Grab Link (Alt+B)` handler powering `/api/qr/scan`, `/api/social/grab-link`,
 /// `/api/link/grab`, and `/api/keyboard/shortcut` (`action: "scan-qr" | "grab-link"`).
 /// Wrapped in `catch_unwind` + frame-by-frame early-exit for zero force-close & <35 MB peak RAM.
 fn handle_native_grab_link_payload(body_str: &str) -> String {
@@ -9077,7 +9050,7 @@ fn extract_c_endpoint_url(req: &HttpRequest) -> String {
 }
 
 // ============================================================================
-// TAHAP 247: UNIFIED MULTI-IPHONE DEVICE COLLECTOR & SMART AUTO-PRIORITIZATION
+// STAGE 247: UNIFIED MULTI-IPHONE DEVICE COLLECTOR & SMART AUTO-PRIORITIZATION
 // ============================================================================
 
 #[derive(Debug, Clone)]
@@ -9105,8 +9078,8 @@ fn collect_unified_devices(
     zero_poll_active: bool,
 ) -> Vec<StatusDeviceSummary> {
     let paired_wifi_udids = if zero_poll_active {
-        // Tahap 249 Pilar 3: Zero-I/O RAM snapshot keeps paired Wi-Fi devices visible in /api/status
-        // during active streaming & starting phases (eliminates devices=[] -> Wi-Fi Offline / iPhone Terputus!).
+        // Stage 249 Pillar 3: Zero-I/O RAM snapshot keeps paired Wi-Fi devices visible in /api/status
+        // during active streaming & starting phases (eliminates devices=[] -> Wi-Fi Offline / iPhone Disconnected!).
         paired_wifi_udids_ram_cache()
             .lock()
             .map(|g| g.clone())
@@ -9149,8 +9122,8 @@ fn collect_unified_devices(
             .iter()
             .find(|u| u.serial_udid.eq_ignore_ascii_case(&udid));
         let wmeta = if zero_poll_active {
-            // Tahap 249 Pilar 3: Zero-I/O RAM snapshot preserves real model/name/IP/online state
-            // during active streaming & starting phases (eliminates Wi-Fi Offline / iPhone Terputus flash!).
+            // Stage 249 Pillar 3: Zero-I/O RAM snapshot preserves real model/name/IP/online state
+            // during active streaming & starting phases (eliminates Wi-Fi Offline / iPhone Disconnected flash!).
             read_unified_wifi_meta_zero_io(&udid)
         } else {
             let fresh_meta = iphone_link_apple::wifi::read_device_metadata_from_wifi_state(&udid);
@@ -9297,12 +9270,12 @@ fn collect_unified_devices(
     result
 }
 
-/// Deterministic Smart Auto-Prioritization (Tahap 247 Pilar 2):
+/// Deterministic Smart Auto-Prioritization (Stage 247 Pillar 2):
 /// 1. 100% honor explicit user selection if still in real device list.
 /// 2. USB connected device (prefer `last_selected` if multiple).
 /// 3. Online/Reachable Wi-Fi paired device (prefer `last_selected`, then latest `last_seen_at`).
 /// 4. `last_selected` if still in paired list (even if offline).
-/// 5. First paired device. Returns `""` when 0 devices (100% Clean Slate Tahap 246).
+/// 5. First paired device. Returns `""` when 0 devices (100% Clean Slate Stage 246).
 pub fn resolve_active_selected_udid(
     devices: &[StatusDeviceSummary],
     current_selected: &str,
@@ -9457,7 +9430,7 @@ fn build_status_payload_json(
         }
     }
 
-    // Zero-Polling Guard (Tahap 59 parity): when screen/audio is actively streaming OR during
+    // Zero-Polling Guard (Stage 59 parity): when screen/audio is actively streaming OR during
     // instant `POST /api/device/select` (`fast_zero_io`), NEVER block on usbmuxd sockets!
     let native_meta = if zero_poll_active || fast_zero_io {
         snapshot_cached_devices_metadata_zero_io()
@@ -9529,7 +9502,7 @@ fn build_status_payload_json(
         let m_airplay_active = m.airplay_active;
         let m_streaming = m.audio.streaming;
         drop(m);
-        // Tahap 257 Pilar 1 (Root Cause #1 Fix vs ZenLink):
+        // Stage 257 Pillar 1 (Root Cause #1 Fix vs ZenLink):
         // NEVER launch Windows Bluetooth A2DP AudioPlaybackConnection while AirPlay H.264 is active!
         // Opening Bluetooth A2DP ~1s after AirPlay Frame #1 hijacks iOS's active audio route from
         // AirPlay -> Bluetooth, forcing iOS airplayd to send TEARDOWN type=96 + full TEARDOWN!
@@ -9550,7 +9523,7 @@ fn build_status_payload_json(
             && pref_a_name.as_deref().is_some_and(|pn| {
                 !cur_audio_dev.is_empty() && !cur_audio_dev.eq_ignore_ascii_case(pn)
             });
-        // Tahap 249 Pilar 3: If initial pre-RSD audio attempt launched with empty/generic name
+        // Stage 249 Pillar 3: If initial pre-RSD audio attempt launched with empty/generic name
         // (`target_key` empty or starting with `|`) and RSD has now supplied real DeviceName/BT MAC,
         // rebind cleanly to target the exact active iPhone on Session 1 without manual toggle!
         let rsd_identity_upgraded = !cur_bridge_active
@@ -9701,7 +9674,7 @@ fn build_status_payload_json(
     let has_paired_wifi = unified_devices.iter().any(|d| d.wifi_paired);
     let is_connected = has_usb_now || any_wifi_online || effective_streaming;
     let dev_mode_ok = !native_diag_json.contains(r#""developer_mode_status":"disabled""#);
-    // Tahap 249 Pilar 3: Never report driver_ready=false when Apple service/port is normal
+    // Stage 249 Pillar 3: Never report driver_ready=false when Apple service/port is normal
     // OR a USB/Wi-Fi device is actively reachable/streaming (eliminates false "Install Apple Devices").
     let driver_diag_ok = !native_diag_json.contains(r#""apple_driver_installed":false"#)
         || native_diag_json.contains(r#""apple_service_running":true"#)
@@ -9760,13 +9733,13 @@ fn build_status_payload_json(
         };
 
     let raw_status_label = if has_usb_now {
-        "Terhubung (USB)"
+        "Connected (USB)"
     } else if any_wifi_online {
-        "Wi-Fi siap"
+        "Wi-Fi ready"
     } else if has_paired_wifi {
-        "Perangkat offline"
+        "Device offline"
     } else {
-        "Menunggu iPhone"
+        "Waiting for iPhone"
     };
     let status_text = translate_dynamic_status(raw_status_label, st_snap.language);
     let wallpaper_sig = get_cached_wallpaper_sig_fast();
@@ -10398,10 +10371,10 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         .replace(r#""url":"/mirror.html""#, r#""url":"""#);
                 }
 
-                // Sync language and status_text from AppState so bilingual ID/EN works consistently
+                // Sync language and status_text from AppState so the UI stays consistent
                 let st = state.lock().unwrap();
                 let lang_code = st.language.code();
-                let status_text = translate_dynamic_status("Wi-Fi siap", st.language);
+                let status_text = translate_dynamic_status("Wi-Fi ready", st.language);
                 drop(st);
 
                 if !sanitized.contains("status_text") {
@@ -10614,7 +10587,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         return HttpResponse::ok_json(&final_json);
     }
 
-    // Try forwarding to worker for backend-managed endpoints (Phase 1 Tahap 226-230 native routes bypass early forward)
+    // Try forwarding to worker for backend-managed endpoints (Phase 1 Stage 226-230 native routes bypass early forward)
     let skip_early_forward = path == "/api/keyboard/settings"
         || path == "/api/status/refresh"
         || path == "/api/device/select"
@@ -10845,7 +10818,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             let mut st = state.lock().unwrap();
             let _ = apply_settings_json_body_to_state(&req.body, &mut st);
 
-            // Tahap 259 Pilar 3: Live zero-drop hot-reload of AirPlay audio settings whenever
+            // Stage 259 Pillar 3: Live zero-drop hot-reload of AirPlay audio settings whenever
             // audioVolume / audioBufferPreset / lipSync / audioMuted is changed via /api/settings.
             let ap_vol_patch = parse_int_param(&req.body, "audioVolume")
                 .or_else(|| parse_int_param(&req.body, "pcVolume"))
@@ -11064,7 +11037,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         return HttpResponse::ok_json(r#"{"ok":true,"native":true,"action":"clear_chunks","cleared":true}"#);
     }
 
-    // 5A. API: Spotlight HID Endpoints for Grab Link (Alt+B) — 100% Golden v4.0.0 Parity (Tahap 242 + 243 catch_unwind)
+    // 5A. API: Spotlight HID Endpoints for Grab Link (Alt+B) — 100% Golden v4.0.0 Parity (Stage 242 + 243 catch_unwind)
     if path == "/api/device/spotlight-paste" || path == "/api/device/spotlight-paste-tail" {
         let sent = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
             iphone_link_apple::hid::dispatch_spotlight_paste,
@@ -11098,7 +11071,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         ));
     }
 
-    // 5B. API: Native In-Process Social Link Grabber, QR/Spotlight OCR & Clipboard Pipeline (Tahap 242)
+    // 5B. API: Native In-Process Social Link Grabber, QR/Spotlight OCR & Clipboard Pipeline (Stage 242)
     if path == "/api/social/grab-link" || path == "/api/link/grab" || path == "/api/qr/scan" {
         let body_str = String::from_utf8_lossy(&req.body_bytes);
         let resp_json = handle_native_grab_link_payload(&body_str);
@@ -11544,7 +11517,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             || path == "/api/audio/volume"
             || path == "/api/audio/buffer"
             || path == "/api/audio/lipsync";
-        // Tahap 258/259 Pilar 3: When AirPlay H.264 is active, NEVER launch Bluetooth A2DP on any
+        // Stage 258/259 Pillar 3: When AirPlay H.264 is active, NEVER launch Bluetooth A2DP on any
         // audio toggle/mute/volume/buffer/lipsync call! Hot-reload live atomics with 0 ms dropout,
         // and NEVER toggle mute when only bufferPreset / lipSync / volume is being updated!
         if airplay_now {
@@ -11707,7 +11680,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             let mut st = state.lock().unwrap();
             let _ = apply_settings_json_body_to_state(&req.body, &mut st);
 
-            // Tahap 259 Pilar 3: Live zero-drop hot-reload of AirPlay audio settings whenever
+            // Stage 259 Pillar 3: Live zero-drop hot-reload of AirPlay audio settings whenever
             // audioVolume / audioBufferPreset / lipSync / audioMuted is changed via /api/settings.
             let ap_vol_patch = parse_int_param(&req.body, "audioVolume")
                 .or_else(|| parse_int_param(&req.body, "pcVolume"))
@@ -11927,7 +11900,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         let target_url = requested_url.unwrap_or(cached_url);
         if !crate::updater::is_allowed_github_release_url(&target_url) {
             return HttpResponse::ok_json(
-                r#"{"ok":false,"opened":false,"error":"URL pembaruan tidak valid atau tidak termasuk repositori resmi."}"#,
+                r#"{"ok":false,"opened":false,"error":"Invalid update URL or not part of the official repository."}"#,
             );
         }
         let dry_run = is_dry_run_shell_open();
@@ -12211,7 +12184,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         if is_effective_streaming_now(state) {
             let diag_json = build_native_driver_diagnostics_json_with_opts(false, true);
             return HttpResponse::ok_json(&format!(
-                r#"{{"ok":false,"native":true,"busy":true,"repaired":false,"diagnostics":{},"message_id":"Hentikan mirroring terlebih dahulu sebelum memperbaiki driver Apple USB.","message_en":"Stop mirroring first before repairing the Apple USB driver."}}"#,
+                r#"{{"ok":false,"native":true,"busy":true,"repaired":false,"diagnostics":{},"message_id":"Stop mirroring first before repairing the Apple USB driver.","message_en":"Stop mirroring first before repairing the Apple USB driver."}}"#,
                 diag_json
             ));
         }
@@ -12219,9 +12192,9 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         let is_streaming = is_effective_streaming_now(state);
         let diag_json = build_native_driver_diagnostics_json_with_opts(true, is_streaming);
         let msg_id = if repaired {
-            "Layanan Apple Mobile Device Service & Driver USB aktif dan siap digunakan."
+            "Apple Mobile Device Service & USB Driver verified and running."
         } else {
-            "Perbaikan driver selesai dijalankan. Jika belum aktif, jalankan Repair sebagai Administrator atau pasang ulang Setup.exe."
+            "Driver repair finished. If still inactive, run Repair as Administrator or re-run Setup.exe."
         };
         let msg_en = if repaired {
             "Apple Mobile Device Service & USB Driver verified and running."
@@ -12252,7 +12225,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             Ok(res) => return HttpResponse::ok_json(&res.to_json_string()),
             Err(err) => {
                 return HttpResponse::ok_json(&format!(
-                    r#"{{"ok":false,"connected":false,"udid":null,"revealed":false,"developer_mode_status":"disconnected","status_code":"usb_required","statusCode":"usb_required","error":"{}","message_id":"Hubungkan iPhone menggunakan kabel data USB terlebih dahulu (Unlock Developer Mode hanya berjalan via USB, bukan Wi-Fi), buka kunci layar, dan ketuk Trust This Computer.","message_en":"Connect your iPhone with a USB data cable first (Unlock Developer Mode requires USB, not Wi-Fi), unlock the screen, and tap Trust This Computer."}}"#,
+                    r#"{{"ok":false,"connected":false,"udid":null,"revealed":false,"developer_mode_status":"disconnected","status_code":"usb_required","statusCode":"usb_required","error":"{}","message_id":"Connect your iPhone with a USB data cable first (Unlock Developer Mode requires USB, not Wi-Fi), unlock the screen, and tap Trust This Computer.","message_en":"Connect your iPhone with a USB data cable first (Unlock Developer Mode requires USB, not Wi-Fi), unlock the screen, and tap Trust This Computer."}}"#,
                     escape_json_str(&err)
                 ));
             }
@@ -12722,7 +12695,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             || req.body.contains(r#""family": "ipad""#)
             || req.body.contains("4:3")
             || (cur_prof == "ipad" && !(req.body.contains(r#""profile":"auto""#) || req.body.contains(r#""profile":"iphone""#)));
-        // Tahap 182: Lock Super Retina iPhone portrait widths (336..=356, covering 340..=348px) at 346px
+        // Stage 182: Lock Super Retina iPhone portrait widths (336..=356, covering 340..=348px) at 346px
         // so zero 346px -> 340px mid-stream calibration jump occurs, while preserving 376..=440px (e.g. displayWidth 376 / 422px).
         let portrait_w = if is_ipad {
             564
@@ -13278,7 +13251,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         return HttpResponse::ok_json(r#"{"ok":true,"status":"restored"}"#);
     }
 
-    // 8. Screen streaming start / stop / orientation / status & /mirror/* bridge (Native Rust Tahap 230)
+    // 8. Screen streaming start / stop / orientation / status & /mirror/* bridge (Native Rust Stage 230)
     if path == "/api/screen/orientation" {
         let angle = parse_int_param(&req.body, "orientation")
             .or_else(|| parse_int_param(&req.body, "angle"))
@@ -13382,9 +13355,9 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
     };
 
     let preserve_wifi_reachability_on_clean_stop = |st_arc: &Arc<Mutex<AppState>>| {
-        // Tahap 249 Pilar 3 (Glitch #4): Preserve Wi-Fi `reachable = true` + fresh `last_seen_at`
+        // Stage 249 Pillar 3 (Glitch #4): Preserve Wi-Fi `reachable = true` + fresh `last_seen_at`
         // and open a 20s post-clean-stop grace window BEFORE `global_stop_screen()` tears down the
-        // tunnel, so Launchpad & top bar NEVER flash "iPhone Terputus" for 3–5 seconds on disconnect.
+        // tunnel, so Launchpad & top bar NEVER flash "iPhone Disconnected" for 3–5 seconds on disconnect.
         let (m_udid, m_transport, m_had_active_session) = iphone_link_apple::mirror::mirror_runtime()
             .lock()
             .map(|m| {
@@ -13477,7 +13450,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 .map(|p| p.clamp(0, 65535) as u16);
             let req_advertise_mdns = parse_bool_param(&req.body, "advertiseMdns").unwrap_or(true);
 
-            // Tahap 252/255 Pilar 2 & 3: Automatic ProductVersion Router + Strict Pure AirPlay H.264 Isolation.
+            // Stage 252/255 Pillar 2 & 3: Automatic ProductVersion Router + Strict Pure AirPlay H.264 Isolation.
             // - iOS >= 27.0 (or unknown/empty) in `auto` mode -> 100% untouched CoreDevice HEVC 60 FPS + full HID!
             // - iOS 17.4–26.x in `auto` mode -> Hybrid AirPlay H.264 + fail-soft CoreDevice `gate_only` HID.
             // - iOS <= 17.3 in `auto` mode -> AirPlay Standalone H.264 (ZERO CoreDeviceProxy calls!).
@@ -13510,7 +13483,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         .unwrap_or_default()
                 }
             });
-            // Tahap 285 Pilar 1: Cold-cache Wi-Fi fallback — never let iOS 17–26 over Wi-Fi miss
+            // Stage 285 Pillar 1: Cold-cache Wi-Fi fallback — never let iOS 17–26 over Wi-Fi miss
             // `HybridAirPlayCoreDeviceHid` just because active USB discovery cache is empty.
             if resolved_ios_ver.trim().is_empty() {
                 if let Some(ref u) = effective_target_udid {
@@ -13533,7 +13506,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 );
             }
 
-            // Tahap 293 Opsi 1 + Opsi 2: Stop silent USB -> AirPlay hijack.
+            // Stage 293 Option 1 + Option 2: Stop silent USB -> AirPlay hijack.
             // - Only explicit `mode == "airplay"` launches AirPlay Standalone immediately.
             // - On iOS < 27 (iOS 17-26) when user clicked Start under USB/Auto, return an honest
             //   `requiresDecision` payload (`ios_below_27`) with 1-click AirPlay switch option.
@@ -13555,7 +13528,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         resolved_ios_ver.trim()
                     };
                     let msg_id = format!(
-                        "iPhone Anda menjalankan iOS {ios_disp}. Apple membatasi fitur mirroring USB 60fps & kontrol mouse/keyboard hanya untuk iOS 27+. Gunakan Mode AirPlay (Wi-Fi) untuk tampilan & audio saja."
+                        "Your iPhone is running iOS {ios_disp}. Apple restricts 60fps USB mirroring & mouse/keyboard control to iOS 27+. Use AirPlay Mode (Wi-Fi) for display & audio (view-only)."
                     );
                     let msg_en = format!(
                         "Your iPhone is running iOS {ios_disp}. Apple restricts 60fps USB mirroring & mouse/keyboard control to iOS 27+. Use AirPlay Mode (Wi-Fi) for display & audio (view-only)."
@@ -13572,7 +13545,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 if req_mode == "auto" {
                     let cap = query_hevc_capabilities();
                     if cap.media_feature_pack_missing {
-                        let err_msg = "Windows Edisi N/KN membutuhkan Media Feature Pack agar video mirroring dapat ditampilkan.";
+                        let err_msg = "Windows N/KN edition requires Microsoft Media Feature Pack to decode video mirroring.";
                         let err_json = iphone_link_apple::mirror::global_set_screen_error(
                             effective_target_udid.as_deref(),
                             &req_transport,
@@ -13588,7 +13561,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         };
                         return HttpResponse::ok_json(&enriched);
                     } else if !cap.hevc_mft_available && cap.h264_mft_available {
-                        let msg_id = "Codec Video HEVC belum terpasang pada akun Windows ini. Pasang HEVC Gratis untuk USB 60fps + kontrol penuh, atau gunakan AirPlay sementara (tampilan & audio).";
+                        let msg_id = "HEVC Video Extensions is not installed for this Windows user yet. Install Free HEVC for 60fps USB + full control, or use AirPlay temporarily (view & audio only).";
                         let msg_en = "HEVC Video Extensions is not installed for this Windows user yet. Install Free HEVC for 60fps USB + full control, or use AirPlay temporarily (view & audio only).";
                         let payload = format!(
                             r#"{{"ok":false,"phase":"idle","stage":"","requiresDecision":true,"decisionReason":"hevc_mft_missing","hevcMftAvailable":false,"h264MftAvailable":true,"message_id":"{}","message_en":"{}"}}"#,
@@ -13616,7 +13589,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 } else {
                     None
                 };
-                // Tahap 257/259: Tear down any lingering Bluetooth A2DP bridge before starting
+                // Stage 257/259: Tear down any lingering Bluetooth A2DP bridge before starting
                 // AirPlay H.264, and load persisted user audio preferences (volume/buffer/lipSync).
                 iphone_link_audio::stop_global_pc_audio_bridge();
                 if let Ok(st_pref) = state.lock() {
@@ -13664,7 +13637,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         let err_json = iphone_link_apple::mirror::global_set_screen_error(
                             target_udid.as_deref(),
                             &req_transport,
-                            &format!("Gagal memulai penerima AirPlay H.264: {e}"),
+                            &format!("Failed to start AirPlay H.264 receiver: {e}"),
                         );
                         return HttpResponse::ok_json(&err_json);
                     }
@@ -13730,7 +13703,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
             };
 
             if is_wifi && explicit_honest_gate != Some(false) {
-                // Stage 1 (Tahap 240/247 — Target Lock & REAL Wireless Wi-Fi RemotePairing + TLS 1.2 PSK 0x00A8):
+                // Stage 1 (Stage 240/247 — Target Lock & REAL Wireless Wi-Fi RemotePairing + TLS 1.2 PSK 0x00A8):
                 // Strictly honor explicit `req_udid` or `state.selected_udid` (NEVER silently hijack with stale cache!).
                 let (selected_state_udid, user_explicit_flag, last_sel_udid) = state
                     .lock()
@@ -13799,10 +13772,10 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                     };
                     match ip_opt.or(wmeta.last_ip.as_deref()).filter(|s| !s.is_empty()) {
                         Some(ip_s) => format!(
-                            "{dev_label} di {ip_s} sedang offline/terkunci. Pilih perangkat lain di Launchpad atau nyalakan layarnya."
+                            "{dev_label} at {ip_s} is offline or locked. Choose another device in the Launchpad or wake its screen."
                         ),
                         None => format!(
-                            "{dev_label} sedang offline/terkunci di jaringan Wi-Fi. Pilih perangkat lain di Launchpad atau nyalakan layarnya."
+                            "{dev_label} is offline or locked on the Wi-Fi network. Choose another device in the Launchpad or wake its screen."
                         ),
                     }
                 };
@@ -13835,7 +13808,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         }
                     }
 
-                    // Tahap 241/244/249: Fast zero-blocking handoff to real Wi-Fi worker!
+                    // Stage 241/244/249: Fast zero-blocking handoff to real Wi-Fi worker!
                     iphone_link_apple::diag_log::record("wifi_preflight", "handoff_to_rp_worker");
                     let cached_ws = get_wifi_status(Some(&rec.udid), false);
                     let ip_hint = cached_ws.ip.as_deref().unwrap_or("");
@@ -13884,9 +13857,9 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                         iphone_link_apple::diag_log::record("wifi_preflight", "missing_remote_plist");
                         let wmeta = iphone_link_apple::wifi::read_device_metadata_from_wifi_state(pinned_u);
                         let err_msg = if wmeta.last_ip.is_some() || wmeta.wifi_enabled {
-                            "Record RemotePairing Wi-Fi (remote_<udid>.plist) belum dibuat. Hubungkan kabel USB 1x lalu klik 'Atur Wi-Fi'. / Wi-Fi RemotePairing record has not been created yet. Connect USB once and click 'Set up Wi-Fi'.".to_string()
+                            "Wi-Fi RemotePairing record has not been created yet. Connect USB once and click 'Set up Wi-Fi'.".to_string()
                         } else {
-                            "iPhone belum dipasangkan untuk Wi-Fi nirkabel. Colok kabel USB 1x lalu klik 'Atur Wi-Fi'. / iPhone is not paired for wireless Wi-Fi yet. Connect USB once and click 'Set up Wi-Fi'.".to_string()
+                            "iPhone is not paired for wireless Wi-Fi yet. Connect USB once and click 'Set up Wi-Fi'.".to_string()
                         };
                         let err_json = iphone_link_apple::mirror::global_set_screen_error(
                             Some(pinned_u),
@@ -13930,10 +13903,10 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 iphone_link_apple::diag_log::record("wifi_preflight", "missing_remote_plist");
                 let wifi_hint = if let Some(ref ip_str) = resolved_ip {
                     format!(
-                        "iPhone terdeteksi di Wi-Fi ({ip_str}), tetapi belum diatur untuk RemotePairing Wi-Fi. Colok kabel USB 1x lalu klik 'Atur Wi-Fi'. / iPhone found on Wi-Fi ({ip_str}), but Wi-Fi RemotePairing is not set up yet. Connect USB once and click 'Set up Wi-Fi'."
+                        "iPhone found on Wi-Fi ({ip_str}), but Wi-Fi RemotePairing is not set up yet. Connect USB once and click 'Set up Wi-Fi'."
                     )
                 } else {
-                    "Record RemotePairing Wi-Fi belum tersedia dan iPhone belum terhubung via USB. Hubungkan kabel USB 1x lalu klik 'Atur Wi-Fi'. / Wi-Fi RemotePairing record missing and no USB iPhone detected. Connect USB once and click 'Set up Wi-Fi'.".to_string()
+                    "Wi-Fi RemotePairing record missing and no USB iPhone detected. Connect USB once and click 'Set up Wi-Fi'.".to_string()
                 };
                 let _ = format_offline_target_error;
                 let err_json = iphone_link_apple::mirror::global_set_screen_error(
@@ -13976,7 +13949,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                     let err_json = iphone_link_apple::mirror::global_set_screen_error(
                         req_udid.as_deref(),
                         &req_transport,
-                        "Perangkat iPhone USB tidak terdeteksi atau belum terpercaya (Trust). Hubungkan kabel USB dan buka kunci iPhone. / USB iPhone not detected or not trusted yet. Connect USB cable and unlock your iPhone.",
+                        "USB iPhone not detected or not trusted yet. Connect USB cable and unlock your iPhone.",
                     );
                     if let Ok(mut st) = state.lock() {
                         st.is_streaming = false;
@@ -14018,7 +13991,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
                 );
             }
             let scr_json = iphone_link_apple::mirror::global_screen_status_json();
-            // Tahap 243/244 Pilar 1: Only trigger auto-audio when bridge is neither active nor connecting,
+            // Stage 243/244 Pillar 1: Only trigger auto-audio when bridge is neither active nor connecting,
             // and NEVER stop audio on transient/stale `phase:"error"` polls (audio auto-stops cleanly on
             // explicit `/api/screen/stop`, `DELETE /api/screen`, and `WM_CLOSE`).
             if scr_json.contains(r#""phase":"running""#)
@@ -14073,7 +14046,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         let req_udid = parse_string_param(&req.body, "udid")
             .or_else(|| extract_query_param(&req.query, "udid"));
         let scan_resp = scan_wifi_json(req_udid.as_deref(), 150);
-        // Tahap 243 Pilar 4: Immediately refresh WIFI_STATUS_STREAM_CACHE after mDNS scan
+        // Stage 243 Pillar 4: Immediately refresh WIFI_STATUS_STREAM_CACHE after mDNS scan
         // so subsequent GET /api/status calls see the newly discovered IP + reachable:true right away!
         let fresh_payload = get_wifi_status(req_udid.as_deref(), false);
         let cache_udid = fresh_payload
@@ -14096,7 +14069,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         if live_phase == "running" || live_phase == "starting" {
             iphone_link_apple::diag_log::record("wifi_pair", "blocked_while_streaming");
             return HttpResponse::ok_json(
-                r#"{"ok":false,"native":true,"busy":true,"error":"streaming_active","message_id":"Hentikan mirroring terlebih dahulu sebelum mengatur Wi-Fi agar koneksi USB tidak terputus.","message_en":"Stop mirroring first before setting up Wi-Fi so the active USB connection is not interrupted."}"#,
+                r#"{"ok":false,"native":true,"busy":true,"error":"streaming_active","message_id":"Stop mirroring first before setting up Wi-Fi so the active USB connection is not interrupted.","message_en":"Stop mirroring first before setting up Wi-Fi so the active USB connection is not interrupted."}"#,
             );
         }
         let req_udid = parse_string_param(&req.body, "udid")
@@ -14224,7 +14197,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         if let Some(resp) = forward_to_stream_server(req) {
             return resp;
         }
-        // Tahap 255 Pilar 2: Pure AirPlay Standalone has zero HID channel — return calm HTTP 200
+        // Stage 255 Pillar 2: Pure AirPlay Standalone has zero HID channel — return calm HTTP 200
         // without spamming dead HID packets or error telemetry.
         if iphone_link_apple::mirror::is_airplay_standalone_no_hid_active() {
             return HttpResponse::ok_json(
@@ -14345,7 +14318,7 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
         }
     }
 
-    // 9. Static File Serving — Zero-I/O In-Memory Embedded Web & Icon Assets (Tahap 232)
+    // 9. Static File Serving — Zero-I/O In-Memory Embedded Web & Icon Assets (Stage 232)
     let clean_rel = if path.is_empty() || path == "/" || path == "/index.html" {
         "index.html"
     } else if path == "/mirror"
@@ -14456,13 +14429,13 @@ fn transform_mirror_html(raw: &str) -> String {
         let diag_overlay_html = r##"<div id="v4-mirror-diag-overlay" class="v4-mirror-diag-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="v4-diag-title">
   <div class="v4-mirror-diag-card">
     <div id="v4-diag-badge" class="v4-mirror-diag-badge">Codec / Decoder</div>
-    <div id="v4-diag-title" class="v4-mirror-diag-title">Video Decoder Perlu Diperbaiki</div>
-    <div id="v4-diag-desc" class="v4-mirror-diag-desc">PC Windows Anda belum dapat mendekode stream video H.265/HEVC dari iPhone.</div>
+    <div id="v4-diag-title" class="v4-mirror-diag-title">Video decoder needs repair</div>
+    <div id="v4-diag-desc" class="v4-mirror-diag-desc">Your Windows PC cannot decode the H.265/HEVC video stream from iPhone yet.</div>
     <div class="v4-mirror-diag-actions">
-      <button id="btn-diag-install-hevc" class="v4-diag-btn v4-diag-btn-primary" type="button">Install HEVC Gratis</button>
-      <button id="btn-diag-switch-airplay" class="v4-diag-btn v4-diag-btn-secondary" type="button">Pindah ke Mode H.264 (AirPlay)</button>
-      <button id="btn-diag-soft-decode" class="v4-diag-btn v4-diag-btn-secondary" type="button">Coba Software Decode</button>
-      <button id="btn-diag-copy-info" class="v4-diag-btn v4-diag-btn-ghost" type="button">Salin Info Diagnostik</button>
+      <button id="btn-diag-install-hevc" class="v4-diag-btn v4-diag-btn-primary" type="button">Install Free HEVC</button>
+      <button id="btn-diag-switch-airplay" class="v4-diag-btn v4-diag-btn-secondary" type="button">Switch to H.264 Mode (AirPlay)</button>
+      <button id="btn-diag-soft-decode" class="v4-diag-btn v4-diag-btn-secondary" type="button">Try Software Decode</button>
+      <button id="btn-diag-copy-info" class="v4-diag-btn v4-diag-btn-ghost" type="button">Copy Diagnostic Info</button>
     </div>
     <div id="v4-diag-feedback" class="v4-mirror-diag-feedback" hidden></div>
   </div>
@@ -14947,7 +14920,7 @@ window.__v4ComputeExactMacroblockTrim = function(sourceFrame, rawW, rawH, mode, 
 function drawFrame(f) {"##,
                     );
                     js_text = js_text.replace(
-                        r##"    // Tahap 74/125/130/276: preserve legacy disableNativeTrim token + disable trim on native landscape frames (rawW > rawH)
+                        r##"    // Stage 74/125/130/276: preserve legacy disableNativeTrim token + disable trim on native landscape frames (rawW > rawH)
     const isAirplayOrH264 = window._isAirPlayStream === true || (typeof _currentCodec === "string" && (_currentCodec.startsWith("avc") || _currentCodec.startsWith("h264")));
     const disableNativeTrim = effectiveIpad || (fitMode === "contain") || isAirplayOrH264;
     const isNativeLandscapeFrame = rawW > rawH;
@@ -15067,7 +15040,7 @@ function drawFrame(f) {"##,
                     js_text.push_str(
                         r##"
 
-// __V4_TAHAP185_HEVC_PROMPT__ - 1-Click HEVC Codec Installer Overlay (delegates to Tahap 248 #v4-mirror-diag-overlay)
+// __V4_TAHAP185_HEVC_PROMPT__ - 1-Click HEVC Codec Installer Overlay (delegates to Stage 248 #v4-mirror-diag-overlay)
 window.__v4ShowHevcInstallOverlay = function(codec) {
   try {
     if (typeof window.__v5ShowMirrorDiagOverlay === "function") {
@@ -15344,8 +15317,8 @@ impl NativeServer {
             .set_nonblocking(true)
             .map_err(|e| format!("Failed to set nonblocking: {}", e))?;
 
-        // Tahap 243/247: 1x parallel background Wi-Fi auto-discovery on startup across ALL paired
-        // devices (0 network I/O when 0 paired devices -> 100% Clean Slate Tahap 246).
+        // Stage 243/247: 1x parallel background Wi-Fi auto-discovery on startup across ALL paired
+        // devices (0 network I/O when 0 paired devices -> 100% Clean Slate Stage 246).
         let _ = thread::Builder::new()
             .name("iphone-wifi-boot-probe".into())
             .spawn(|| {
@@ -15494,9 +15467,9 @@ mod tests {
             assert_eq!(resp_mjs.status_code, 200);
             let mjs = String::from_utf8_lossy(&resp_mjs.body);
             assert!(mjs.contains("__V4_TAHAP179_AUTOFIT__"), "mirror.js must keep Auto-Fit marker");
-            assert!(mjs.contains("__V4_TAHAP180_DYNAMIC_AUTOFIT__"), "mirror.js must preserve Tahap 180 marker");
-            assert!(mjs.contains("__V4_TAHAP181_DYNAMIC_AUTOFIT__"), "mirror.js must preserve Tahap 181 marker");
-            assert!(mjs.contains("__V4_TAHAP182_INSTANT_LOCK__"), "mirror.js must apply Tahap 182 instant Frame-0 Apple macroblock lock");
+            assert!(mjs.contains("__V4_TAHAP180_DYNAMIC_AUTOFIT__"), "mirror.js must preserve Stage 180 marker");
+            assert!(mjs.contains("__V4_TAHAP181_DYNAMIC_AUTOFIT__"), "mirror.js must preserve Stage 181 marker");
+            assert!(mjs.contains("__V4_TAHAP182_INSTANT_LOCK__"), "mirror.js must apply Stage 182 instant Frame-0 Apple macroblock lock");
             assert!(mjs.contains("__v4ComputeExactMacroblockTrim"), "mirror.js must invoke __v4ComputeExactMacroblockTrim inside drawFrame");
             assert!(!mjs.contains("14 * scaleW"), "mirror.js must NOT contain legacy hardcoded 14 * scaleW trim");
             assert!(mjs.contains("right: 38, bottom: 58"), "1216x2656 baseline must trim 38px right and 58px bottom (1178x2598)");
@@ -15516,11 +15489,11 @@ mod tests {
             let resp_mcss = handle_request(&req_mirror_css, &state, &web_root);
             assert_eq!(resp_mcss.status_code, 200);
             let mcss = String::from_utf8_lossy(&resp_mcss.body);
-            assert!(mcss.contains("__V4_TAHAP179_MIRROR_CSS__"), "mirror.css must apply Tahap 179 CSS patch");
+            assert!(mcss.contains("__V4_TAHAP179_MIRROR_CSS__"), "mirror.css must apply Stage 179 CSS patch");
             assert!(mcss.contains("object-fit: fill !important;"), "mirror.css must use object-fit: fill for Auto-Fit");
         }
 
-        // Verify Tahap 182 Super Retina width lock on /api/window/sync_device_aspect (340/347 -> 346, 422 -> 422)
+        // Verify Stage 182 Super Retina width lock on /api/window/sync_device_aspect (340/347 -> 346, 422 -> 422)
         for (req_w, exp_w) in [(340, 346), (347, 346), (422, 422)] {
             let req_aspect = HttpRequest {
                 method: "POST".to_string(),
@@ -15537,7 +15510,7 @@ mod tests {
             assert!(aspect_json.contains(&expected_tok), "sync_device_aspect({}) expected {}, got {}", req_w, expected_tok, aspect_json);
         }
 
-        // Verify /v4_true_acrylic.css and /v4_bridge.js include Tahap 182 #update-channel-group & Document.prototype fixes
+        // Verify /v4_true_acrylic.css and /v4_bridge.js include Stage 182 #update-channel-group & Document.prototype fixes
         let resp_css = handle_request(&HttpRequest {
             method: "GET".to_string(), path: "/v4_true_acrylic.css".to_string(),
             query: String::new(), headers: HashMap::new(), body: String::new(), body_bytes: Vec::new(),
@@ -15580,7 +15553,7 @@ mod tests {
         let _ocr_guard = crate::ocr_engine::CRATE_GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let state = Arc::new(Mutex::new(AppState::default()));
 
-        // 1. Verify V4_BRIDGE_JS includes Tahap 183 PIN persistence & tray update handlers
+        // 1. Verify V4_BRIDGE_JS includes Stage 183 PIN persistence & tray update handlers
         assert!(V4_BRIDGE_JS.contains("hydratePinFromSettings"));
         assert!(V4_BRIDGE_JS.contains("persistUnlockPinDual"));
         assert!(V4_BRIDGE_JS.contains("guardPinInputAgainstAccidentalWipe"));
@@ -15702,7 +15675,7 @@ mod tests {
         let _guard = TEST_SERIAL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut state_raw = AppState::default();
         assert_eq!(state_raw.fit_mode, "autofit");
-        assert_eq!(state_raw.language, Lang::Id);
+        assert_eq!(state_raw.language, Lang::En);
 
         let full_patch = r#"{"language":"en","theme":"light","fitMode":"contain","deviceProfile":"ipad","autoRotate":true,"crop":{"top":12,"bottom":24,"left":8,"right":16},"audioOut":"bluetooth","bluetoothA2dp":true,"audioVolume":72,"audioMuted":true,"audioBufferPreset":"high","lipSync":false,"trackpadSpeed":140,"crossPlatformShortcuts":false,"pastePcClipboard":false,"transport":"wifi","autoCheckUpdate":false,"updateChannel":"beta"}"#;
         let touched = apply_settings_json_body_to_state(full_patch, &mut state_raw);
@@ -15868,13 +15841,12 @@ mod tests {
         assert_eq!(resolved_rt, rt_web);
         let _ = fs::remove_dir_all(&base);
 
-        // Verify V4_BRIDGE_JS contains ensureUpdaterCardExistsInDom & ID/EN labels
+        // Verify V4_BRIDGE_JS contains ensureUpdaterCardExistsInDom & English labels
         assert!(V4_BRIDGE_JS.contains("ensureUpdaterCardExistsInDom"));
-        assert!(V4_BRIDGE_JS.contains("PEMBARUAN PERANGKAT LUNAK"));
         assert!(V4_BRIDGE_JS.contains("SOFTWARE UPDATE"));
-        assert!(V4_BRIDGE_JS.contains("Saluran Pembaruan"));
-        assert!(V4_BRIDGE_JS.contains("Cek pembaruan otomatis saat dibuka"));
-        assert!(V4_BRIDGE_JS.contains("Periksa Pembaruan"));
+        assert!(V4_BRIDGE_JS.contains("Channel"));
+        assert!(V4_BRIDGE_JS.contains("Check automatically on startup"));
+        assert!(V4_BRIDGE_JS.contains("Check for updates"));
         assert!(V4_BRIDGE_JS.contains("cardUpdaterExists"));
     }
 
@@ -16170,14 +16142,14 @@ mod tests {
             None
         );
 
-        // 2. GET /api/shortcut/setup-info returns explicit anti-confusion IP fields alongside Tahap 215 fields
+        // 2. GET /api/shortcut/setup-info returns explicit anti-confusion IP fields alongside Stage 215 fields
         let req_info = HttpRequest::parse(b"GET /api/shortcut/setup-info HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n\r\n").unwrap();
         let resp_info = handle_request(&req_info, &state, Path::new("web"));
         assert_eq!(resp_info.status_code, 200);
         let info_json = String::from_utf8_lossy(&resp_info.body);
         assert!(info_json.contains(r#""pc_lan_ip":"#), "missing pc_lan_ip in {info_json}");
         assert!(info_json.contains(r#""iphone_lan_ip":"#), "missing iphone_lan_ip in {info_json}");
-        assert!(info_json.contains(r#""ip_warning_id":"[GUNAKAN IP PC:"#), "missing ip_warning_id in {info_json}");
+        assert!(info_json.contains(r#""ip_warning_id":"[USE PC IP:"#), "missing ip_warning_id in {info_json}");
         assert!(info_json.contains(r#""ip_warning_en":"[USE PC IP:"#), "missing ip_warning_en in {info_json}");
         assert!(info_json.contains("shortcut_endpoint_template"), "missing template in {info_json}");
         assert!(!info_json.contains('\u{26a1}') && !info_json.contains('\u{26a0}'), "must not contain forbidden emojis in {info_json}");
@@ -16405,7 +16377,7 @@ mod tests {
             "got {body_get}"
         );
 
-        // 2. POST /api/wifi/pair (disconnected -> bilingual guidance)
+        // 2. POST /api/wifi/pair (disconnected -> clear guidance)
         let req_pair_disc = HttpRequest::parse(b"POST /api/wifi/pair HTTP/1.1\r\nHost: 127.0.0.1:8765\r\nContent-Length: 2\r\n\r\n{}").unwrap();
         let resp_pair_disc = handle_request(&req_pair_disc, &state, Path::new("web"));
         assert_eq!(resp_pair_disc.status_code, 200);
@@ -16656,7 +16628,7 @@ mod tests {
         .to_string();
         assert!(pin_resp.contains(r#""dpapiEncrypted":true"#), "got {pin_resp}");
 
-        let _ = handle_request(&post("/api/keyboard/typed", r#"{"text":"aman terkendali"}"#), &state, Path::new("web"));
+        let _ = handle_request(&post("/api/keyboard/typed", r#"{"text":"all under control"}"#), &state, Path::new("web"));
         let _ = handle_request(&post("/api/keyboard/typed", r#"{"commitLine":true}"#), &state, Path::new("web"));
 
         let wake_resp = String::from_utf8_lossy(
@@ -16676,7 +16648,7 @@ mod tests {
             }, &state, Path::new("web")).body,
         )
         .to_string();
-        assert!(typed_lines.contains("aman terkendali") && !typed_lines.contains("123456"), "got {typed_lines}");
+        assert!(typed_lines.contains("all under control") && !typed_lines.contains("123456"), "got {typed_lines}");
 
         // 4. Toggle onscreen keyboard (Eject 0x0C, 0x00B8 = 184) & 4-step Shift Latching paste
         let toggle_resp = String::from_utf8_lossy(
@@ -16886,7 +16858,7 @@ mod tests {
 
         let grab = String::from_utf8_lossy(
             &handle_request(
-                &post("/api/link/grab", r#"{"text":"Cek http5://vt.tiktok.com/ZSjX9k2Lm/ sekarang"}"#),
+                &post("/api/link/grab", r#"{"text":"Check http5://vt.tiktok.com/ZSjX9k2Lm/ now"}"#),
                 &state,
                 Path::new("web"),
             )
@@ -17727,7 +17699,7 @@ mod tests {
         assert!(css.contains("will-change: transform;"), "missing will-change transform");
         assert!(css.contains(".side-drawer .card"), "missing nested backdrop-filter override");
         assert!(css.contains("backdrop-filter: none !important;"));
-        assert!(css.contains(".app.is-fullsize.drawer-open .side-drawer"), "missing Tahap 91 FS drawer");
+        assert!(css.contains(".app.is-fullsize.drawer-open .side-drawer"), "missing Stage 91 FS drawer");
         assert!(css.contains("white-space: nowrap !important;"), "missing compact quick-nav guard");
 
         let resp_js = handle_request(
@@ -18207,7 +18179,7 @@ mod tests {
             *cache = (String::new(), 0);
         }
 
-        // 5. GET /api/screen exposes Tahap 242 telemetry & POST /api/screen is non-blocking (< 250 ms)
+        // 5. GET /api/screen exposes Stage 242 telemetry & POST /api/screen is non-blocking (< 250 ms)
         let t0 = std::time::Instant::now();
         let r_start = handle_request(
             &req_with("POST", "/api/screen", r#"{"transport":"usb","honestGate":false}"#),
@@ -18229,10 +18201,10 @@ mod tests {
                 && scr_body.contains(r#""auto_reconnect_count":"#)
                 && scr_body.contains(r#""last_disconnect_reason":null"#)
                 && scr_body.contains(r#""reconnecting":false"#),
-            "GET /api/screen missing Tahap 242 fields: {scr_body}"
+            "GET /api/screen missing Stage 242 fields: {scr_body}"
         );
 
-        // 6. V4_BRIDGE_JS & V4_TRUE_ACRYLIC_CSS contain Tahap 242 anti-blank reconnect guard
+        // 6. V4_BRIDGE_JS & V4_TRUE_ACRYLIC_CSS contain Stage 242 anti-blank reconnect guard
         let js_body = String::from_utf8_lossy(
             &handle_request(&req_with("GET", "/v4_bridge.js", ""), &state, Path::new("web")).body,
         )
@@ -18296,7 +18268,7 @@ mod tests {
             b_force.contains(r#""reconnecting":"#)
                 && b_force.contains(r#""pcBridgeConnecting":"#)
                 && b_force.contains(r#""pcBridgeActive":"#),
-            "GET /api/status?force=1 missing Tahap 243 fields: {b_force}"
+            "GET /api/status?force=1 missing Stage 243 fields: {b_force}"
         );
 
         let req_refresh = HttpRequest {
@@ -18311,7 +18283,7 @@ mod tests {
         assert_eq!(r_refresh.status_code, 200);
         assert!(String::from_utf8_lossy(&r_refresh.body).contains(r#""pcBridgeConnecting":"#));
 
-        // 4. V4_BRIDGE_JS & V4_TRUE_ACRYLIC_CSS contain Tahap 243 hooks
+        // 4. V4_BRIDGE_JS & V4_TRUE_ACRYLIC_CSS contain Stage 243 hooks
         assert!(V4_BRIDGE_JS.contains("installTahap243LaunchpadRefreshAndWifiBoot"));
         assert!(V4_BRIDGE_JS.contains("#launchpad-scan-btn"));
         assert!(V4_BRIDGE_JS.contains("pcBridgeConnecting"));
@@ -18332,7 +18304,7 @@ mod tests {
         assert!(V4_TRUE_ACRYLIC_CSS.contains("text-overflow: ellipsis !important;"));
         assert!(V4_TRUE_ACRYLIC_CSS.contains("border-radius: 999px !important;"));
         assert!(
-            V4_BRIDGE_JS.contains("Menyambung ulang")
+            V4_BRIDGE_JS.contains("Reconnecting")
                 && !V4_BRIDGE_JS.contains("pill.textContent = noteText ||"),
             "reconnect pill JS must sanitize noteText and never dump raw IO errors"
         );
@@ -19030,7 +19002,7 @@ mod tests {
         assert!(m_js.contains("__v5SimulateDecodeErrorForTest"));
         assert!(m_js.contains("mirror-first-frame"));
 
-        // 5. app.js Pilar 1 micro-glitch boot tab Wi-Fi fix
+        // 5. app.js Pillar 1 micro-glitch boot tab Wi-Fi fix
         assert!(EMBEDDED_APP_JS.contains("resolveInitialTransport"));
         assert!(EMBEDDED_APP_JS.contains("syncLaunchpadSwitchWifiButton"));
         assert!(EMBEDDED_APP_JS.contains("window.currentTransport"));
@@ -19218,7 +19190,7 @@ mod tests {
             b_after.contains(r#""wifiOnline": true"#)
                 && b_after.contains(r#""reachable": true"#)
                 && b_after.contains(synth_ip),
-            "Post-stop /api/status must stay Wi-Fi online (zero iPhone Terputus flash): {b_after}"
+            "Post-stop /api/status must stay Wi-Fi online (zero iPhone Disconnected flash): {b_after}"
         );
         assert_eq!(state.lock().unwrap().audio_routing, "pc");
 
@@ -19245,7 +19217,7 @@ mod tests {
 
     #[test]
     fn test_tahap249_topbar_pill_honesty_and_hw_decode_sticky_guard() {
-        // 1. mirror.js Pilar 1: Zero sticky software decode + 1x HW auto-upgrade + decodeQueueSize cap
+        // 1. mirror.js Pillar 1: Zero sticky software decode + 1x HW auto-upgrade + decodeQueueSize cap
         let m_js = get_embedded_mirror_js();
         assert!(m_js.contains("_hwTransientRecoveries"));
         assert!(m_js.contains("_goodHwFramesSinceRecovery"));
@@ -19257,11 +19229,11 @@ mod tests {
         assert!(m_js.contains("ActiveAccelMode:"));
         assert!(m_js.contains("HwTransientRecoveries:"));
         assert!(m_js.contains("DroppedBacklogDeltas:"));
-        // Preserve Tahap 248 Mock M-5 diagnostic overlay & test hook
+        // Preserve Stage 248 Mock M-5 diagnostic overlay & test hook
         assert!(m_js.contains("__v5SimulateDecodeErrorForTest"));
         assert!(m_js.contains("showMirrorDiagOverlay"));
 
-        // 2. app.js Pilar 3: Honest top-bar pills, connecting phase lock, audio badge preservation
+        // 2. app.js Pillar 3: Honest top-bar pills, connecting phase lock, audio badge preservation
         assert!(EMBEDDED_APP_JS.contains(r#"scrPhase === "starting""#));
         assert!(EMBEDDED_APP_JS.contains("driverExplicitlyMissing"));
         assert!(EMBEDDED_APP_JS.contains("!driverOk && !overWifi"));
@@ -19274,7 +19246,7 @@ mod tests {
             "triggerWifiScan must never pass stripped partial object without driver to renderPills"
         );
 
-        // 3. V4_BRIDGE_JS Pilar 3: Boot placeholder pill guard + same-tick Launchpad/pill sync + 3 audio retries
+        // 3. V4_BRIDGE_JS Pillar 3: Boot placeholder pill guard + same-tick Launchpad/pill sync + 3 audio retries
         assert!(V4_BRIDGE_JS.contains("isBootPlaceholder"));
         assert!(V4_BRIDGE_JS.contains("window.applyServerStatusState"));
         assert!(V4_BRIDGE_JS.contains("window.renderPills(s)"));
@@ -19283,7 +19255,7 @@ mod tests {
 
     #[test]
     fn test_tahap250_burst_tolerant_decode_queue_grace_and_fresh_wifi_auto_tab() {
-        // 1. mirror.js Pilar 1: Cold-Start GPU Shader Grace (6000 ms), sustained backlog >= 12 @ 450 ms,
+        // 1. mirror.js Pillar 1: Cold-Start GPU Shader Grace (6000 ms), sustained backlog >= 12 @ 450 ms,
         //    non-freezing soft PLI hint (6..=11), zero aggressive qSize >= 3 delta drop!
         let m_js = get_embedded_mirror_js();
         assert!(m_js.contains("_COLD_START_SHADER_GRACE_MS = 6000"));
@@ -19298,12 +19270,12 @@ mod tests {
             !m_js.contains("if (!isKey && qSize >= 3)"),
             "Aggressive qSize >= 3 delta drop that caused 3s Wi-Fi freeze MUST be removed!"
         );
-        // Preserve Tahap 248/249 anti-sticky HW decode & Mock M-5
+        // Preserve Stage 248/249 anti-sticky HW decode & Mock M-5
         assert!(m_js.contains("_hwTransientRecoveries"));
         assert!(m_js.contains("decoder_hw_auto_upgrade"));
         assert!(m_js.contains("__v5SimulateDecodeErrorForTest"));
 
-        // 2. app.js Pilar 3: Explicit separation of userExplicitlyClickedTransport vs fresh-install boot
+        // 2. app.js Pillar 3: Explicit separation of userExplicitlyClickedTransport vs fresh-install boot
         assert!(EMBEDDED_APP_JS.contains("let userExplicitlyClickedTransport = false"));
         assert!(EMBEDDED_APP_JS.contains("let hasSavedExplicitTransport = Boolean("));
         assert!(EMBEDDED_APP_JS.contains("!userExplicitlyClickedTransport && !hasSavedExplicitTransport"));
@@ -19313,7 +19285,7 @@ mod tests {
             "setTransport must NOT write localStorage handset-transport on programmatic non-user reload!"
         );
 
-        // 3. V4_BRIDGE_JS Pilar 3: Fresh install (hasUserSettingsFile=false) clears handset-transport
+        // 3. V4_BRIDGE_JS Pillar 3: Fresh install (hasUserSettingsFile=false) clears handset-transport
         //    and sanitizer respects auto-switched window.currentTransport === 'wifi'
         assert!(V4_BRIDGE_JS.contains("if (initData.hasUserSettingsFile && initData.transport)"));
         assert!(V4_BRIDGE_JS.contains("localStorage.removeItem('handset-transport')"));
@@ -19455,7 +19427,7 @@ mod tests {
         assert!(m_js.contains("AirplayMirrorLoopAlive:"));
         assert!(m_js.contains("LastDecodeError:"));
 
-        // (f) /api/status exposes all 5 new Tahap 254 PII-free telemetry keys
+        // (f) /api/status exposes all 5 new Stage 254 PII-free telemetry keys
         let state = Arc::new(Mutex::new(AppState::default()));
         let req = HttpRequest {
             method: "GET".to_string(),
@@ -19478,7 +19450,7 @@ mod tests {
             let spaced = key.replace(":", ": ");
             assert!(
                 body.contains(key) || body.contains(&spaced),
-                "/api/status missing Tahap 254 telemetry key {key}"
+                "/api/status missing Stage 254 telemetry key {key}"
             );
         }
     }
@@ -19500,7 +19472,7 @@ mod tests {
         assert!(EMBEDDED_INDEX_HTML.contains(r#"id="stream-mode-desc""#));
 
         // 2. Auto router strictly routes iOS 27.2 & unknown -> CoreDeviceNativeHevc,
-        //    iOS 18.5 & iOS 16.7.10 -> AirPlayStandalone (Tahap 293 Opsi 2)
+        //    iOS 18.5 & iOS 16.7.10 -> AirPlayStandalone (Stage 293 Option 2)
         use iphone_link_apple::link::{resolve_ios_mirror_route, IosMirrorRoute};
         assert_eq!(resolve_ios_mirror_route("27.2"), IosMirrorRoute::CoreDeviceNativeHevc);
         assert_eq!(resolve_ios_mirror_route(""), IosMirrorRoute::CoreDeviceNativeHevc);
@@ -19758,9 +19730,7 @@ mod tests {
 
         let app_js = EMBEDDED_APP_JS;
         assert!(app_js.contains("/api/audio/airplay-mute"));
-        assert!(app_js.contains("Audio AirPlay Aktif (44.1 kHz)"));
         assert!(app_js.contains("AirPlay Audio Active (44.1 kHz)"));
-        assert!(app_js.contains("AirPlay H.264 Full HD 60 FPS + Audio PC (tanpa sentuh/keyboard)"));
         assert!(app_js.contains("AirPlay H.264 Full HD 60 FPS + PC Audio (no touch/keyboard)"));
 
         let mirror_js = EMBEDDED_MIRROR_JS;
@@ -19923,7 +19893,7 @@ mod tests {
         let _ = handle_request(&req_post("/api/screen", "{}"), &state, Path::new("web"));
         let _ = iphone_link_apple::mirror::global_stop_screen();
 
-        // 2. Tahap 293 Opsi 1+2: iOS 17.4.1 & 26.0 over USB mode="auto" returns honest decision card
+        // 2. Stage 293 Option 1+2: iOS 17.4.1 & 26.0 over USB mode="auto" returns honest decision card
         //    (no silent USB->AirPlay hijack), and mode="airplay" uses pure AirPlayStandalone (hidControlAvailable=false).
         let r26 = handle_request(
             &req_post(
@@ -20017,7 +19987,7 @@ mod tests {
             body_bytes: Vec::new(),
         };
 
-        // 1. Tahap 293 Opsi 1: Windows 10 / Portable ZIP without HEVC (`hevc_mft_available=false`, inbox `h264_mft_available=true`)
+        // 1. Stage 293 Option 1: Windows 10 / Portable ZIP without HEVC (`hevc_mft_available=false`, inbox `h264_mft_available=true`)
         //    MUST present an honest decision card (`requiresDecision=true`, `decisionReason="hevc_mft_missing"`) instead of silent hijack,
         //    and explicit AirPlay mode works cleanly.
         env::set_var("IPHONE_LINK_MOCK_HEVC_MISSING", "1");
@@ -20254,14 +20224,14 @@ mod tests {
             !closed_running.tcp_port_27015_normal,
             "Port 27015 closed must NEVER report Normal just because registry/SCM exists"
         );
-        assert_eq!(closed_running.tcp_port_label_id, "Tidak Terjangkau");
+        assert_eq!(closed_running.tcp_port_label_id, "Unreachable");
 
         // Stopped service MUST report service_running == false with honest Stopped label
         let stopped = evaluate_apple_usb_diagnostics_pure(false, Win32ServiceState::Stopped, true);
         assert!(stopped.driver_installed);
         assert!(!stopped.service_running);
         assert!(!stopped.tcp_port_27015_normal);
-        assert_eq!(stopped.service_label_id, "Terpasang, tapi Berhenti");
+        assert_eq!(stopped.service_label_id, "Installed, but Stopped");
 
         // Open port 27015 -> true
         let healthy = evaluate_apple_usb_diagnostics_pure(true, Win32ServiceState::Running, true);
@@ -20751,7 +20721,7 @@ mod tests {
         let report = build_zero_pii_diagnostic_report(&state);
         assert!(report.contains("usb_hevc_diagnostics:"));
 
-        // Zero-Poll audio poller check: `"device"` (Hanya perangkat) MUST NOT poll every 1.2s
+        // Zero-Poll audio poller check: `"device"` (Device only) MUST NOT poll every 1.2s
         assert!(!crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "device", false));
         assert!(!crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "pc", true));
         assert!(crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "pc", false));

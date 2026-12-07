@@ -1,4 +1,4 @@
-//! Tahap 265 — Full 1:1 Native Input Engine for `--native-ui` (`LiveVideoHwnd`, Win32 Subclass, & Slint).
+//! Stage 265 — Full 1:1 Native Input Engine for `--native-ui` (`LiveVideoHwnd`, Win32 Subclass, & Slint).
 //! Provides inverse-transformed touch routing, 120 Hz (`8 ms`) `ContinuousTouchpadScrollEngine`
 //! with Precision Touchpad fractional deltas & seamless re-anchor, 1:1 horizontal 2-finger swipe,
 //! Ctrl+Wheel pinch zoom, Ctrl->Cmd iOS shortcuts, 4-step Shift Latching typing, PIN-Input Safe Guard,
@@ -974,7 +974,7 @@ struct ScrollWorkerShared {
     stop: bool,
 }
 
-/// 120 Hz (`8 ms`) Precision Touchpad fluid scroll engine (Tahap 269 Axis-Locked):
+/// 120 Hz (`8 ms`) Precision Touchpad fluid scroll engine (Stage 269 Axis-Locked):
 /// `+35%` base travel gain (`0.19`), adaptive flick accel (`1.0x..1.45x`), `0.36` exponential smoothing
 /// (`0.062` clamp), Dominant `ActiveAxis` lock, opposite-edge `0.78`/`0.22` runway (`x = 0.48`),
 /// and `68 ms` inertia-preserving `touchUp` with `>= 2200` HID universal travel guarantee.
@@ -1646,7 +1646,7 @@ mod tests {
         assert!(!release.last().unwrap().contact, "IDLE_RELEASE_MS must emit velocity-preserving touchUp");
         assert!(!up.active);
 
-        // Horizontal 2-finger swipe retains 1:1 Tahap 259 direction across Portrait & Landscape
+        // Horizontal 2-finger swipe retains 1:1 Stage 259 direction across Portrait & Landscape
         let hw_p = compute_horizontal_swipe_steps(0.5, 0.5, -120, 100, 0);
         assert!(hw_p[hw_p.len() - 2].x > hw_p[0].x);
         let hw_l = compute_horizontal_swipe_steps(0.5, 0.5, -120, 100, 270);
@@ -2028,7 +2028,7 @@ mod tests {
         let (tr200, pv200, _mh200, _st200) = simulate_precision_touchpad_burst(200);
 
         println!(
-            "[TAHAP286_SCROLL_METRICS] 30%={{travel:{tr30:.1},peak_vel:{pv30:.1},handoff:{mh30},brake_ticks:{st30}}} | \
+            "[STAGE286_SCROLL_METRICS] 30%={{travel:{tr30:.1},peak_vel:{pv30:.1},handoff:{mh30},brake_ticks:{st30}}} | \
 65%={{travel:{tr65:.1},peak_vel:{pv65:.1},handoff:{mh65}}} | \
 100%={{travel:{tr100:.1},peak_vel:{pv100:.1}}} | \
 140%={{travel:{tr140:.1},peak_vel:{pv140:.1}}} | \

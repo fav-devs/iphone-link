@@ -2,7 +2,7 @@
 //! `POST /pair-verify`, `POST /fp-setup`, `OPTIONS`, `SETUP`, `RECORD`, `GET_PARAMETER`,
 //! `SET_PARAMETER`, `FLUSH`, `POST /feedback`, `TEARDOWN`).
 //!
-//! Tahap 253 Hardening for Click-#1 Stability (`iOS 16–27`):
+//! Stage 253 Hardening for Click-#1 Stability (`iOS 16–27`):
 //! - Per-stream `TEARDOWN` (tearing down audio `type=96` NEVER kills video `type=110` or closes RTSP!)
 //! - Combined `SETUP` Stage 1 & Stage 2 handling (never drops `streams` when sent alongside `ekey`/`eiv`)
 //! - Bi-directional UDP NTP `timingPort` (answers incoming `0xD2 -> 0xD3` AND queries peer clock every 3s)
@@ -178,7 +178,7 @@ fn safe_timing_protocol(dict: &Dictionary) -> &'static str {
     }
 }
 
-/// Bi-directional AirPlay NTP Timing UDP socket (Tahap 256/257 Hardening):
+/// Bi-directional AirPlay NTP Timing UDP socket (Stage 256/257 Hardening):
 /// - Disables WinSock2 `SIO_UDP_CONNRESET` (`0x9800_000C`) so ICMP Port Unreachable NEVER poisons
 ///   subsequent `recv_from()` calls on Windows!
 /// - Non-blocking `WSAPoll` loop (zero `SO_RCVTIMEO` IRP hazards).
@@ -376,7 +376,7 @@ fn try_process_event_buffer(stream: &mut TcpStream, buf: &mut Vec<u8>) {
     }
 }
 
-/// Multi-connection AirPlay `eventPort` TCP server (Tahap 256 Hardening):
+/// Multi-connection AirPlay `eventPort` TCP server (Stage 256 Hardening):
 /// Accepts every incoming connection immediately (`<= 10 ms`), logs `event_accept` / `event_eof`,
 /// replies `200 OK` to any framed RTSP/HTTP request arriving on the channel while keeping every
 /// connection alive (NEVER closing on `WouldBlock` or audio `TEARDOWN type=96`).
@@ -699,7 +699,7 @@ fn dispatch_rtsp(
             (RtspResponse::ok(), false)
         }
         ("TEARDOWN", _) => {
-            // Tahap 253/256/257 Pilar 1: Per-stream TEARDOWN (1:1 zenlink-airplay/src/server.rs:289-315).
+            // Stage 253/256/257 Pillar 1: Per-stream TEARDOWN (1:1 zenlink-airplay/src/server.rs:289-315).
             // iOS frequently sends TEARDOWN for audio (type=96) during first-click startup while
             // keeping mirror video (type=110), eventPort, timingPort, and RTSP alive!
             inc_trace_teardown();
@@ -995,10 +995,10 @@ impl AirPlayServer {
     ) -> Result<Self, String> {
         let name = name.into();
         let listener = bind_tcp_reuseaddr(port)
-            .map_err(|e| format!("AirPlay RTSP bind port {port} gagal: {e}"))?;
+            .map_err(|e| format!("AirPlay RTSP bind port {port} failed: {e}"))?;
         let actual_port = listener
             .local_addr()
-            .map_err(|e| format!("AirPlay local_addr gagal: {e}"))?
+            .map_err(|e| format!("AirPlay local_addr failed: {e}"))?
             .port();
         let _ = listener.set_nonblocking(true);
 
