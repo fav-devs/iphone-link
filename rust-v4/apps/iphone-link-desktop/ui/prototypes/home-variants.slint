@@ -1,0 +1,824 @@
+// Home screen design directions (prototype, not compiled into the app).
+// Four layouts for the idle / launch state, built from the real theme tokens
+// and icon set so the chosen one ports straight into main_window.slint.
+//
+// Constraints shared by every variant:
+// - 346 x 832 portrait window, transparent over DWM acrylic.
+// - 38 px title bar stays (drag region + caption buttons; Rust hit-tests it).
+// - The bottom 44 px slot is the quick-nav bar while mirroring; on the home
+//   screen it is free, so variants use it for their primary action.
+
+import { Theme } from "../theme.slint";
+import { FluentIcon } from "../icons.slint";
+
+struct Dev {
+    name: string,
+    model: string,
+    ios: string,
+    usb: bool,
+    wifi: bool,
+    online: bool,
+    selected: bool,
+}
+
+global Mock {
+    out property <[Dev]> devices: [
+        { name: "Favour's iPhone", model: "iPhone 17 Pro", ios: "iOS 27.2", usb: true, wifi: true, online: true, selected: true },
+        { name: "Studio iPhone", model: "iPhone 11 Pro Max", ios: "iOS 27.2.1", usb: false, wifi: true, online: false, selected: false },
+    ];
+}
+
+// Fake desktop behind the acrylic so translucency reads in screenshots.
+component Backdrop inherits Rectangle {
+    background: Theme.dark
+        ? @linear-gradient(155deg, #2B3240 0%, #17191F 55%, #2C2331 100%)
+        : @linear-gradient(155deg, #D9E1EC 0%, #F1F1F3 55%, #E9E0EC 100%);
+}
+
+component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <length> size: 28px;
+    in property <length> icon-size: 14px;
+    in property <bool> active;
+    width: size;
+    height: size;
+    border-radius: Theme.radius-md;
+    background: active ? Theme.accent-soft : (ta.has-hover ? Theme.control-hover : transparent);
+    FluentIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        name: root.icon;
+        icon-size: root.icon-size;
+        icon-color: root.active ? Theme.accent-text : Theme.text-secondary;
+    }
+    ta := TouchArea { }
+}
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <string> icon: "";
+    in property <color> tint: Theme.text-secondary;
+    in property <color> fill: Theme.control;
+    in property <bool> dot;
+    height: 22px;
+    horizontal-stretch: 0;
+    width: chip-row.preferred-width;
+    border-radius: Theme.radius-sm;
+    background: fill;
+    chip-row := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 8px;
+        spacing: 5px;
+        if root.dot : Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: root.tint;
+        }
+        if root.icon != "" : FluentIcon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            icon-size: 11px;
+            icon-color: root.tint;
+        }
+        Text {
+            text: root.label;
+            color: root.tint;
+            font-size: Theme.text-xs;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component PrimaryBtn inherits Rectangle {
+    in property <string> label: "Start mirroring";
+    in property <string> icon: "play";
+    in property <length> h: 44px;
+    height: h;
+    border-radius: Theme.radius-lg;
+    background: ta.has-hover ? Theme.action-hover : Theme.action;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000047;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        FluentIcon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            icon-size: 13px;
+            icon-color: Theme.action-text;
+        }
+        Text {
+            text: root.label;
+            color: Theme.action-text;
+            font-size: Theme.text-lg;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea { }
+}
+
+component Segmented inherits Rectangle {
+    in property <int> selected: 0;
+    in property <string> a: "Cable";
+    in property <string> a-icon: "usb";
+    in property <string> b: "Wi-Fi";
+    in property <string> b-icon: "wifi";
+    in property <length> h: 34px;
+    height: h;
+    border-radius: Theme.radius-md + 2px;
+    background: Theme.track;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for item[i] in [{ l: root.a, ic: root.a-icon }, { l: root.b, ic: root.b-icon }] : Rectangle {
+            border-radius: Theme.radius-md - 1px;
+            background: i == root.selected ? Theme.segment-active : transparent;
+            border-width: i == root.selected ? 1px : 0px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                FluentIcon {
+                    y: (parent.height - self.height) / 2;
+                    name: item.ic;
+                    icon-size: 13px;
+                    icon-color: i == root.selected ? Theme.text-primary : Theme.text-muted;
+                }
+                Text {
+                    text: item.l;
+                    color: i == root.selected ? Theme.text-primary : Theme.text-muted;
+                    font-size: Theme.text-sm;
+                    font-weight: i == root.selected ? 600 : 500;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component TitleBar inherits Rectangle {
+    in property <string> status: "Ready";
+    in property <bool> show-status: true;
+    height: 38px;
+    background: Theme.chrome;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 5px;
+        spacing: 6px;
+        Image {
+            y: (parent.height - self.height) / 2;
+            width: 20px;
+            height: 20px;
+            source: @image-url("../assets/logo.png");
+        }
+        if root.show-status : Chip {
+            y: (parent.height - self.height) / 2;
+            label: root.status;
+            dot: true;
+            tint: Theme.success-text;
+            fill: Theme.success-soft;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        IconBtn { y: (parent.height - self.height) / 2; icon: "audio-on"; size: 26px; icon-size: 13px; }
+        IconBtn { y: (parent.height - self.height) / 2; icon: "settings"; size: 26px; icon-size: 13px; }
+        IconBtn { y: (parent.height - self.height) / 2; icon: "minimize"; size: 26px; icon-size: 13px; }
+        IconBtn { y: (parent.height - self.height) / 2; icon: "close"; size: 26px; icon-size: 13px; }
+    }
+}
+
+// Line-art phone used by the hero and canvas variants.
+component PhoneArt inherits Rectangle {
+    in property <bool> lit: true;
+    in property <length> bezel: 4px;
+    border-radius: self.width * 0.17;
+    background: Theme.dark ? #0B0B0C : #1A1A1C;
+    border-width: 1.5px;
+    border-color: Theme.dark ? #FFFFFF33 : #00000040;
+    drop-shadow-blur: 30px;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-color: #00000066;
+    screen := Rectangle {
+        x: root.bezel;
+        y: root.bezel;
+        width: parent.width - 2 * root.bezel;
+        height: parent.height - 2 * root.bezel;
+        border-radius: parent.border-radius - root.bezel;
+        clip: true;
+        background: root.lit
+            ? @linear-gradient(165deg, #1D3A63 0%, #13233D 45%, #2A1B3D 100%)
+            : #111113;
+        @children
+    }
+    // Dynamic Island
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.bezel + parent.height * 0.022;
+        width: parent.width * 0.3;
+        height: parent.width * 0.085;
+        border-radius: self.height / 2;
+        background: #000000;
+    }
+}
+
+component SectionLabel inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.text-xs;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+}
+
+// ---------------------------------------------------------------------------
+// A. DEVICE HERO
+// One device front and centre: phone art, name, link chips, one big action.
+// ---------------------------------------------------------------------------
+export component VariantHero inherits Rectangle {
+    width: 346px;
+    height: 832px;
+    Backdrop { }
+    VerticalLayout {
+        TitleBar { }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.shell;
+            VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 8px;
+                padding-bottom: 16px;
+                spacing: 0px;
+                alignment: center;
+
+                Rectangle {
+                    height: 352px;
+                    PhoneArt {
+                        x: (parent.width - self.width) / 2;
+                        y: 0px;
+                        width: 156px;
+                        height: 332px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            Image {
+                                x: (parent.width - self.width) / 2;
+                                width: 48px;
+                                height: 48px;
+                                source: @image-url("../assets/logo.png");
+                            }
+                        }
+                    }
+                    // Ready badge overlapping the bottom of the phone
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: 318px;
+                        width: badge.preferred-width + 20px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: Theme.surface-raised;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        drop-shadow-blur: 10px;
+                        drop-shadow-color: #00000055;
+                        badge := HorizontalLayout {
+                            x: 10px;
+                            spacing: 6px;
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 3.5px;
+                                background: Theme.success;
+                            }
+                            Text {
+                                text: "Ready to mirror";
+                                color: Theme.text-primary;
+                                font-size: Theme.text-sm;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Favour's iPhone";
+                    color: Theme.text-primary;
+                    font-size: Theme.text-2xl;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Rectangle { height: 4px; }
+                Text {
+                    text: "iPhone 17 Pro · iOS 27.2";
+                    color: Theme.text-muted;
+                    font-size: Theme.text-md;
+                    horizontal-alignment: center;
+                }
+                Rectangle { height: 14px; }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Chip { label: "USB"; icon: "usb"; tint: Theme.success-text; fill: Theme.success-soft; }
+                    Chip { label: "Wi-Fi"; icon: "wifi"; tint: Theme.success-text; fill: Theme.success-soft; }
+                    Chip { label: "60 FPS · Full control"; tint: Theme.text-secondary; }
+                }
+                Rectangle { height: 26px; }
+
+                // Other devices: a single quiet row
+                Rectangle {
+                    height: 48px;
+                    border-radius: Theme.radius-lg;
+                    background: Theme.control;
+                    border-width: 1px;
+                    border-color: Theme.separator;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        FluentIcon {
+                            y: (parent.height - self.height) / 2;
+                            name: "smartphone";
+                            icon-size: 16px;
+                            icon-color: Theme.text-muted;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: "Switch device"; color: Theme.text-primary; font-size: Theme.text-md; font-weight: 500; }
+                            Text { text: "Studio iPhone · offline"; color: Theme.text-muted; font-size: Theme.text-xs; }
+                        }
+                        Chip { y: (parent.height - self.height) / 2; label: "2"; }
+                        FluentIcon {
+                            y: (parent.height - self.height) / 2;
+                            name: "chevron-right";
+                            icon-size: 12px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+                }
+            }
+        }
+        // Bottom slot: action dock (quick-nav bar while mirroring)
+        Rectangle {
+            height: 76px;
+            background: Theme.shell;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-bottom: 18px;
+                padding-top: 6px;
+                spacing: 8px;
+                PrimaryBtn { horizontal-stretch: 1; h: 48px; }
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: Theme.radius-lg;
+                    background: Theme.control;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    FluentIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "usb";
+                        icon-size: 16px;
+                        icon-color: Theme.text-secondary;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// B. DEVICE LIST
+// Library style: every iPhone is a card; the selected card expands with the
+// connection choice and its own Start button.
+// ---------------------------------------------------------------------------
+export component VariantList inherits Rectangle {
+    width: 346px;
+    height: 832px;
+    Backdrop { }
+    VerticalLayout {
+        TitleBar { }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.shell;
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 18px;
+                spacing: 10px;
+                alignment: start;
+
+                HorizontalLayout {
+                    padding-left: 4px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text { text: "Devices"; color: Theme.text-primary; font-size: Theme.text-xl + 2px; font-weight: 600; }
+                        Text { text: "1 ready · 1 offline"; color: Theme.text-muted; font-size: Theme.text-sm; }
+                    }
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: scan-row.preferred-width + 20px;
+                        height: 30px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.control;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        scan-row := HorizontalLayout {
+                            x: 10px;
+                            spacing: 6px;
+                            FluentIcon { y: (parent.height - self.height) / 2; name: "refresh"; icon-size: 12px; icon-color: Theme.text-secondary; }
+                            Text { text: "Scan"; color: Theme.text-primary; font-size: Theme.text-sm; font-weight: 500; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                Rectangle { height: 2px; }
+
+                for dev in Mock.devices : Rectangle {
+                    border-radius: Theme.radius-card;
+                    background: dev.selected ? Theme.surface-raised : Theme.surface;
+                    border-width: dev.selected ? 1.5px : 1px;
+                    border-color: dev.selected ? Theme.accent : Theme.border;
+                    opacity: dev.online ? 1.0 : 0.62;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 11px;
+                            Rectangle {
+                                width: 40px;
+                                height: 40px;
+                                border-radius: Theme.radius-md + 2px;
+                                background: dev.selected ? Theme.accent-soft : Theme.control;
+                                FluentIcon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    name: "smartphone";
+                                    icon-size: 18px;
+                                    icon-color: dev.selected ? Theme.accent-text : Theme.text-secondary;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text { text: dev.name; color: Theme.text-primary; font-size: Theme.text-md + 1px; font-weight: 600; overflow: elide; }
+                                Text { text: dev.model + " · " + dev.ios; color: Theme.text-muted; font-size: Theme.text-xs; overflow: elide; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                if dev.online : Chip { label: "Ready"; dot: true; tint: Theme.success-text; fill: Theme.success-soft; }
+                                if !dev.online : Chip { label: "Offline"; dot: true; tint: Theme.text-muted; }
+                            }
+                        }
+                        if dev.selected : VerticalLayout {
+                            spacing: 10px;
+                            Rectangle { height: 1px; background: Theme.separator; }
+                            Segmented { selected: 0; a: "Cable · 60 FPS"; b: "Wi-Fi"; }
+                            PrimaryBtn { h: 42px; }
+                        }
+                    }
+                }
+
+                Rectangle { height: 4px; }
+
+                // Help row
+                Rectangle {
+                    border-radius: Theme.radius-card;
+                    border-width: 1px;
+                    border-color: Theme.separator;
+                    background: transparent;
+                    HorizontalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+                        FluentIcon { y: 2px; name: "info"; icon-size: 15px; icon-color: Theme.text-muted; }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Don't see your iPhone? Connect it with a cable, unlock it and tap Trust.";
+                            color: Theme.text-muted;
+                            font-size: Theme.text-sm;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+        // Bottom slot: secondary actions
+        Rectangle {
+            height: 44px;
+            background: Theme.chrome;
+            Rectangle { height: 1px; y: 0px; background: Theme.border; }
+            HorizontalLayout {
+                padding: 6px;
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                for a in [{ l: "Set up Wi-Fi", ic: "wifi" }, { l: "Diagnostics", ic: "shield" }, { l: "Help", ic: "info" }] : Rectangle {
+                    border-radius: Theme.radius-md;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        FluentIcon { y: (parent.height - self.height) / 2; name: a.ic; icon-size: 13px; icon-color: Theme.text-secondary; }
+                        Text { text: a.l; color: Theme.text-secondary; font-size: Theme.text-sm; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// C. GUIDED CHECKLIST
+// Shows exactly what is done and what is left before mirroring can start;
+// doubles as first-run onboarding.
+// ---------------------------------------------------------------------------
+component Step inherits Rectangle {
+    in property <int> n;
+    in property <string> title;
+    in property <string> detail;
+    in property <int> state; // 0 todo, 1 current, 2 done
+    in property <bool> last;
+    height: 58px;
+    // connector line
+    if !root.last : Rectangle {
+        x: 25px;
+        y: 38px;
+        width: 2px;
+        height: 30px;
+        background: root.state == 2 ? Theme.success-border : Theme.separator;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Rectangle {
+            y: 10px;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: root.state == 2 ? Theme.success-soft : (root.state == 1 ? Theme.accent : Theme.control);
+            border-width: root.state == 0 ? 1px : 0px;
+            border-color: Theme.border-strong;
+            if root.state == 2 : FluentIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                name: "check";
+                icon-size: 13px;
+                icon-color: Theme.success-text;
+            }
+            if root.state != 2 : Text {
+                width: 100%;
+                height: 100%;
+                text: root.n;
+                color: root.state == 1 ? Theme.on-accent : Theme.text-muted;
+                font-size: Theme.text-sm;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-top: 9px;
+            spacing: 2px;
+            alignment: start;
+            Text {
+                text: root.title;
+                color: root.state == 0 ? Theme.text-muted : Theme.text-primary;
+                font-size: Theme.text-md;
+                font-weight: root.state == 1 ? 600 : 500;
+            }
+            Text { text: root.detail; color: Theme.text-muted; font-size: Theme.text-xs; overflow: elide; }
+        }
+    }
+}
+
+export component VariantGuided inherits Rectangle {
+    width: 346px;
+    height: 832px;
+    Backdrop { }
+    VerticalLayout {
+        TitleBar { status: "Almost ready"; }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.shell;
+            VerticalLayout {
+                padding: 16px;
+                padding-top: 26px;
+                spacing: 12px;
+                alignment: start;
+
+                VerticalLayout {
+                    padding-left: 4px;
+                    spacing: 4px;
+                    SectionLabel { text: "GET READY"; }
+                    Text { text: "Favour's iPhone"; color: Theme.text-primary; font-size: Theme.text-2xl; font-weight: 600; }
+                    Text { text: "iPhone 17 Pro · iOS 27.2 · USB"; color: Theme.text-muted; font-size: Theme.text-md; }
+                }
+
+                Rectangle { height: 2px; }
+
+                Rectangle {
+                    border-radius: Theme.radius-card;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    VerticalLayout {
+                        padding-top: 6px;
+                        padding-bottom: 6px;
+                        Step { n: 1; title: "Connected"; detail: "USB cable · iPhone 17 Pro"; state: 2; }
+                        Step { n: 2; title: "This PC is trusted"; detail: "Paired on Dec 7"; state: 2; }
+                        Step { n: 3; title: "Developer Mode on"; detail: "Needed for control on iOS 27"; state: 2; }
+                        Step { n: 4; title: "Unlock your iPhone"; detail: "Waiting for the screen to unlock"; state: 1; }
+                        Step { n: 5; title: "Start mirroring"; detail: "60 FPS with mouse and keyboard"; state: 0; last: true; }
+                    }
+                }
+
+                Rectangle { height: 4px; }
+                HorizontalLayout { padding-left: 4px; SectionLabel { text: "CONNECT WITH"; } }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    for opt[i] in [
+                        { t: "Cable", d: "60 FPS, full control", ic: "usb" },
+                        { t: "Wi-Fi", d: "Wireless, after setup", ic: "wifi" },
+                    ] : Rectangle {
+                        height: 78px;
+                        border-radius: Theme.radius-card;
+                        background: i == 0 ? Theme.surface-raised : Theme.surface;
+                        border-width: i == 0 ? 1.5px : 1px;
+                        border-color: i == 0 ? Theme.accent : Theme.border;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 4px;
+                            HorizontalLayout {
+                                FluentIcon { name: opt.ic; icon-size: 16px; icon-color: i == 0 ? Theme.accent-text : Theme.text-secondary; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Rectangle {
+                                    width: 16px;
+                                    height: 16px;
+                                    border-radius: 8px;
+                                    border-width: i == 0 ? 5px : 1.5px;
+                                    border-color: i == 0 ? Theme.accent : Theme.border-strong;
+                                }
+                            }
+                            Rectangle { height: 2px; }
+                            Text { text: opt.t; color: Theme.text-primary; font-size: Theme.text-md; font-weight: 600; }
+                            Text { text: opt.d; color: Theme.text-muted; font-size: Theme.text-xs; }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 76px;
+            background: Theme.shell;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-bottom: 18px;
+                padding-top: 6px;
+                Rectangle {
+                    opacity: 0.45;
+                    PrimaryBtn { width: parent.width; h: 48px; label: "Unlock iPhone to start"; icon: "lock"; }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// D. PHONE CANVAS
+// The stage previews where the mirror will appear: a phone frame with a
+// start button on its screen, and a floating dock for device + connection.
+// ---------------------------------------------------------------------------
+export component VariantCanvas inherits Rectangle {
+    width: 346px;
+    height: 832px;
+    Backdrop { }
+    VerticalLayout {
+        TitleBar { show-status: false; }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.shell;
+
+            PhoneArt {
+                x: (parent.width - self.width) / 2;
+                y: 26px;
+                width: 262px;
+                height: 548px;
+                bezel: 6px;
+                VerticalLayout {
+                    padding-top: 70px;
+                    padding-bottom: 36px;
+                    padding-left: 22px;
+                    padding-right: 22px;
+                    spacing: 6px;
+                    Text { text: "iPhone 17 Pro"; color: #FFFFFFB3; font-size: Theme.text-sm; font-weight: 500; horizontal-alignment: center; }
+                    Text { text: "Favour's iPhone"; color: #FFFFFF; font-size: Theme.text-xl + 2px; font-weight: 600; horizontal-alignment: center; }
+                    Rectangle { vertical-stretch: 1; }
+                    // big play button
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        width: 76px;
+                        height: 76px;
+                        border-radius: 38px;
+                        background: #FFFFFFEB;
+                        drop-shadow-blur: 24px;
+                        drop-shadow-color: #00000080;
+                        FluentIcon {
+                            x: (parent.width - self.width) / 2 + 3px;
+                            y: (parent.height - self.height) / 2;
+                            name: "play";
+                            icon-size: 26px;
+                            icon-color: #141414;
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Text { text: "Start mirroring"; color: #FFFFFF; font-size: Theme.text-lg; font-weight: 600; horizontal-alignment: center; }
+                    Text { text: "Unlock your iPhone first"; color: #FFFFFF99; font-size: Theme.text-sm; horizontal-alignment: center; }
+                    Rectangle { vertical-stretch: 1; }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        Chip { label: "Ready"; dot: true; tint: #4BE08E; fill: #31CF7633; }
+                        Chip { label: "iOS 27.2"; tint: #FFFFFFCC; fill: #FFFFFF1A; }
+                    }
+                }
+            }
+
+            // Floating dock
+            Rectangle {
+                x: 14px;
+                y: parent.height - self.height - 14px;
+                width: parent.width - 28px;
+                height: 108px;
+                border-radius: Theme.radius-xl;
+                background: Theme.surface-raised;
+                border-width: 1px;
+                border-color: Theme.border;
+                drop-shadow-blur: 24px;
+                drop-shadow-offset-y: 6px;
+                drop-shadow-color: #00000059;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        spacing: 8px;
+                        FluentIcon { y: (parent.height - self.height) / 2; name: "smartphone"; icon-size: 14px; icon-color: Theme.text-secondary; }
+                        Text { text: "Favour's iPhone"; color: Theme.text-primary; font-size: Theme.text-md; font-weight: 600; vertical-alignment: center; }
+                        FluentIcon { y: (parent.height - self.height) / 2; name: "chevron-down"; icon-size: 11px; icon-color: Theme.text-muted; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: "2 devices"; color: Theme.text-muted; font-size: Theme.text-xs; vertical-alignment: center; }
+                        IconBtn { y: (parent.height - self.height) / 2; icon: "refresh"; size: 26px; icon-size: 12px; }
+                    }
+                    Segmented { selected: 0; a: "Cable"; b: "Wi-Fi"; h: 36px; }
+                }
+            }
+        }
+    }
+}
+
+// Side-by-side gallery for screenshots.
+export component Gallery inherits Window {
+    in-out property <bool> dark: true;
+    init => { Theme.dark = root.dark; }
+    changed dark => { Theme.dark = root.dark; }
+    default-font-family: Theme.font;
+    width: 4 * 346px + 5 * 24px;
+    height: 832px + 64px;
+    background: Theme.dark ? #0A0A0B : #D6D6DA;
+    HorizontalLayout {
+        padding: 24px;
+        padding-top: 16px;
+        spacing: 24px;
+        for v[i] in ["A  ·  Device hero", "B  ·  Device list", "C  ·  Guided checklist", "D  ·  Phone canvas"] : VerticalLayout {
+            spacing: 14px;
+            Text { text: v; color: Theme.dark ? #FFFFFF : #141414; font-size: 15px; font-weight: 600; }
+            Rectangle {
+                width: 346px;
+                height: 832px;
+                border-radius: 10px;
+                clip: true;
+                if i == 0 : VariantHero { }
+                if i == 1 : VariantList { }
+                if i == 2 : VariantGuided { }
+                if i == 3 : VariantCanvas { }
+            }
+        }
+    }
+}
