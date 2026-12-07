@@ -463,6 +463,45 @@ component DrawerAccordion inherits Rectangle {
     }
 }
 
+// Small rounded status chip used on the home screen.
+component HomeChip inherits Rectangle {
+    in property <string> label;
+    in property <string> icon: "";
+    in property <color> tint: Theme.text-secondary;
+    in property <color> fill: Theme.control;
+    in property <bool> dot: false;
+    height: 22px;
+    horizontal-stretch: 0;
+    width: chip-row.preferred-width;
+    border-radius: Theme.radius-sm;
+    background: root.fill;
+    chip-row := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 8px;
+        spacing: 5px;
+        if root.dot : Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: root.tint;
+        }
+        if root.icon != "" : FluentIcon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            icon-size: 11px;
+            icon-color: root.tint;
+        }
+        Text {
+            text: root.label;
+            color: root.tint;
+            font-size: Theme.text-xs;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
 export component MainWindow inherits Window {
     title: "iPhone Link";
     preferred-width: 346px;
@@ -639,6 +678,7 @@ export component MainWindow inherits Window {
     property <color> seg-track: Theme.track;
     property <color> sub-surface: Theme.control;
     property <bool> is-streaming-or-starting: root.phase == "running" || root.phase == "starting";
+    property <bool> home-picker-open: false;
     property <bool> is-airplay-waiting: root.stage == "waiting_airplay";
     property <bool> is-airplay-waiting-frame: root.is-airplay-session && root.stage == "waiting_frame";
     property <float> eff-standby-op: root.anti-blank-visible ? 0.0
@@ -1348,7 +1388,9 @@ export component MainWindow inherits Window {
                             }
                         }
 
-                        // IDLE LAUNCHPAD STAGE (Frosted translucent Acrylic glass shell + smooth Sequoia cross-fade)
+                        // HOME SCREEN (idle): "phone canvas". A phone frame previews where the
+                        // mirror will appear, with the start button on its screen; a floating
+                        // dock below holds the device picker and the cable / Wi-Fi choice.
                         if !root.anti-blank-visible && root.eff-standby-op > 0.005 : standby-stage := Rectangle {
                             width: 100%;
                             height: 100%;
@@ -1356,345 +1398,454 @@ export component MainWindow inherits Window {
                             background: root.glass-shell;
                             animate background { duration: Theme.slow; easing: ease-in-out; }
 
-                            lp-flick := Flickable {
-                            width: 100%;
-                            height: 100%;
-                            content-width: self.width;
-                            content-height: max(self.height, lp-col.preferred-height);
-                            property <bool> compact: root.is-landscape || stage-slot.height < 560px;
+                            property <bool> has-devices: root.devices.length > 0;
+                            property <bool> busy: root.is-streaming-or-starting;
+                            property <length> dock-w: min(self.width - 24px, 380px);
+                            property <length> dock-h: home-dock-col.preferred-height;
+                            property <length> dock-y: self.height - self.dock-h - 12px;
+                            property <float> phone-aspect: root.device-profile == "ipad" ? 0.75 : 0.4615;
+                            property <length> phone-h: max(0px, min(self.dock-y - 28px, (self.width - 56px) / self.phone-aspect, 600px));
+                            property <length> phone-w: self.phone-h * self.phone-aspect;
+                            property <bool> phone-compact: self.phone-h < 360px;
+                            // Decided from the stage height alone (not the dock) to avoid a layout loop.
+                            property <bool> phone-visible: self.height >= 380px && self.width >= 200px;
 
-                            lp-col := VerticalLayout {
-                                x: 0px;
-                                y: 0px;
-                                width: parent.width;
-                                height: max(parent.height, self.preferred-height);
-                                alignment: center;
-                                padding-top: lp-flick.compact ? 6px : 12px;
-                                padding-bottom: lp-flick.compact ? 6px : 12px;
-                                padding-left: 16px;
-                                padding-right: 16px;
-                                spacing: lp-flick.compact ? 5px : 9px;
+                            // Click-away layer for the device picker
+                            if root.home-picker-open : TouchArea {
+                                clicked => { root.home-picker-open = false; }
+                            }
 
-                                // App mark (hidden in compact landscape so the main button fits)
-                                if !lp-flick.compact : Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: 60px;
-                                    height: 60px;
-                                    background: transparent;
+                            // ---- Phone frame ------------------------------------------------
+                            if standby-stage.phone-visible : Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                y: max(12px, (standby-stage.dock-y - self.height) / 2);
+                                width: standby-stage.phone-w;
+                                height: standby-stage.phone-h;
+                                border-radius: self.width * (root.device-profile == "ipad" ? 0.07 : 0.16);
+                                background: Theme.dark ? #0B0B0C : #1A1A1C;
+                                border-width: 1.5px;
+                                border-color: Theme.dark ? #FFFFFF33 : #00000040;
+                                drop-shadow-blur: 30px;
+                                drop-shadow-offset-y: 12px;
+                                drop-shadow-color: #00000066;
 
-                                    Image {
-                                        x: 2px;
-                                        y: 2px;
-                                        width: 56px;
-                                        height: 56px;
-                                        source: root.brand-logo-launchpad;
-                                        image-fit: contain;
-                                    }
-                                }
+                                property <length> bezel: standby-stage.phone-compact ? 4px : 6px;
 
-                                // Hero Title & Subtitle
-                                VerticalLayout {
-                                    spacing: lp-flick.compact ? 2px : 4px;
-                                    Text {
-                                        text: root.device-title;
-                                        color: root.text-primary;
-                                        font-size: lp-flick.compact ? 16px : Theme.text-xl;
-                                        font-weight: 600;
-                                        horizontal-alignment: center;
-                                        wrap: word-wrap;
-                                    }
-                                    Text {
-                                        text: root.device-subtitle;
-                                        color: root.text-muted;
-                                        font-size: lp-flick.compact ? Theme.text-xs : Theme.text-sm;
-                                        horizontal-alignment: center;
-                                        wrap: word-wrap;
-                                    }
-                                }
+                                phone-screen := Rectangle {
+                                    x: parent.bezel;
+                                    y: parent.bezel;
+                                    width: parent.width - 2 * parent.bezel;
+                                    height: parent.height - 2 * parent.bezel;
+                                    border-radius: parent.border-radius - parent.bezel;
+                                    clip: true;
+                                    background: standby-stage.has-devices && root.device-ready
+                                        ? @linear-gradient(165deg, #1D3A63 0%, #13233D 45%, #2A1B3D 100%)
+                                        : @linear-gradient(165deg, #1C1C1F 0%, #141416 60%, #1B1820 100%);
 
-                                // Device status row
-                                Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: min(parent.width - 6px, 310px);
-                                    height: lp-flick.compact ? 44px : 52px;
-                                    border-radius: Theme.radius-card;
-                                    border-width: 1px;
-                                    border-color: root.border-chrome;
-                                    background: root.glass-card;
-                                    animate background { duration: Theme.slow; easing: ease-in-out; }
+                                    VerticalLayout {
+                                        padding-top: standby-stage.phone-compact ? 40px : 70px;
+                                        padding-bottom: standby-stage.phone-compact ? 18px : 34px;
+                                        padding-left: 18px;
+                                        padding-right: 18px;
+                                        spacing: 6px;
 
-                                    HorizontalLayout {
-                                        x: 14px;
-                                        y: 0px;
-                                        width: parent.width - 24px;
-                                        height: parent.height;
-                                        spacing: 10px;
-
-                                        Rectangle {
-                                            y: (parent.height - self.height) / 2;
-                                            width: 8px;
-                                            height: 8px;
-                                            border-radius: 4px;
-                                            background: root.device-ready ? Theme.success : Theme.idle-dot;
-                                            drop-shadow-blur: root.device-ready ? 6px : 0px;
-                                            drop-shadow-color: root.device-ready ? Theme.success-border : transparent;
+                                        if !standby-stage.phone-compact : Text {
+                                            text: !standby-stage.has-devices ? "iPhone Link"
+                                                : (root.device-ready ? "Ready to mirror" : "Not reachable");
+                                            color: #FFFFFFA6;
+                                            font-size: Theme.text-sm;
+                                            font-weight: 500;
+                                            horizontal-alignment: center;
+                                        }
+                                        Text {
+                                            text: standby-stage.has-devices ? root.device-model-name : "Connect your iPhone";
+                                            color: #FFFFFF;
+                                            font-size: standby-stage.phone-compact ? Theme.text-lg + 1px : Theme.text-xl + 2px;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                            wrap: word-wrap;
                                         }
 
-                                        VerticalLayout {
-                                            horizontal-stretch: 1;
-                                            alignment: center;
-                                            spacing: 1px;
-                                            Text {
-                                                text: root.device-pill-title;
-                                                color: root.text-primary;
-                                                font-size: Theme.text-md;
-                                                font-weight: 600;
-                                                overflow: elide;
+                                        Rectangle { vertical-stretch: 1; }
+
+                                        // Start button on the "screen"
+                                        if standby-stage.has-devices : Rectangle {
+                                            property <length> d: standby-stage.phone-compact ? 58px : 76px;
+                                            x: (parent.width - self.width) / 2;
+                                            width: self.d;
+                                            height: self.d;
+                                            border-radius: self.d / 2;
+                                            opacity: standby-stage.busy ? 0.5 : 1.0;
+                                            background: play-ta.pressed ? #FFFFFFCC : (play-ta.has-hover ? #FFFFFF : #FFFFFFEB);
+                                            drop-shadow-blur: 24px;
+                                            drop-shadow-color: #00000080;
+                                            animate background { duration: Theme.fast; easing: ease-out; }
+                                            FluentIcon {
+                                                x: (parent.width - self.width) / 2 + parent.d * 0.04;
+                                                y: (parent.height - self.height) / 2;
+                                                name: "play";
+                                                icon-size: parent.d * 0.34;
+                                                icon-color: #141414;
                                             }
-                                            Text {
-                                                text: root.device-pill-detail;
-                                                color: root.text-muted;
-                                                font-size: Theme.text-xs;
-                                                overflow: elide;
+                                            play-ta := TouchArea {
+                                                enabled: !standby-stage.busy;
+                                                mouse-cursor: standby-stage.busy ? default : pointer;
+                                                clicked => {
+                                                    if (!root.is-streaming-or-starting) {
+                                                        root.home-picker-open = false;
+                                                        root.start-mirror();
+                                                    }
+                                                }
                                             }
                                         }
-
-                                        Rectangle {
-                                            y: (parent.height - self.height) / 2;
-                                            width: 30px;
-                                            height: 30px;
-                                            border-radius: Theme.radius-md;
-                                            background: ref-ta.pressed ? Theme.control-pressed
-                                                : (ref-ta.has-hover ? Theme.control-hover : transparent);
+                                        if !standby-stage.has-devices : Rectangle {
+                                            x: (parent.width - self.width) / 2;
+                                            width: 58px;
+                                            height: 58px;
+                                            border-radius: 29px;
+                                            background: #FFFFFF14;
+                                            border-width: 1px;
+                                            border-color: #FFFFFF26;
                                             FluentIcon {
                                                 x: (parent.width - self.width) / 2;
                                                 y: (parent.height - self.height) / 2;
-                                                name: "refresh";
-                                                icon-size: 14px;
-                                                icon-color: ref-ta.has-hover ? Theme.text-primary : Theme.text-secondary;
+                                                name: root.transport-tab == "wifi" ? "wifi" : "usb";
+                                                icon-size: 22px;
+                                                icon-color: #FFFFFFCC;
                                             }
-                                            ref-ta := TouchArea {
-                                                enabled: !root.is-streaming-or-starting;
-                                                mouse-cursor: root.is-streaming-or-starting ? default : pointer;
-                                                clicked => {
-                                                    if (!root.is-streaming-or-starting) {
-                                                        root.scan-devices();
-                                                    }
+                                        }
+
+                                        Rectangle { height: standby-stage.phone-compact ? 4px : 10px; }
+                                        Text {
+                                            text: standby-stage.has-devices ? "Start mirroring"
+                                                : (root.transport-tab == "wifi" ? "Searching your network" : "Plug in a cable");
+                                            color: #FFFFFF;
+                                            font-size: Theme.text-lg;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                        }
+                                        Text {
+                                            text: standby-stage.has-devices ? root.device-subtitle
+                                                : (root.transport-tab == "wifi"
+                                                    ? "Keep the iPhone unlocked and on the same Wi-Fi. Set up Wi-Fi once over USB first."
+                                                    : "Unlock the iPhone and tap Trust when it asks.");
+                                            color: #FFFFFF99;
+                                            font-size: Theme.text-sm;
+                                            horizontal-alignment: center;
+                                            wrap: word-wrap;
+                                        }
+
+                                        Rectangle { vertical-stretch: 1; }
+
+                                        // Link chips (from the "device hero" direction)
+                                        if !standby-stage.phone-compact && standby-stage.has-devices : HorizontalLayout {
+                                            alignment: center;
+                                            for d in root.devices : HorizontalLayout {
+                                                spacing: 6px;
+                                                if d.selected && (d.transport_badge == "USB" || d.transport_badge == "USB + Wi-Fi") : HomeChip {
+                                                    label: "USB";
+                                                    icon: "usb";
+                                                    tint: #4BE08E;
+                                                    fill: #31CF7633;
+                                                }
+                                                if d.selected && (d.transport_badge == "Wi-Fi" || d.transport_badge == "USB + Wi-Fi") : HomeChip {
+                                                    label: "Wi-Fi";
+                                                    icon: "wifi";
+                                                    tint: #4BE08E;
+                                                    fill: #31CF7633;
+                                                }
+                                                if d.selected && d.transport_badge == "Offline" : HomeChip {
+                                                    label: "Offline";
+                                                    dot: true;
+                                                    tint: #FFFFFFB3;
+                                                    fill: #FFFFFF1A;
+                                                }
+                                            }
+                                        }
+                                        if !standby-stage.phone-compact && !standby-stage.has-devices && root.scanning : HorizontalLayout {
+                                            alignment: center;
+                                            HomeChip { label: "Scanning"; dot: true; tint: #7CB8FF; fill: #007CF733; }
+                                        }
+                                    }
+                                }
+
+                                // Dynamic Island (iPhone only)
+                                if root.device-profile != "ipad" : Rectangle {
+                                    x: (parent.width - self.width) / 2;
+                                    y: parent.bezel + parent.height * 0.022;
+                                    width: parent.width * 0.3;
+                                    height: parent.width * 0.085;
+                                    border-radius: self.height / 2;
+                                    background: #000000;
+                                }
+                            }
+
+                            // ---- Device picker (opens above the dock) ------------------------
+                            if root.home-picker-open && standby-stage.has-devices : Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                y: max(8px, standby-stage.dock-y - self.height - 8px);
+                                width: standby-stage.dock-w;
+                                height: picker-col.preferred-height;
+                                border-radius: Theme.radius-xl - 4px;
+                                background: Theme.surface-raised;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 6px;
+                                drop-shadow-color: #00000066;
+
+                                TouchArea { } // swallow clicks so the click-away layer stays closed
+
+                                picker-col := VerticalLayout {
+                                    padding: 6px;
+                                    spacing: 2px;
+                                    HorizontalLayout {
+                                        padding-left: 8px;
+                                        padding-top: 4px;
+                                        padding-bottom: 4px;
+                                        Text {
+                                            text: "DEVICES";
+                                            color: Theme.text-muted;
+                                            font-size: Theme.text-xs;
+                                            font-weight: 600;
+                                            letter-spacing: 0.6px;
+                                        }
+                                    }
+                                    for dev in root.devices : Rectangle {
+                                        height: 46px;
+                                        border-radius: Theme.radius-md + 2px;
+                                        background: dev.selected ? Theme.accent-soft
+                                            : (dev-ta.has-hover ? Theme.control-hover : transparent);
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 10px;
+                                            Rectangle {
+                                                y: (parent.height - self.height) / 2;
+                                                width: 8px;
+                                                height: 8px;
+                                                border-radius: 4px;
+                                                background: dev.online ? Theme.success : Theme.idle-dot;
+                                            }
+                                            VerticalLayout {
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 1px;
+                                                Text {
+                                                    text: dev.name;
+                                                    color: Theme.text-primary;
+                                                    font-size: Theme.text-md;
+                                                    font-weight: 600;
+                                                    overflow: elide;
+                                                }
+                                                Text {
+                                                    text: dev.model;
+                                                    color: dev.selected ? Theme.accent-text : Theme.text-muted;
+                                                    font-size: Theme.text-xs;
+                                                    overflow: elide;
+                                                }
+                                            }
+                                            if dev.selected : FluentIcon {
+                                                y: (parent.height - self.height) / 2;
+                                                name: "check";
+                                                icon-size: 14px;
+                                                icon-color: Theme.accent-text;
+                                            }
+                                        }
+                                        dev-ta := TouchArea {
+                                            enabled: !standby-stage.busy;
+                                            mouse-cursor: standby-stage.busy ? default : pointer;
+                                            clicked => {
+                                                if (!root.is-streaming-or-starting) {
+                                                    root.select-device(dev.udid);
+                                                    root.home-picker-open = false;
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
 
-                                // Multi-iPhone Picker Card
-                                Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: min(parent.width - 6px, 310px);
-                                    border-radius: Theme.radius-card;
-                                    border-width: 1px;
-                                    border-color: root.border-chrome;
-                                    background: root.glass-card;
-                                    animate background { duration: Theme.slow; easing: ease-in-out; }
+                            // ---- Floating dock ---------------------------------------------
+                            home-dock := Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                y: standby-stage.dock-y;
+                                width: standby-stage.dock-w;
+                                height: standby-stage.dock-h;
+                                border-radius: Theme.radius-xl;
+                                background: Theme.surface-raised;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 6px;
+                                drop-shadow-color: #00000059;
 
-                                    VerticalLayout {
-                                        padding: lp-flick.compact ? 7px : 9px;
-                                        spacing: lp-flick.compact ? 4px : 6px;
+                                home-dock-col := VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 8px;
 
-                                        HorizontalLayout {
-                                            padding-left: 2px;
-                                            padding-right: 2px;
-                                            Text {
-                                                text: "DEVICES";
-                                                color: root.text-muted;
-                                                font-size: Theme.text-xs;
-                                                font-weight: 600;
-                                                letter-spacing: 0.6px;
-                                                vertical-alignment: center;
-                                                horizontal-stretch: 1;
-                                            }
-                                            Rectangle {
-                                                width: 22px;
-                                                height: 18px;
-                                                border-radius: Theme.radius-xs + 2px;
-                                                background: Theme.control-hover;
-                                                Text {
-                                                    width: 100%;
-                                                    height: 100%;
-                                                    text: root.devices.length;
-                                                    color: Theme.text-secondary;
-                                                    font-size: Theme.text-xs;
-                                                    font-weight: 600;
-                                                    horizontal-alignment: center;
-                                                    vertical-alignment: center;
-                                                }
-                                            }
-                                        }
-
-                                        if root.devices.length == 0 : Rectangle {
-                                            height: 42px;
-                                            border-radius: Theme.radius-md;
-                                            border-width: 1px;
-                                            border-color: Theme.border;
-                                            background: Theme.control;
-                                            Text {
-                                                x: 10px;
-                                                width: parent.width - 20px;
-                                                height: parent.height;
-                                                text: "No iPhone detected yet. Connect USB or tap Scan Wi-Fi.";
-                                                color: root.text-muted;
-                                                font-size: Theme.text-xs;
-                                                vertical-alignment: center;
-                                                wrap: word-wrap;
-                                            }
-                                        }
-
-                                        for dev in root.devices : Rectangle {
-                                            height: lp-flick.compact ? 36px : 44px;
-                                            border-radius: Theme.radius-md;
-                                            border-width: 1px;
-                                            border-color: dev.selected ? Theme.accent
-                                                : Theme.border;
-                                            background: dev.selected
-                                                ? Theme.accent-soft
-                                                : (dev-ta.has-hover
-                                                    ? Theme.control-hover
-                                                    : Theme.control);
-
+                                    // Error strip (no silent failures; one click copies the log)
+                                    if root.error-text != "" : Rectangle {
+                                        border-radius: Theme.radius-lg;
+                                        background: Theme.danger-soft;
+                                        border-width: 1px;
+                                        border-color: Theme.danger-border;
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            spacing: 8px;
                                             HorizontalLayout {
-                                                x: 10px;
-                                                y: 0px;
-                                                width: parent.width - 20px;
-                                                height: parent.height;
-                                                spacing: 9px;
-
-                                                Rectangle {
-                                                    y: (parent.height - self.height) / 2;
-                                                    width: 8px;
-                                                    height: 8px;
-                                                    border-radius: 4px;
-                                                    background: dev.online ? Theme.success : Theme.idle-dot;
+                                                spacing: 8px;
+                                                FluentIcon {
+                                                    y: 1px;
+                                                    name: "warning";
+                                                    icon-size: 14px;
+                                                    icon-color: Theme.danger-text;
                                                 }
-
-                                                VerticalLayout {
+                                                Text {
                                                     horizontal-stretch: 1;
-                                                    alignment: center;
-                                                    spacing: 1px;
-                                                    Text {
-                                                        text: dev.name;
-                                                        color: root.text-primary;
-                                                        font-size: Theme.text-md;
-                                                        font-weight: 600;
-                                                        overflow: elide;
-                                                    }
-                                                    Text {
-                                                        text: dev.model;
-                                                        color: dev.selected && dev.online
-                                                            ? Theme.accent-text
-                                                            : root.text-muted;
-                                                        font-size: Theme.text-xs;
-                                                        overflow: elide;
-                                                    }
+                                                    text: root.error-text;
+                                                    color: Theme.danger-text;
+                                                    font-size: Theme.text-sm;
+                                                    wrap: word-wrap;
                                                 }
-
-                                                if dev.selected : Rectangle {
-                                                    y: (parent.height - self.height) / 2;
+                                                Rectangle {
                                                     width: 20px;
                                                     height: 20px;
-                                                    border-radius: Theme.radius-md;
-                                                    background: Theme.accent;
+                                                    border-radius: Theme.radius-sm;
+                                                    background: err-close-ta.has-hover ? Theme.danger-soft : transparent;
                                                     FluentIcon {
                                                         x: 4px;
                                                         y: 4px;
-                                                        name: "check";
+                                                        name: "close";
                                                         icon-size: 12px;
-                                                        icon-color: #FFFFFF;
+                                                        icon-color: Theme.danger-text;
+                                                    }
+                                                    err-close-ta := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => { root.clear-error(); }
                                                     }
                                                 }
                                             }
+                                            ActionBtn {
+                                                btn-height: 28px;
+                                                label-font-px: Theme.text-xs;
+                                                label: "Copy Diagnostic Log";
+                                                icon-name: "copy";
+                                                fb-state: root.fb-diag-copy-state;
+                                                fb-label: root.fb-diag-copy-text;
+                                                dark-mode: root.dark-mode;
+                                                clicked => { root.copy-diagnostic-log(); }
+                                            }
+                                        }
+                                    }
 
-                                            dev-ta := TouchArea {
-                                                enabled: !root.is-streaming-or-starting;
-                                                mouse-cursor: root.is-streaming-or-starting ? default : pointer;
+                                    // Device row: opens the picker, rescans
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Rectangle {
+                                            horizontal-stretch: 1;
+                                            height: 34px;
+                                            border-radius: Theme.radius-md + 2px;
+                                            background: (pick-ta.has-hover && standby-stage.has-devices) || root.home-picker-open
+                                                ? Theme.control-hover : transparent;
+                                            HorizontalLayout {
+                                                padding-left: 8px;
+                                                padding-right: 8px;
+                                                spacing: 8px;
+                                                Rectangle {
+                                                    y: (parent.height - self.height) / 2;
+                                                    width: 7px;
+                                                    height: 7px;
+                                                    border-radius: 3.5px;
+                                                    background: root.device-ready ? Theme.success
+                                                        : (root.scanning ? Theme.accent : Theme.idle-dot);
+                                                }
+                                                Text {
+                                                    horizontal-stretch: 1;
+                                                    text: standby-stage.has-devices ? root.device-pill-title
+                                                        : (root.scanning ? "Looking for iPhones..." : "No iPhone found");
+                                                    color: Theme.text-primary;
+                                                    font-size: Theme.text-md;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+                                                if root.devices.length > 1 : Text {
+                                                    text: root.devices.length + " devices";
+                                                    color: Theme.text-muted;
+                                                    font-size: Theme.text-xs;
+                                                    vertical-alignment: center;
+                                                }
+                                                if standby-stage.has-devices : FluentIcon {
+                                                    y: (parent.height - self.height) / 2;
+                                                    name: root.home-picker-open ? "chevron-down" : "chevron-right";
+                                                    icon-size: 11px;
+                                                    icon-color: Theme.text-muted;
+                                                }
+                                            }
+                                            pick-ta := TouchArea {
+                                                enabled: standby-stage.has-devices;
+                                                mouse-cursor: standby-stage.has-devices ? pointer : default;
+                                                clicked => { root.home-picker-open = !root.home-picker-open; }
+                                            }
+                                        }
+                                        TopIconBtn {
+                                            y: (parent.height - self.height) / 2;
+                                            btn-size: 34px;
+                                            icon-px: 14px;
+                                            icon-name: "refresh";
+                                            active: root.scanning;
+                                            dark-mode: root.dark-mode;
+                                            clicked => {
+                                                if (!root.is-streaming-or-starting) {
+                                                    root.scan-devices();
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Cable / Wi-Fi
+                                    Rectangle {
+                                        height: 36px;
+                                        border-radius: Theme.radius-md + 2px;
+                                        background: root.seg-track;
+                                        HorizontalLayout {
+                                            padding: 3px;
+                                            spacing: 3px;
+                                            SegPill {
+                                                label: "Cable";
+                                                icon-name: "usb";
+                                                pill-height: 30px;
+                                                active: root.transport-tab == "usb";
+                                                dark-mode: root.dark-mode;
                                                 clicked => {
                                                     if (!root.is-streaming-or-starting) {
-                                                        root.select-device(dev.udid);
+                                                        root.set-transport("usb");
+                                                    }
+                                                }
+                                            }
+                                            SegPill {
+                                                label: "Wi-Fi";
+                                                icon-name: "wifi";
+                                                pill-height: 30px;
+                                                active: root.transport-tab == "wifi";
+                                                dark-mode: root.dark-mode;
+                                                clicked => {
+                                                    if (!root.is-streaming-or-starting) {
+                                                        root.set-transport("wifi");
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
 
-                                // Transport Segmented Pill (USB vs Wi-Fi)
-                                Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: min(parent.width - 6px, 310px);
-                                    height: lp-flick.compact ? 30px : 34px;
-                                    border-radius: Theme.radius-md + 2px;
-                                    background: root.seg-track;
-
-                                    HorizontalLayout {
-                                        padding: 3px;
-                                        spacing: 3px;
-                                        SegPill {
-                                            label: "Cable (USB)";
-                                            icon-name: "usb";
-                                            pill-height: lp-flick.compact ? 22px : 26px;
-                                            active: root.transport-tab == "usb";
-                                            dark-mode: root.dark-mode;
-                                            clicked => {
-                                                if (!root.is-streaming-or-starting) {
-                                                    root.set-transport("usb");
-                                                }
-                                            }
-                                        }
-                                        SegPill {
-                                            label: "Wi-Fi";
-                                            icon-name: "wifi";
-                                            pill-height: lp-flick.compact ? 22px : 26px;
-                                            active: root.transport-tab == "wifi";
-                                            dark-mode: root.dark-mode;
-                                            clicked => {
-                                                if (!root.is-streaming-or-starting) {
-                                                    root.set-transport("wifi");
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Primary action: Start mirroring (light-on-dark, like the sibling apps)
-                                Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: min(parent.width - 6px, 310px);
-                                    height: lp-flick.compact ? 38px : 44px;
-                                    border-radius: Theme.radius-lg;
-                                    opacity: root.is-streaming-or-starting ? 0.5 : 1.0;
-                                    background: start-ta.has-hover ? Theme.action-hover : Theme.action;
-                                    drop-shadow-blur: 12px;
-                                    drop-shadow-offset-y: 3px;
-                                    drop-shadow-color: #00000040;
-
-                                    HorizontalLayout {
-                                        alignment: center;
-                                        spacing: 8px;
-                                        FluentIcon {
-                                            y: (parent.height - self.height) / 2;
-                                            name: "play";
-                                            icon-size: 13px;
-                                            icon-color: Theme.action-text;
-                                        }
-                                        Text {
-                                            text: "Start mirroring";
-                                            color: Theme.action-text;
-                                            font-size: Theme.text-lg;
-                                            font-weight: 600;
-                                            vertical-alignment: center;
-                                        }
-                                    }
-                                    start-ta := TouchArea {
-                                        enabled: !root.is-streaming-or-starting;
-                                        mouse-cursor: root.is-streaming-or-starting ? default : pointer;
+                                    // Compact windows hide the phone frame, so keep a start button here
+                                    if !standby-stage.phone-visible && standby-stage.has-devices : ActionBtn {
+                                        btn-height: 38px;
+                                        label: "Start mirroring";
+                                        icon-name: "play";
+                                        primary: true;
+                                        dark-mode: root.dark-mode;
                                         clicked => {
                                             if (!root.is-streaming-or-starting) {
                                                 root.start-mirror();
@@ -1702,72 +1853,18 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
-
-                                // Honest Error Banner (Zero Silent Failures + 1-Click Zero-PII Diagnostic Log Copy)
-                                if root.error-text != "" : Rectangle {
-                                    x: (parent.width - self.width) / 2;
-                                    width: min(parent.width - 6px, 310px);
-                                    border-radius: Theme.radius-lg;
-                                    border-width: 1px;
-                                    border-color: Theme.danger-border;
-                                    background: Theme.danger-soft;
-
-                                    VerticalLayout {
-                                        padding: 10px;
-                                        spacing: 7px;
-                                        HorizontalLayout {
-                                            spacing: 8px;
-                                            FluentIcon {
-                                                y: 2px;
-                                                name: "warning";
-                                                icon-size: 15px;
-                                                icon-color: Theme.danger-text;
-                                            }
-                                            Text {
-                                                horizontal-stretch: 1;
-                                                text: root.error-text;
-                                                color: Theme.danger-text;
-                                                font-size: Theme.text-sm;
-                                                wrap: word-wrap;
-                                            }
-                                            Rectangle {
-                                                width: 20px;
-                                                height: 20px;
-                                                border-radius: 5px;
-                                                background: err-close-ta.has-hover ? Theme.danger-soft : transparent;
-                                                FluentIcon {
-                                                    x: 4px;
-                                                    y: 4px;
-                                                    name: "close";
-                                                    icon-size: 12px;
-                                                    icon-color: Theme.danger-text;
-                                                }
-                                                err-close-ta := TouchArea {
-                                                    mouse-cursor: pointer;
-                                                    clicked => { root.clear-error(); }
-                                                }
-                                            }
-                                        }
-                                        ActionBtn {
-                                            btn-height: 28px;
-                                            label-font-px: 10.5px;
-                                            label: "Copy Diagnostic Log";
-                                            icon-name: "copy";
-                                            fb-state: root.fb-diag-copy-state;
-                                            fb-label: root.fb-diag-copy-text;
-                                            dark-mode: root.dark-mode;
-                                            clicked => { root.copy-diagnostic-log(); }
-                                        }
-                                    }
-                                }
                             }
-                        }
                         }
                     }
 
                     // BOTTOM QUICK NAV BAR (44px — < Swipe | • Home | □ Recent | Swipe >)
                     quick-nav := Rectangle {
-                        height: 44px;
+                        // Swipe / Home / Recent only make sense while mirroring; the home
+                        // screen uses this space for its dock. Rust sizes the video rect
+                        // against the 44 px bar only while streaming.
+                        height: root.is-streaming-or-starting ? 44px : 0px;
+                        visible: root.is-streaming-or-starting;
+                        clip: true;
                         background: root.surface-chrome;
                         animate background { duration: Theme.slow; easing: ease-in-out; }
 
