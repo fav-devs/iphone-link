@@ -535,8 +535,26 @@ pub struct DcompPresenter {
     attached_video_sc: usize,
     video_offset_x: f32,
     video_offset_y: f32,
-    /// iphone-link: `IDCompositionMatrixTransform3D` used as the root visual's effect for 3D tilt.
+    /// iphone-link: `IDCompositionMatrixTransform3D` used as the stage container's effect for 3D tilt.
     tilt_transform: Option<ComPtr>,
+    /// iphone-link: visuals that tilt only the phone (see `set_tilt`).
+    stage: Option<StageTree>,
+}
+
+/// While the phone is tilted, the UI is shown by four flat copies of the UI
+/// swapchain clipped to the bands around the phone (`ui_visual` plus `bands`),
+/// and the phone area by `container`: the video plus `ui_copy` (the UI clipped
+/// to the phone rect), with the 3D transform as its effect.
+///
+/// Tilting shrinks the phone inside its rect; `backdrop` fills what it uncovers
+/// with a tiny patch of the UI's own background, stretched over the rect.
+struct StageTree {
+    container: ComPtr,
+    ui_copy: ComPtr,
+    bands: [ComPtr; 3],
+    backdrop: ComPtr,
+    backdrop_transform: ComPtr,
+    rect: [f32; 4],
 }
 
 unsafe impl Send for DcompPresenter {}
@@ -639,6 +657,7 @@ impl DcompPresenter {
                 video_offset_x: f32::NAN,
                 video_offset_y: f32::NAN,
                 tilt_transform: None,
+                stage: None,
             };
 
             presenter.present_transparent_clear()?;
@@ -778,53 +797,185 @@ impl DcompPresenter {
         }
     }
 
-    /// iphone-link: tilts the whole window content (video and UI, as one flattened plane)
-    /// with a 4x4 matrix (row vectors, D3DMATRIX layout), or removes the tilt with `None`.
-    /// Uses `IDCompositionDevice::CreateMatrixTransform3D` (slot 21), its `SetMatrix`
-    /// (slot 3, not overloaded) and `IDCompositionVisual::SetEffect` (slot 10).
-    pub fn set_tilt(&mut self, matrix: Option<&[f32; 16]>) -> Result<(), String> {
-        let (Some(dev), Some(root)) = (self.dcomp_device.as_ref(), self.root_visual.as_ref()) else {
-            return Err("DirectComposition device dropped".to_string());
-        };
+    fn visual_set_effect(visual: &ComPtr, effect: *mut c_void) -> Result<(), String> {
+        // IDCompositionVisual::SetEffect = vtable slot 10
         unsafe {
-            let set_effect: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32 =
-                std::mem::transmute(*root.vtable().add(10));
-            let Some(m) = matrix else {
-                if self.tilt_transform.is_some() {
-                    let hr = set_effect(root.as_ptr(), std::ptr::null_mut());
-                    if hr < 0 {
-                        return Err(format!("SetEffect(null) failed: 0x{:08X}", hr as u32));
-                    }
-                    self.tilt_transform = None;
-                    self.commit()?;
-                }
-                return Ok(());
-            };
-            if self.tilt_transform.is_none() {
-                let create: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*dev.vtable().add(21));
-                let mut p: *mut c_void = std::ptr::null_mut();
-                let hr = create(dev.as_ptr(), &mut p);
-                if hr < 0 || p.is_null() {
-                    return Err(format!("CreateMatrixTransform3D failed: 0x{:08X}", hr as u32));
-                }
-                let t = ComPtr::from_raw(p).ok_or("null IDCompositionMatrixTransform3D")?;
-                let hr = set_effect(root.as_ptr(), t.as_ptr());
-                if hr < 0 {
-                    return Err(format!("SetEffect(transform) failed: 0x{:08X}", hr as u32));
-                }
-                self.tilt_transform = Some(t);
+            let f: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32 =
+                std::mem::transmute(*visual.vtable().add(10));
+            let hr = f(visual.as_ptr(), effect);
+            if hr < 0 {
+                return Err(format!("IDCompositionVisual::SetEffect failed: 0x{:08X}", hr as u32));
             }
-            if let Some(t) = self.tilt_transform.as_ref() {
-                let set_matrix: unsafe extern "system" fn(*mut c_void, *const f32) -> i32 =
-                    std::mem::transmute(*t.vtable().add(3));
-                let hr = set_matrix(t.as_ptr(), m.as_ptr());
-                if hr < 0 {
-                    return Err(format!("SetMatrix failed: 0x{:08X}", hr as u32));
+        }
+        Ok(())
+    }
+
+    /// `rect` is left, top, right, bottom; `None` removes the clip.
+    fn visual_set_clip(visual: &ComPtr, rect: Option<[f32; 4]>) -> Result<(), String> {
+        // SetClip(IDCompositionClip*) = slot 13, SetClip(const D2D_RECT_F&) = slot 14
+        // (overloads are laid out in reverse declaration order, like SetOffsetX).
+        unsafe {
+            let hr = match rect {
+                Some(r) => {
+                    let f: unsafe extern "system" fn(*mut c_void, *const f32) -> i32 =
+                        std::mem::transmute(*visual.vtable().add(14));
+                    f(visual.as_ptr(), r.as_ptr())
+                }
+                None => {
+                    let f: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32 =
+                        std::mem::transmute(*visual.vtable().add(13));
+                    f(visual.as_ptr(), std::ptr::null_mut())
+                }
+            };
+            if hr < 0 {
+                return Err(format!("IDCompositionVisual::SetClip failed: 0x{:08X}", hr as u32));
+            }
+        }
+        Ok(())
+    }
+
+    /// iphone-link: tilts only the phone. `stage` is the phone's rect in client pixels
+    /// (x, y, width, height) and a 4x4 matrix (row vectors, D3DMATRIX layout) from
+    /// `crate::tilt`; `None` puts everything back flat. The matrix comes from
+    /// `IDCompositionDevice::CreateMatrixTransform3D` (slot 21) and its `SetMatrix` (slot 3).
+    pub fn set_tilt(&mut self, stage: Option<([f32; 4], [f32; 16])>) -> Result<(), String> {
+        match stage {
+            None => self.unstage()?,
+            Some((rect, m)) => {
+                self.ensure_stage(rect)?;
+                if let Some(t) = self.tilt_transform.as_ref() {
+                    Self::set_matrix(t, &m)?;
                 }
             }
         }
         self.commit()
+    }
+
+    fn create_matrix_transform(dev: &ComPtr) -> Result<ComPtr, String> {
+        unsafe {
+            // IDCompositionDevice::CreateMatrixTransform3D = slot 21
+            let create: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+                std::mem::transmute(*dev.vtable().add(21));
+            let mut p: *mut c_void = std::ptr::null_mut();
+            let hr = create(dev.as_ptr(), &mut p);
+            if hr < 0 || p.is_null() {
+                return Err(format!("CreateMatrixTransform3D failed: 0x{:08X}", hr as u32));
+            }
+            ComPtr::from_raw(p).ok_or_else(|| "null IDCompositionMatrixTransform3D".to_string())
+        }
+    }
+
+    fn set_matrix(transform: &ComPtr, m: &[f32; 16]) -> Result<(), String> {
+        unsafe {
+            // IDCompositionMatrixTransform3D::SetMatrix(const D3DMATRIX&) = slot 3
+            let f: unsafe extern "system" fn(*mut c_void, *const f32) -> i32 =
+                std::mem::transmute(*transform.vtable().add(3));
+            let hr = f(transform.as_ptr(), m.as_ptr());
+            if hr < 0 {
+                return Err(format!("SetMatrix failed: 0x{:08X}", hr as u32));
+            }
+        }
+        Ok(())
+    }
+
+    fn ensure_stage(&mut self, rect: [f32; 4]) -> Result<(), String> {
+        if self.stage.is_none() {
+            let dev = self.dcomp_device.as_ref().ok_or("DirectComposition device dropped")?;
+            let root = self.root_visual.as_ref().ok_or("root_visual missing")?;
+            let ui = self.ui_visual.as_ref().ok_or("ui_visual missing")?;
+            let sc = self.ui_swapchain.as_ref().ok_or("ui_swapchain missing")?.as_ptr();
+            let container = Self::create_visual(dev)?;
+            let ui_copy = Self::create_visual(dev)?;
+            let bands = [
+                Self::create_visual(dev)?,
+                Self::create_visual(dev)?,
+                Self::create_visual(dev)?,
+            ];
+            let backdrop = Self::create_visual(dev)?;
+            Self::visual_set_content(&ui_copy, sc)?;
+            Self::visual_set_content(&backdrop, sc)?;
+            for b in &bands {
+                Self::visual_set_content(b, sc)?;
+            }
+            // root: ui_visual, bands..., backdrop, container (top). Inside container: video, ui_copy (top).
+            Self::visual_add_child(root, &container, true, ui.as_ptr())?;
+            for b in &bands {
+                Self::visual_add_child(root, b, false, container.as_ptr())?;
+            }
+            Self::visual_add_child(root, &backdrop, false, container.as_ptr())?;
+            let backdrop_transform = Self::create_matrix_transform(dev)?;
+            Self::visual_set_effect(&backdrop, backdrop_transform.as_ptr())?;
+            Self::visual_add_child(&container, &ui_copy, false, std::ptr::null_mut())?;
+            if self.video_attached {
+                if let Some(v) = self.video_visual.as_ref() {
+                    Self::visual_remove_child(root, v);
+                    Self::visual_add_child(&container, v, false, ui_copy.as_ptr())?;
+                }
+            }
+            let transform = Self::create_matrix_transform(dev)?;
+            Self::visual_set_effect(&container, transform.as_ptr())?;
+            self.tilt_transform = Some(transform);
+            self.stage = Some(StageTree {
+                container,
+                ui_copy,
+                bands,
+                backdrop,
+                backdrop_transform,
+                rect: [f32::NAN; 4],
+            });
+        }
+        let ui = self.ui_visual.as_ref().ok_or("ui_visual missing")?;
+        let Some(st) = self.stage.as_mut() else { return Ok(()) };
+        if st.rect != rect {
+            let [x, y, w, h] = rect;
+            let big = 1.0e6_f32;
+            Self::visual_set_clip(ui, Some([-big, -big, big, y]))?;
+            Self::visual_set_clip(&st.bands[0], Some([-big, y + h, big, big]))?;
+            Self::visual_set_clip(&st.bands[1], Some([-big, y, x, y + h]))?;
+            Self::visual_set_clip(&st.bands[2], Some([x + w, y, big, y + h]))?;
+            Self::visual_set_clip(&st.ui_copy, Some([x, y, x + w, y + h]))?;
+            // Backdrop: a 2x2 patch just inside the rect's left edge, half way down
+            // (background, clear of the phone), scaled up to cover the rect.
+            let (sx, sy) = ((x + 2.0).max(0.0), (y + h / 2.0).max(0.0));
+            Self::visual_set_clip(&st.backdrop, Some([sx, sy, sx + 2.0, sy + 2.0]))?;
+            let (kx, ky) = (w / 2.0, h / 2.0);
+            #[rustfmt::skip]
+            let m = [
+                kx, 0.0, 0.0, 0.0,
+                0.0, ky, 0.0, 0.0,
+                0.0, 0.0, 1.0, 0.0,
+                x - sx * kx, y - sy * ky, 0.0, 1.0,
+            ];
+            Self::set_matrix(&st.backdrop_transform, &m)?;
+            st.rect = rect;
+        }
+        Ok(())
+    }
+
+    fn unstage(&mut self) -> Result<(), String> {
+        let Some(st) = self.stage.take() else { return Ok(()) };
+        let root = self.root_visual.as_ref().ok_or("root_visual missing")?;
+        let ui = self.ui_visual.as_ref().ok_or("ui_visual missing")?;
+        let _ = Self::visual_set_effect(&st.container, std::ptr::null_mut());
+        if self.video_attached {
+            if let Some(v) = self.video_visual.as_ref() {
+                Self::visual_remove_child(&st.container, v);
+                Self::visual_add_child(root, v, false, ui.as_ptr())?;
+            }
+        }
+        Self::visual_remove_child(&st.container, &st.ui_copy);
+        Self::visual_remove_child(root, &st.container);
+        let _ = Self::visual_set_effect(&st.backdrop, std::ptr::null_mut());
+        Self::visual_remove_child(root, &st.backdrop);
+        let _ = Self::visual_set_content(&st.backdrop, std::ptr::null_mut());
+        for b in &st.bands {
+            Self::visual_remove_child(root, b);
+            let _ = Self::visual_set_content(b, std::ptr::null_mut());
+        }
+        let _ = Self::visual_set_content(&st.ui_copy, std::ptr::null_mut());
+        Self::visual_set_clip(ui, None)?;
+        self.tilt_transform = None;
+        Ok(())
     }
 
     /// Commits pending DirectComposition visual tree mutations atomically.
@@ -880,7 +1031,11 @@ impl DcompPresenter {
                 }
                 if !self.video_attached {
                     // insertAbove = FALSE (0) with reference = ui_visual places Layer 0 behind Layer 1!
-                    Self::visual_add_child(root, v_vis, false, ui_vis.as_ptr())?;
+                    // While the phone is tilted, the video lives in the stage container instead.
+                    match self.stage.as_ref() {
+                        Some(st) => Self::visual_add_child(&st.container, v_vis, false, st.ui_copy.as_ptr())?,
+                        None => Self::visual_add_child(root, v_vis, false, ui_vis.as_ptr())?,
+                    }
                     self.video_attached = true;
                     dirty = true;
                 }
@@ -895,7 +1050,10 @@ impl DcompPresenter {
             }
             _ => {
                 if self.video_attached {
-                    Self::visual_remove_child(root, v_vis);
+                    match self.stage.as_ref() {
+                        Some(st) => Self::visual_remove_child(&st.container, v_vis),
+                        None => Self::visual_remove_child(root, v_vis),
+                    }
                     self.video_attached = false;
                     dirty = true;
                 }
@@ -1130,6 +1288,8 @@ impl Drop for DcompPresenter {
         let _ = self.commit();
 
         // Deterministic release order: visuals & target & swapchains BEFORE dcomp_device BEFORE FreeLibrary!
+        self.stage = None;
+        self.tilt_transform = None;
         self.video_visual = None;
         self.ui_visual = None;
         self.root_visual = None;
@@ -1453,33 +1613,40 @@ struct ActiveHostState {
 
 thread_local! {
     /// iphone-link: the tilt matrix in effect, for mapping pointer input back through it.
-    static ACTIVE_TILT: std::cell::Cell<Option<[f32; 16]>> = const { std::cell::Cell::new(None) };
+    static ACTIVE_TILT: std::cell::Cell<Option<([f32; 4], [f32; 16])>> = const { std::cell::Cell::new(None) };
 }
 
 /// Maps a client-area point on the tilted image back to the untilted content.
 fn untilt_point(x: i32, y: i32) -> (i32, i32) {
     match ACTIVE_TILT.with(|t| t.get()) {
-        Some(m) => crate::tilt::unproject(&m, x as f32, y as f32)
-            .map(|(ux, uy)| (ux.round() as i32, uy.round() as i32))
-            .unwrap_or((x, y)),
-        None => (x, y),
+        // Only the phone is tilted; points around it are untouched.
+        Some(([rx, ry, rw, rh], m))
+            if (x as f32) >= rx && (x as f32) < rx + rw && (y as f32) >= ry && (y as f32) < ry + rh =>
+        {
+            crate::tilt::unproject(&m, x as f32, y as f32)
+                .map(|(ux, uy)| (ux.round() as i32, uy.round() as i32))
+                .unwrap_or((x, y))
+        }
+        _ => (x, y),
     }
 }
 
 /// iphone-link: applies a 3D tilt (`Some((yaw_deg, pitch_deg))`) to the active window, or
 /// removes it. Returns an error if DirectComposition refused the transform.
-pub fn set_active_tilt(angles: Option<(f32, f32)>) -> Result<(), String> {
+pub fn set_active_tilt(angles: Option<(f32, f32)>, rect: Option<[f32; 4]>) -> Result<(), String> {
     let Some(host) = active_host() else { return Ok(()) };
     let Ok(mut guard) = host.dcomp.try_borrow_mut() else { return Ok(()) };
     let Some(dc) = guard.as_mut() else { return Ok(()) };
     let flat = angles.is_none_or(|(y, p)| y.abs() < 0.05 && p.abs() < 0.05);
-    let matrix = (!flat).then(|| {
-        let (w, h) = dc.ui_size();
-        let (yaw, pitch) = angles.unwrap_or((0.0, 0.0));
-        crate::tilt::tilt_matrix(w as f32, h as f32, yaw, pitch)
-    });
-    let res = dc.set_tilt(matrix.as_ref());
-    ACTIVE_TILT.with(|t| t.set(if res.is_ok() { matrix } else { None }));
+    let stage = match (flat, rect) {
+        (false, Some(r)) if r[2] > 8.0 && r[3] > 8.0 => {
+            let (yaw, pitch) = angles.unwrap_or((0.0, 0.0));
+            Some((r, crate::tilt::tilt_matrix_rect(r, yaw, pitch)))
+        }
+        _ => None,
+    };
+    let res = dc.set_tilt(stage);
+    ACTIVE_TILT.with(|t| t.set(if res.is_ok() { stage } else { None }));
     if res.is_err() {
         let _ = dc.set_tilt(None);
     }

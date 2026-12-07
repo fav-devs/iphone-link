@@ -1,6 +1,17 @@
 import SwiftUI
 
 struct ContentView: View {
+    var body: some View {
+        TabView {
+            MotionView()
+                .tabItem { Label("Motion", systemImage: "gyroscope") }
+            SimulatorView()
+                .tabItem { Label("Simulator", systemImage: "iphone") }
+        }
+    }
+}
+
+struct MotionView: View {
     @EnvironmentObject private var server: MotionServer
 
     var body: some View {

@@ -1,14 +1,16 @@
-# XcodeGen spec: `brew install xcodegen && xcodegen` creates MotionLink.xcodeproj.
+# XcodeGen spec: `brew install xcodegen && xcodegen` creates MotionLink.xcodeproj
+# with two apps: Link Motion (iPhone) and Sim Link (Mac).
 name: MotionLink
 options:
   bundleIdPrefix: com.example.iphonelink
   deploymentTarget:
     iOS: "17.0"
+    macOS: "14.0"
 targets:
   MotionLink:
     type: application
     platform: iOS
-    sources: [MotionLink]
+    sources: [MotionLink, Shared]
     info:
       path: MotionLink/Info.plist
     settings:
@@ -19,3 +21,19 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
+  SimHost:
+    type: application
+    platform: macOS
+    sources: [SimHost, Shared]
+    info:
+      path: SimHost/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonelink.simhost
+        PRODUCT_NAME: Sim Link
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        # Not sandboxed: it posts mouse and keyboard events to the Simulator.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO

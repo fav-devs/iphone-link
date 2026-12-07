@@ -35,7 +35,14 @@ fn translate(x: f32, y: f32) -> M4 {
 /// `yaw_deg` turns around the vertical axis (positive: right edge away from
 /// the viewer), `pitch_deg` around the horizontal axis (positive: top edge away).
 pub fn tilt_matrix(width: f32, height: f32, yaw_deg: f32, pitch_deg: f32) -> [f32; 16] {
-    let (cx, cy) = (width / 2.0, height / 2.0);
+    tilt_matrix_rect([0.0, 0.0, width, height], yaw_deg, pitch_deg)
+}
+
+/// Like [`tilt_matrix`], for content occupying `rect` (x, y, width, height) of
+/// the window: it turns about the rect's centre and stays inside the rect.
+pub fn tilt_matrix_rect(rect: [f32; 4], yaw_deg: f32, pitch_deg: f32) -> [f32; 16] {
+    let [x, y, width, height] = rect;
+    let (cx, cy) = (x + width / 2.0, y + height / 2.0);
     let yaw = yaw_deg.clamp(-MAX_TILT_DEG, MAX_TILT_DEG).to_radians();
     let pitch = pitch_deg.clamp(-MAX_TILT_DEG, MAX_TILT_DEG).to_radians();
     let tilt = yaw.abs().max(pitch.abs());
@@ -179,6 +186,18 @@ mod tests {
         for (x, y) in [(10.0, 20.0), (200.0, 400.0), (380.0, 830.0)] {
             let (wx, wy) = project(&m, x, y);
             assert!(close(unproject(&m, wx, wy).unwrap(), (x, y)));
+        }
+    }
+
+    #[test]
+    fn rect_tilt_stays_in_rect() {
+        let r = [100.0, 50.0, 300.0, 600.0];
+        let m = tilt_matrix_rect(r, 15.0, -10.0);
+        assert!(close(project(&m, 250.0, 350.0), (250.0, 350.0)));
+        for (x, y) in [(100.0, 50.0), (400.0, 50.0), (100.0, 650.0), (400.0, 650.0)] {
+            let (px, py) = project(&m, x, y);
+            assert!((99.0..=401.0).contains(&px) && (49.0..=651.0).contains(&py), "{px},{py}");
+            assert!(close(unproject(&m, px, py).unwrap(), (x, y)));
         }
     }
 

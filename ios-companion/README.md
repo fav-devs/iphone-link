@@ -72,3 +72,33 @@ TCP port 47800. One JSON object per line:
 
 Angles are radians, `kpa` kilopascals, `alt` metres since the app started,
 `hdg` degrees from north. Fields the phone cannot measure are left out.
+
+## Sim Link: use the Mac's Simulator on the iPhone
+
+The same project has a second app, **Sim Link**, for the Mac. It streams a
+Simulator window to the **Simulator** tab of Link Motion as H.264 video, and
+your touches and buttons on the phone are played back on the Simulator.
+
+1. On the Mac (macOS 14 or later), pick the **SimHost** scheme in Xcode and run
+   it (it is not sandboxed, because it sends mouse and keyboard events).
+2. Open a Simulator (Xcode → Open Developer Tool → Simulator, or
+   `xcrun simctl boot "iPhone 17 Pro" && open -a Simulator`).
+3. Allow Sim Link under System Settings → Privacy & Security → **Screen
+   Recording** (to see the window) and **Accessibility** (to touch it). The app
+   has a button for each.
+4. On the iPhone, open Link Motion → **Simulator**. Your Mac shows up when both
+   are on the same Wi-Fi (Bonjour `_iplsim._tcp`). Otherwise type its address
+   (a Tailscale name works too); the port is 47801.
+
+What works: tap, drag and scroll by dragging (one finger), Home, App Switcher,
+Lock, Rotate, Screenshot, Shake, and typing (with the Simulator's hardware
+keyboard connected, the default). A touch moves the Mac's pointer for a moment
+and puts it back, and brings Simulator to the front. Pinch and other
+multi-finger gestures are not sent: the Simulator only takes them with the
+Option key held, which is not done yet.
+
+Protocol (`Shared/SimProtocol.swift`): each message is a 1-byte type, a 4-byte
+big-endian length and the payload. The Mac sends `hello` (video size), H.264
+parameter sets and frames (AVCC, no B-frames, a keyframe at least every 2 s);
+the phone sends touches (`down` / `move` / `up` with x and y from 0 to 1 across
+the video), buttons, text and keyframe requests.

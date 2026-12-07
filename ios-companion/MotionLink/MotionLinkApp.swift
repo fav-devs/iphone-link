@@ -3,12 +3,14 @@ import SwiftUI
 @main
 struct MotionLinkApp: App {
     @StateObject private var server = MotionServer()
+    @StateObject private var simClient = SimClient()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(server)
+                .environmentObject(simClient)
                 .onAppear { server.start() }
         }
         .onChange(of: scenePhase) { phase in

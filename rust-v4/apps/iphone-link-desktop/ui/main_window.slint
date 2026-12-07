@@ -915,6 +915,14 @@ export component MainWindow inherits Window {
 
     // DirectComposition 2-layer transparent video hole & Sequoia Blur-to-Sharp Reveal state
     in-out property <bool> video-layer-active: false;
+    // Standby phone mockup rect in window coordinates (logical px), for the 3D tilt.
+    // mockup-w is 0 while the mockup is hidden.
+    in-out property <length> mockup-x: 0px;
+    in-out property <length> mockup-y: 0px;
+    in-out property <length> mockup-w: 0px;
+    in-out property <length> mockup-h: 0px;
+    // Free space above (and below) the mockup inside the standby stage.
+    in-out property <length> mockup-gap: 0px;
     in-out property <bool> first-frame-ready: false;
     in-out property <length> video-hole-x: 0px;
     in-out property <length> video-hole-y: 38px;
@@ -1097,7 +1105,7 @@ export component MainWindow inherits Window {
     // Connecting step for the HEVC tracker: 1 pair, 2 prepare (Developer Disk Image), 3 start video.
     property <int> conn-step: (root.stage == "downloading_ddi" || root.stage == "mounting_ddi") ? 2
         : (((root.phase == "running" && !root.first-frame-ready) || root.stage == "waiting_frame") ? 3 : 1);
-    property <float> eff-standby-op: root.anti-blank-visible ? 0.0
+    out property <float> eff-standby-op: root.anti-blank-visible ? 0.0
         : (root.transition-active ? clamp(root.standby-opacity, 0.0, 1.0)
             : ((root.phase != "running" && root.phase != "starting") ? 1.0 : 0.0));
     property <float> eff-sequoia-op: root.anti-blank-visible ? 0.0
@@ -1945,11 +1953,29 @@ export component MainWindow inherits Window {
                             }
 
                             // ---- Phone frame ------------------------------------------------
-                            if standby-stage.phone-visible : Rectangle {
+                            changed phone-visible => {
+                                if !self.phone-visible { root.mockup-w = 0px; }
+                            }
+                            if standby-stage.phone-visible : phone-mock := Rectangle {
                                 x: (parent.width - self.width) / 2;
                                 y: max(12px, (standby-stage.dock-y - self.height) / 2);
                                 width: standby-stage.phone-w;
                                 height: standby-stage.phone-h;
+                                // Report where the mockup is, for the 3D tilt.
+                                property <length> abs-x: self.absolute-position.x;
+                                property <length> abs-y: self.absolute-position.y;
+                                function report() {
+                                    root.mockup-x = self.abs-x;
+                                    root.mockup-y = self.abs-y;
+                                    root.mockup-w = self.width;
+                                    root.mockup-h = self.height;
+                                    root.mockup-gap = self.y;
+                                }
+                                init => { self.report(); }
+                                changed abs-x => { self.report(); }
+                                changed abs-y => { self.report(); }
+                                changed width => { self.report(); }
+                                changed height => { self.report(); }
                                 border-radius: self.width * (root.device-profile == "ipad" ? 0.07 : 0.16);
                                 background: Theme.dark ? #0B0B0C : #1A1A1C;
                                 border-width: 1.5px;

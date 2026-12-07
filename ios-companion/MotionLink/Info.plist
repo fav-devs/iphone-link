@@ -31,7 +31,11 @@
 		<string>location</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>iPhone Link on your computer connects over Wi-Fi to read the motion sensors.</string>
+	<string>iPhone Link on your computer connects over Wi-Fi to read the motion sensors, and the Simulator tab finds Sim Link on your Mac.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_iplsim._tcp</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
