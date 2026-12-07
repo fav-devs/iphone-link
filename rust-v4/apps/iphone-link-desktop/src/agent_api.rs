@@ -603,7 +603,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "start_wda",
-            "description": "Start WebDriverAgent on the iPhone (USB only) so describe_screen returns the real accessibility tree: every button, icon, cell and field with its label, even without visible text. Needs WebDriverAgentRunner installed and Settings > Developer > Enable UI Automation on. Takes up to a minute the first time.",
+            "description": "Start WebDriverAgent on the iPhone (USB, or over Wi-Fi while mirroring) so describe_screen returns the real accessibility tree: every button, icon, cell and field with its label, even without visible text. Needs WebDriverAgentRunner installed and Settings > Developer > Enable UI Automation on. Takes up to a minute the first time.",
             "inputSchema": { "type": "object", "properties": {
                 "runner_bundle_id": { "type": "string", "description": "Bundle id of the .xctrunner app (default: auto-detect)" }
             } }

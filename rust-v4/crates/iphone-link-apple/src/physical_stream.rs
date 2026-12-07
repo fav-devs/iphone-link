@@ -2234,6 +2234,120 @@ pub(crate) fn live_rsd() -> Option<(LiveRsdProvider, idevice::rsd::RsdHandshake)
     ))
 }
 
+/// iOS major version of the live session's device (from the RSD peer info), 17 if unknown.
+fn live_ios_major() -> u8 {
+    LIVE_PEER_INFO
+        .lock()
+        .ok()
+        .and_then(|g| {
+            let props = g.as_ref()?.dict_get("Properties")?;
+            let v = props
+                .dict_get("OSVersion")
+                .or_else(|| props.dict_get("ProductVersion"))?
+                .as_str()?
+                .to_string();
+            v.split('.').next()?.parse::<u8>().ok()
+        })
+        .unwrap_or(17)
+}
+
+/// Opens device ports through the live mirroring tunnel (USB or Wi-Fi), and,
+/// when that fails, straight to the phone's Wi-Fi address if one is known.
+/// Used for WebDriverAgent, whose HTTP port is not an RSD service.
+#[derive(Debug, Clone)]
+pub(crate) struct TunnelIdeviceProvider {
+    router: Arc<CdTunnelRouter>,
+    lan_ip: Option<std::net::IpAddr>,
+}
+
+impl std::fmt::Debug for CdTunnelRouter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CdTunnelRouter").field("dst", &self.dst_str).finish()
+    }
+}
+
+impl TunnelIdeviceProvider {
+    async fn open(&self, port: u16) -> Result<Box<dyn idevice::ReadWrite>, idevice::IdeviceError> {
+        let tunnel_err = match tokio::time::timeout(Duration::from_secs(4), self.router.connect_tcp(port)).await {
+            Ok(Ok(conn)) => return Ok(Box::new(CdTcpRw::new(conn))),
+            Ok(Err(e)) => e,
+            Err(_) => "tunnel connect timed out".to_string(),
+        };
+        if let Some(ip) = self.lan_ip {
+            let addr = std::net::SocketAddr::new(ip, port);
+            if let Ok(Ok(sock)) =
+                tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect(addr)).await
+            {
+                let _ = sock.set_nodelay(true);
+                return Ok(Box::new(sock));
+            }
+        }
+        Err(idevice::IdeviceError::Socket(std::io::Error::other(format!(
+            "port {port}: {tunnel_err}"
+        ))))
+    }
+}
+
+impl idevice::provider::IdeviceProvider for TunnelIdeviceProvider {
+    fn connect(
+        &self,
+        port: u16,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<idevice::Idevice, idevice::IdeviceError>> + Send>>
+    {
+        let me = self.clone();
+        Box::pin(async move { Ok(idevice::Idevice::new(me.open(port).await?, "iphone-link-tunnel")) })
+    }
+
+    fn label(&self) -> &str {
+        "iphone-link-tunnel"
+    }
+
+    fn get_pairing_file(
+        &self,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<idevice::pairing_file::PairingFile, idevice::IdeviceError>> + Send>,
+    > {
+        // Lockdown is not used over the tunnel.
+        Box::pin(async { Err(idevice::IdeviceError::NotFound) })
+    }
+}
+
+/// The live session as an XCTest target: a provider for device ports, the
+/// existing tunnel for testmanagerd, and the RSD handshake (for
+/// installation_proxy). `None` without a live session.
+pub(crate) fn live_xctest_target() -> Option<(
+    TunnelIdeviceProvider,
+    idevice::services::dvt::xctest::ExistingTunnel,
+    LiveRsdProvider,
+    idevice::rsd::RsdHandshake,
+)> {
+    let (router, rsd) = {
+        let g = LIVE_RSD.lock().ok()?;
+        let (_, router, rsd) = g.as_ref()?;
+        if router.stop_pump.load(Ordering::Acquire) {
+            return None;
+        }
+        (router.clone(), rsd.clone())
+    };
+    let (udid, _, _, _) = active_session_device_identity();
+    let lan_ip = (!udid.is_empty())
+        .then(|| crate::wifi::get_device_wifi_state(&udid))
+        .and_then(|st| st.get("last_ip").and_then(|v| v.as_str()).map(str::to_string))
+        .and_then(|ip| ip.parse::<std::net::IpAddr>().ok());
+    let provider = TunnelIdeviceProvider { router: router.clone(), lan_ip };
+    let p2 = provider.clone();
+    let connector: idevice::services::dvt::xctest::TunnelConnector = Arc::new(move |port: u16| {
+        let p = p2.clone();
+        Box::pin(async move { p.open(port).await })
+    });
+    let tunnel = idevice::services::dvt::xctest::ExistingTunnel {
+        connector,
+        handshake: rsd.clone(),
+        ios_major_version: live_ios_major(),
+    };
+    Some((provider, tunnel, CdTunnelRsdProvider { router }, rsd))
+}
+
 /// The live session's full RSD service list (with each service's features).
 static LIVE_PEER_INFO: Mutex<Option<XpcVal>> = Mutex::new(None);
 

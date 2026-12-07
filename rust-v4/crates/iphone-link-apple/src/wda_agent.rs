@@ -1,18 +1,22 @@
-//! WebDriverAgent bridge over USB: the real accessibility tree for the agent.
+//! WebDriverAgent bridge (USB or the live Wi-Fi tunnel): the real accessibility tree for the agent.
 //!
 //! WebDriverAgent (WDA) is an XCUITest runner app. Once it is installed on the
 //! iPhone (signed with the user's own Apple ID) and Settings > Developer >
 //! "Enable UI Automation" is on, testmanagerd can start it with no Mac. While it
-//! runs it answers HTTP on device port 8100, which usbmuxd forwards. Its
-//! `/source` call returns every on-screen element with its type, label and
-//! frame: far better than OCR for finding buttons.
+//! runs it answers HTTP on device port 8100. Its `/source` call returns every
+//! on-screen element with its type, label and frame: far better than OCR for
+//! finding buttons.
 //!
-//! USB only: WDA's port is reached through usbmuxd.
+//! With the iPhone on USB, everything goes through usbmuxd. Otherwise (Wi-Fi
+//! mirroring) testmanagerd, installation_proxy and port 8100 are reached over
+//! the live mirroring tunnel, with the phone's Wi-Fi address as a fallback
+//! for port 8100. Over Wi-Fi the runner lives as long as the mirroring session.
 
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use idevice::dvt::xctest::{TestConfig, WdaRunHandle, XCUITestService};
+use idevice::RsdService as _;
 use idevice::installation_proxy::InstallationProxyClient;
 use idevice::provider::{IdeviceProvider, UsbmuxdProvider};
 use idevice::usbmuxd::{Connection, UsbmuxdAddr};
@@ -100,9 +104,36 @@ async fn usb_provider() -> Result<(String, UsbmuxdProvider), String> {
         .find(|d| !active_udid.is_empty() && d.udid.eq_ignore_ascii_case(&active_udid))
         .or_else(|| usb.first())
         .cloned()
-        .ok_or_else(|| "WebDriverAgent needs the iPhone on a USB cable.".to_string())?;
+        .ok_or_else(|| "No iPhone on USB.".to_string())?;
     let addr = UsbmuxdAddr::from_env_var().map_err(|e| format!("usbmuxd addr: {e}"))?;
     Ok((dev.udid.clone(), dev.to_provider(addr, "iphone-link")))
+}
+
+/// Where WDA is reached: a USB iPhone through usbmuxd, else the live mirroring tunnel.
+enum Route {
+    Usb(UsbmuxdProvider),
+    Tunnel(crate::physical_stream::TunnelIdeviceProvider),
+}
+
+impl Route {
+    fn provider(&self) -> &dyn IdeviceProvider {
+        match self {
+            Route::Usb(p) => p,
+            Route::Tunnel(p) => p,
+        }
+    }
+}
+
+async fn route() -> Result<Route, String> {
+    match usb_provider().await {
+        Ok((_, p)) => Ok(Route::Usb(p)),
+        Err(usb_err) => match crate::physical_stream::live_xctest_target() {
+            Some((p, _, _, _)) => Ok(Route::Tunnel(p)),
+            None => Err(format!(
+                "{usb_err} Over Wi-Fi, start mirroring first: WebDriverAgent then runs over the mirroring connection."
+            )),
+        },
+    }
 }
 
 /// Picks the installed XCUITest runner: an exact `wanted` bundle id, else the
@@ -139,10 +170,10 @@ async fn installed_bundle_ids(provider: &UsbmuxdProvider) -> Result<Vec<String>,
 /// app, by an earlier run, or by another tool). Fails fast without USB or WDA.
 pub fn answering() -> bool {
     crate::link::block_on(async {
-        match usb_provider().await {
-            Ok((_, p)) => tokio::time::timeout(
-                Duration::from_secs(3),
-                WdaClient::new(&p).with_timeout(Duration::from_secs(3)).status(),
+        match route().await {
+            Ok(r) => tokio::time::timeout(
+                Duration::from_secs(5),
+                WdaClient::new(r.provider()).with_timeout(Duration::from_secs(4)).status(),
             )
             .await
             .is_ok_and(|r| r.is_ok()),
@@ -180,11 +211,74 @@ pub fn start(runner_bundle_id: Option<&str>) -> Result<String, String> {
     stop();
     let wanted = runner_bundle_id.map(str::to_string);
     let res = crate::link::block_on(async move {
-        let (udid, provider) = usb_provider().await?;
-        let installed = installed_bundle_ids(&provider).await?;
-        let bundle = pick_runner(&installed, wanted.as_deref()).ok_or_else(|| {
-            "WebDriverAgent is not installed on the iPhone. Install WebDriverAgentRunner (signed with your Apple ID), trust it in Settings > General > VPN & Device Management, and turn on Settings > Developer > Enable UI Automation.".to_string()
+        match usb_provider().await {
+            Ok((udid, provider)) => start_usb(udid, provider, wanted).await,
+            Err(usb_err) => start_tunnel(wanted).await.map_err(|e| {
+                if e.starts_with("no-session") {
+                    format!("{usb_err} Over Wi-Fi, start mirroring first.")
+                } else {
+                    e
+                }
+            }),
+        }
+    });
+    match res {
+        Ok(r) => {
+            let b = r.bundle_id.clone();
+            if let Ok(mut g) = runner_slot().lock() {
+                *g = Some(r);
+            }
+            set_last_error(None);
+            Ok(b)
+        }
+        Err(e) => {
+            crate::diag_log::record("wda", &format!("start failed: {e}"));
+            set_last_error(Some(e.clone()));
+            Err(e)
+        }
+    }
+}
+
+const NOT_INSTALLED: &str = "WebDriverAgent is not installed on the iPhone. Install WebDriverAgentRunner (signed with your Apple ID), trust it in Settings > General > VPN & Device Management, and turn on Settings > Developer > Enable UI Automation.";
+
+/// Starts the runner over the live mirroring tunnel (Wi-Fi, or USB without usbmuxd).
+async fn start_tunnel(wanted: Option<String>) -> Result<Runner, String> {
+    let (provider, tunnel, mut rsd_provider, mut handshake) =
+        crate::physical_stream::live_xctest_target().ok_or_else(|| "no-session".to_string())?;
+    let mut proxy = InstallationProxyClient::connect_rsd(&mut rsd_provider, &mut handshake)
+        .await
+        .map_err(|e| format!("installation_proxy over the tunnel: {e}"))?;
+    let apps = proxy
+        .get_apps(Some("User"), None)
+        .await
+        .map_err(|e| format!("list apps: {e}"))?;
+    let mut installed: Vec<String> = apps.into_keys().collect();
+    installed.sort();
+    let bundle = pick_runner(&installed, wanted.as_deref()).ok_or_else(|| NOT_INSTALLED.to_string())?;
+    crate::diag_log::record("wda", &format!("starting runner {bundle} over the mirroring tunnel"));
+    let cfg = TestConfig::from_installation_proxy(&mut proxy, &bundle, None)
+        .await
+        .map_err(|e| format!("runner info for {bundle}: {e}"))?;
+    let (udid, _, _, _) = crate::physical_stream::active_session_device_identity();
+    let provider_arc: Arc<dyn IdeviceProvider> = Arc::new(provider);
+    let handle = XCUITestService::new_over_tunnel(provider_arc, tunnel)
+        .run_until_wda_ready(cfg, START_TIMEOUT)
+        .await
+        .map_err(|e| {
+            format!("WebDriverAgent did not start over Wi-Fi ({e}). Check Settings > Developer > Enable UI Automation, and that the runner's developer profile is trusted.")
         })?;
+    crate::diag_log::record("wda", "runner answering (tunnel)");
+    Ok(Runner {
+        udid,
+        bundle_id: bundle,
+        handle,
+    })
+}
+
+async fn start_usb(udid: String, provider: UsbmuxdProvider, wanted: Option<String>) -> Result<Runner, String> {
+    {
+        let installed = installed_bundle_ids(&provider).await?;
+        let bundle = pick_runner(&installed, wanted.as_deref()).ok_or_else(|| NOT_INSTALLED.to_string())?;
         crate::diag_log::record("wda", &format!("starting runner {bundle}"));
         let mut proxy = InstallationProxyClient::connect(&provider)
             .await
@@ -205,21 +299,6 @@ pub fn start(runner_bundle_id: Option<&str>) -> Result<String, String> {
             bundle_id: bundle,
             handle,
         })
-    });
-    match res {
-        Ok(r) => {
-            let b = r.bundle_id.clone();
-            if let Ok(mut g) = runner_slot().lock() {
-                *g = Some(r);
-            }
-            set_last_error(None);
-            Ok(b)
-        }
-        Err(e) => {
-            crate::diag_log::record("wda", &format!("start failed: {e}"));
-            set_last_error(Some(e.clone()));
-            Err(e)
-        }
     }
 }
 
@@ -235,8 +314,8 @@ pub fn stop() {
 /// Raw `/source` XML from WDA.
 pub fn source_xml() -> Result<String, String> {
     crate::link::block_on(async {
-        let (_, provider) = usb_provider().await?;
-        let client = WdaClient::new(&provider).with_timeout(SOURCE_TIMEOUT);
+        let r = route().await?;
+        let client = WdaClient::new(r.provider()).with_timeout(SOURCE_TIMEOUT);
         client.source(None).await.map_err(|e| {
             format!("WebDriverAgent /source failed ({e}). Start it first with the start_wda tool.")
         })

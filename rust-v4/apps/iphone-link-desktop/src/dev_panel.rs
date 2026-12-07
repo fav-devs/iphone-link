@@ -422,7 +422,7 @@ fn refresh_agent_text(ui: &MainWindow) {
                 wda.get("last_error")
                     .and_then(|v| v.as_str())
                     .map(|e| format!("not running ({e})"))
-                    .unwrap_or_else(|| "not running (optional, USB only)".to_string())
+                    .unwrap_or_else(|| "not running (optional; USB, or Wi-Fi while mirroring)".to_string())
             }
         );
         let _ = slint::invoke_from_event_loop(move || {

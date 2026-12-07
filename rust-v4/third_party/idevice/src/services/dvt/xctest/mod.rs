@@ -499,8 +499,8 @@ fn dtx_capabilities_dict(include_process_control_callback: bool) -> plist::Dicti
 
 /// Opens a single RSD service port and performs the DTX capability handshake,
 /// retrying up to `MAX_ATTEMPTS` times.
-async fn rsd_connect(
-    handle: &mut crate::tcp::handle::AdapterHandle,
+async fn rsd_connect<H: RsdProvider>(
+    handle: &mut H,
     handshake: &RsdHandshake,
     service_name: &str,
     label: &str,
@@ -616,6 +616,63 @@ async fn connect_rsd_stack_once(
         main,
         dvt,
         rsd_handles: vec![handle],
+    })
+}
+
+/// Opens a TCP connection to a device port over a tunnel the caller already
+/// holds (for example a Wi-Fi RemotePairing tunnel). iphone-link addition.
+pub type TunnelConnector = Arc<
+    dyn Fn(
+            u16,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<Box<dyn ReadWrite>, IdeviceError>> + Send>,
+        > + Send
+        + Sync,
+>;
+
+/// An existing iOS 17+ tunnel: how to open ports on it, its RSD service list
+/// and the iOS major version.
+#[derive(Clone)]
+pub struct ExistingTunnel {
+    pub connector: TunnelConnector,
+    pub handshake: RsdHandshake,
+    pub ios_major_version: u8,
+}
+
+impl std::fmt::Debug for ExistingTunnel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExistingTunnel")
+            .field("ios_major_version", &self.ios_major_version)
+            .finish()
+    }
+}
+
+struct ConnectorHandle(TunnelConnector);
+
+impl std::fmt::Debug for ConnectorHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ConnectorHandle")
+    }
+}
+
+impl RsdProvider for ConnectorHandle {
+    async fn connect_to_service_port(&mut self, port: u16) -> Result<Box<dyn ReadWrite>, IdeviceError> {
+        (self.0)(port).await
+    }
+}
+
+/// The three DTX connections over an existing tunnel (no CoreDeviceProxy, no lockdown).
+async fn connect_testmanagerd_existing(tunnel: &ExistingTunnel) -> Result<TestManagerConnections, IdeviceError> {
+    let mut handle = ConnectorHandle(tunnel.connector.clone());
+    let hs = &tunnel.handshake;
+    let dvt = rsd_connect(&mut handle, hs, "com.apple.instruments.dtservicehub", "dtservicehub", true).await?;
+    let ctrl = rsd_connect(&mut handle, hs, TESTMANAGERD_RSD_SERVICE, "testmanagerd-ctrl", false).await?;
+    let main = rsd_connect(&mut handle, hs, TESTMANAGERD_RSD_SERVICE, "testmanagerd-main", false).await?;
+    Ok(TestManagerConnections {
+        ctrl,
+        main,
+        dvt,
+        rsd_handles: Vec::new(),
     })
 }
 
@@ -1822,6 +1879,7 @@ async fn run_dispatch_loop_until_done_or_disconnect<L: XCUITestListener>(
 /// ```
 pub struct XCUITestService {
     provider: Arc<dyn IdeviceProvider>,
+    tunnel: Option<ExistingTunnel>,
 }
 
 #[cfg(feature = "wda")]
@@ -1962,7 +2020,14 @@ impl std::fmt::Debug for XCUITestService {
 impl XCUITestService {
     /// Creates a new `XCUITestService` backed by the given provider.
     pub fn new(provider: Arc<dyn IdeviceProvider>) -> Self {
-        Self { provider }
+        Self { provider, tunnel: None }
+    }
+
+    /// Like [`Self::new`], but testmanagerd is reached over `tunnel` (for
+    /// example Wi-Fi). `provider.connect(port)` must also go through the tunnel;
+    /// its pairing file is not used.
+    pub fn new_over_tunnel(provider: Arc<dyn IdeviceProvider>, tunnel: ExistingTunnel) -> Self {
+        Self { provider, tunnel: Some(tunnel) }
     }
 
     /// Runs the XCTest bundle described by `cfg` to completion.
@@ -1990,7 +2055,9 @@ impl XCUITestService {
         );
 
         // 2. iOS major version (needed for service selection and launch env)
-        let ios_major_version: u8 = {
+        let ios_major_version: u8 = if let Some(t) = &self.tunnel {
+            t.ios_major_version
+        } else {
             let mut lockdown = LockdownClient::connect(&*self.provider).await?;
             lockdown
                 .start_session(&self.provider.get_pairing_file().await?)
@@ -2006,7 +2073,10 @@ impl XCUITestService {
         let xctest_config = cfg.build_xctest_configuration(session_id, ios_major_version)?;
 
         // 4. Connect to testmanagerd (ctrl + main) and DVT
-        let mut conns = connect_testmanagerd(&*self.provider, ios_major_version).await?;
+        let mut conns = match &self.tunnel {
+            Some(t) => connect_testmanagerd_existing(t).await?,
+            None => connect_testmanagerd(&*self.provider, ios_major_version).await?,
+        };
         let mut ctrl_proxy = TestManagerProxy::open(&mut conns.ctrl, ios_major_version).await?;
         let mut main_proxy = TestManagerProxy::open(&mut conns.main, ios_major_version).await?;
         let mut process_control = XCTestProcessControlChannel::open(&mut conns.dvt).await?;
@@ -2081,9 +2151,10 @@ impl XCUITestService {
     ) -> Result<WdaRunHandle, IdeviceError> {
         let port_overrides = wda_port_overrides_from_runner_environment(cfg.runner_env.as_ref())?;
         let provider = self.provider.clone();
+        let tunnel = self.tunnel.clone();
         let runner_cfg = cfg;
         let task = tokio::spawn(async move {
-            let service = XCUITestService::new(provider);
+            let service = XCUITestService { provider, tunnel };
             let mut listener = NoopXCTestListener;
             service.run(runner_cfg, &mut listener, None).await
         });
