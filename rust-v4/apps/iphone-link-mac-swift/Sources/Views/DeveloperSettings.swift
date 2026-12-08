@@ -47,9 +47,6 @@ struct DeveloperSettings: View {
                     .help("Gives agents the accessibility tree. Needs WebDriverAgent installed on the iPhone; works over USB, or Wi-Fi while mirroring.")
             } header: {
                 Text("AI agents")
-            } footer: {
-                Text("Agents such as Claude Code can see and drive the iPhone through this server. Add it with the setup command.")
-                    .foregroundStyle(.secondary)
             }
 
             Section("Device") {

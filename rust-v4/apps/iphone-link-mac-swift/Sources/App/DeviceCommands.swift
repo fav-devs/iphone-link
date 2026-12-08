@@ -11,6 +11,11 @@ struct DeviceCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {}
 
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings...") { core.togglePanel() }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+
         CommandGroup(after: .toolbar) {
             WindowStyleCommands(core: core)
         }
@@ -118,7 +123,7 @@ struct MenuBarMenu: View {
         Button("Paste Mac Clipboard on iPhone") { core.pasteClipboardToPhone() }
         Button("Take Screenshot") { core.screenshot() }
         Divider()
-        SettingsLink { Text("Settings...") }
+        Button("Settings...") { showWindow(); core.setPanel(true) }
         Button("Quit iPhone Link") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

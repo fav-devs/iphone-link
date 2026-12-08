@@ -87,7 +87,7 @@ fn new_uuid_upper() -> String {
     format!("{a:08X}-{b:04X}-{c:04X}-{d:04X}-{e:012X}")
 }
 
-fn now_epoch_ms() -> u64 {
+pub fn now_epoch_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)

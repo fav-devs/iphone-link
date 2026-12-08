@@ -13,9 +13,20 @@ targets:
     sources: [MotionLink, Shared]
     info:
       path: MotionLink/Info.plist
+      properties:
+        CFBundleDisplayName: Link Motion
+        LSRequiresIPhoneOS: true
+        NSMotionUsageDescription: The barometer and altitude readings are sent to iPhone Link on your computer.
+        NSLocationWhenInUseUsageDescription: Lets Link Motion keep sending motion data while it is in the background. Your location is not used or sent anywhere.
+        NSLocalNetworkUsageDescription: iPhone Link on your computer connects over Wi-Fi to read the motion sensors.
+        UIBackgroundModes: [location]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonelink.motion
+        PRODUCT_BUNDLE_IDENTIFIER: com.favmac.linkmotion
         PRODUCT_NAME: Link Motion
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"

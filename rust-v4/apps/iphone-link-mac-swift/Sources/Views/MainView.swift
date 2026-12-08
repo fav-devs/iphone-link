@@ -12,17 +12,26 @@ struct MainView: View {
     private var clearWindow: Bool { core.showsMirror && style == "phone" }
 
     var body: some View {
-        ZStack {
-            if core.showsMirror {
-                MirrorView()
-                    .transition(.opacity)
-            } else {
-                LaunchView()
-                    .transition(.opacity)
+        HStack(spacing: 0) {
+            ZStack {
+                if core.showsMirror {
+                    MirrorView()
+                        .transition(.opacity)
+                } else {
+                    LaunchView()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.smooth(duration: 0.35), value: core.showsMirror)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if core.panelOpen && style != "phone" {
+                Divider()
+                SidePanel()
+                    .transition(.move(edge: .trailing))
             }
         }
-        .animation(.smooth(duration: 0.35), value: core.showsMirror)
-        .frame(minWidth: 300, minHeight: 420)
+        .frame(minWidth: 300 + (core.panelOpen && style != "phone" ? Core.panelWidth : 0), minHeight: 420)
         .background(WindowAccessor())
         .overlay(alignment: .top) { NoticeBanner() }
         .toolbar {
@@ -61,6 +70,8 @@ struct MainToolbar: ToolbarContent {
             StatusPill()
         }
 
+        ToolbarSpacer(.flexible, placement: .primaryAction)
+
         if showsMirror {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Home", systemImage: "house") { core.button("home") }
@@ -94,10 +105,8 @@ struct MainToolbar: ToolbarContent {
 
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
-            SettingsLink {
-                Label("Settings", systemImage: "gearshape")
-            }
-            .help("Settings (⌘,)")
+            Button("Controls and Settings", systemImage: "sidebar.trailing") { core.togglePanel() }
+                .help("Controls and settings (⌘,)")
         }
     }
 }
@@ -212,8 +221,6 @@ struct StatusPill: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, 6)
-        .contentTransition(.numericText())
-        .animation(.default, value: text)
     }
 }
 

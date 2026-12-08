@@ -44,6 +44,18 @@ A redesigned, English-only fork maintained by <a href="https://github.com/fav-de
 
 ![Immersive mirroring in a landscape window, with the floating controls](assets/screenshots/immersive.png)
 
+## iPhone Link for Mac
+
+A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone over USB or Wi-Fi at up to 60 fps. Controls and settings live in a panel on the right of the window, not in pop-ups. Build it with `rust-v4/apps/iphone-link-mac-swift/build.sh` (see its README).
+
+| Controls | Settings |
+|:---:|:---:|
+| ![iPhone Link for Mac: mirrored iPhone and the Controls panel](assets/screenshots/mac-controls.png) | ![iPhone Link for Mac: mirrored iPhone and the Window settings](assets/screenshots/mac-settings.png) |
+
+**3D tilt that follows the real iPhone** (the Link Motion companion app, opened on the phone by an AI agent through the app's MCP server):
+
+![iPhone Link for Mac: the Link Motion app mirrored and tilted with the phone](assets/screenshots/mac-link-motion.png)
+
 ## Features
 
 - **iOS 27 and later:** USB and Wi-Fi mirroring at up to 60 fps (HEVC), with mouse, keyboard and trackpad control.

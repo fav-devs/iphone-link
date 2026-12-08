@@ -536,6 +536,20 @@ impl Engine {
         if motion_on {
             std::thread::spawn(ensure_motion_app);
         }
+        // Start WebDriverAgent once per session if it is installed, so agents
+        // get the accessibility tree and can open apps without being asked.
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_secs(3));
+            let Some(e) = engine() else { return };
+            if !e.streaming.load(Ordering::Acquire) {
+                return;
+            }
+            match wda_agent::start(None) {
+                Ok(b) => diag_log::record("wda", &format!("auto-started {b}")),
+                Err(err) => diag_log::record("wda", &format!("auto-start skipped: {err}")),
+            }
+            e.emit_agent_info();
+        });
     }
 
     /// Also listens on this Mac's LAN address, for the Shortcuts bridge.
@@ -1033,7 +1047,32 @@ fn video_loop(queue: BoundedNativeVideoQueue) {
     let mut last_probe: Option<Instant> = None;
     let mut grid = ProbeGrid120x260::new();
     let mut frames: u64 = 0;
+    let mut stat_start = Instant::now();
+    let (mut stat_in, mut stat_out, mut stat_dec) = (0u32, 0u32, Duration::ZERO);
     loop {
+        if stat_start.elapsed() >= Duration::from_secs(5) && stat_in > 0 {
+            let secs = stat_start.elapsed().as_secs_f32();
+            diag_log::record(
+                "video",
+                &format!(
+                    "{:.1} fps in, {:.1} fps decoded, avg decode {:.1} ms",
+                    stat_in as f32 / secs,
+                    stat_out as f32 / secs,
+                    stat_dec.as_secs_f32() * 1000.0 / stat_in as f32
+                ),
+            );
+            let (qlen, _, dropped, catchups, pushed) = queue.stats();
+            let (kbps, avg_b, max_b, _, overflows, gaps) =
+                mirror::snapshot_hevc_bitrate_telemetry(mirror::now_epoch_ms());
+            diag_log::record(
+                "video",
+                &format!(
+                    "link: {kbps} kbps, avg frame {avg_b} B, max {max_b} B; queue len {qlen}, dropped {dropped}, idr catch-ups {catchups}, pushed {pushed}, overflows {overflows}, RTP gaps {gaps}"
+                ),
+            );
+            stat_start = Instant::now();
+            (stat_in, stat_out, stat_dec) = (0, 0, Duration::ZERO);
+        }
         let Some(event) = queue.recv_timeout(Duration::from_millis(500)) else {
             continue;
         };
@@ -1043,9 +1082,16 @@ fn video_loop(queue: BoundedNativeVideoQueue) {
                 coded = (width as usize, height as usize);
                 diag_log::record("video", &format!("hevc config {width}x{height}"));
             }
-            NativeVideoEvent::HevcFrame { annex_b, trim, .. } => match decoder.decode(&annex_b) {
+            NativeVideoEvent::HevcFrame { annex_b, trim, .. } => match {
+                let t0 = Instant::now();
+                let r = decoder.decode(&annex_b);
+                stat_dec += t0.elapsed();
+                stat_in += 1;
+                r
+            } {
                 Ok(Some(frame)) => {
                     frames += 1;
+                    stat_out += 1;
                     let (bw, bh) = frame.size();
                     if frames == 1 {
                         diag_log::record("video", &format!("first decoded frame {bw}x{bh}"));

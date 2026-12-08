@@ -1,53 +1,8 @@
 import SwiftUI
 
-/// Settings (⌘,): the standard macOS settings window, one tab per area.
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("iPhone", systemImage: "iphone") { PhoneSettings() }
-            Tab("Connection", systemImage: "cable.connector") { ConnectionSettings() }
-            Tab("Sound", systemImage: "speaker.wave.2") { SoundSettings() }
-            Tab("Shortcuts", systemImage: "square.2.layers.3d") { ShortcutsSettings() }
-            Tab("Developer", systemImage: "hammer") { DeveloperSettings() }
-            Tab("About", systemImage: "info.circle") { AboutSettings() }
-        }
-        .frame(width: 620)
-        .frame(minHeight: 480)
-        // Results of the buttons here (the main window shows them too).
-        .safeAreaInset(edge: .bottom) { SettingsNotice() }
-    }
-}
-
-/// The latest result or error, under the settings.
-private struct SettingsNotice: View {
-    @Environment(Core.self) private var core
-
-    var body: some View {
-        if let n = core.notice {
-            HStack(spacing: 6) {
-                if n.busy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: n.error ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(n.error ? Color.orange : Color.green)
-                }
-                Text(n.text)
-                    .font(.callout)
-                    .lineLimit(2)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.bottom, 10)
-            .transition(.opacity)
-        }
-    }
-}
-
 // MARK: - General
 
-private struct GeneralSettings: View {
+struct GeneralSettings: View {
     @Environment(Core.self) private var core
     @AppStorage(Pref.windowStyle) private var style = "standard"
     @AppStorage(Pref.fitMode) private var fitMode = "fit"
@@ -80,9 +35,6 @@ private struct GeneralSettings: View {
                 Toggle("Show iPhone Link in the menu bar", isOn: $menuBarExtra)
             } header: {
                 Text("Window")
-            } footer: {
-                Text("Immersive (⇧⌘I) and Phone (⇧⌘P) hide the toolbar while mirroring; the dock's … menu and the View menu bring it back. In Phone style, drag the bezel to move the window.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -97,9 +49,6 @@ private struct GeneralSettings: View {
                 .disabled(cropTop + cropBottom + cropLeft + cropRight == 0)
             } header: {
                 Text("Crop the edges")
-            } footer: {
-                Text("Hides the status bar or a black border. Taps still land where you click.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -134,9 +83,6 @@ private struct GeneralSettings: View {
                 }
             } header: {
                 Text("3D tilt")
-            } footer: {
-                Text("Follow the iPhone opens the Link Motion app when mirroring starts and sends it to the background once it connects.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -161,9 +107,6 @@ private struct GeneralSettings: View {
                 Toggle("Control works as Command (Windows shortcuts)", isOn: $controlAsCommand)
             } header: {
                 Text("Mouse and keyboard")
-            } footer: {
-                Text("Click to tap, drag to swipe, scroll with the trackpad or wheel. Type with the Mac keyboard while the picture has focus; Command shortcuts go to the iPhone, except Quit, Close, Hide, Settings and the Device and View menus (⇧⌘).")
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -195,7 +138,7 @@ private struct CropRow: View {
 
 // MARK: - iPhone
 
-private struct PhoneSettings: View {
+struct PhoneSettings: View {
     @Environment(Core.self) private var core
     @State private var pin = ""
     @State private var hasPin = false
@@ -213,9 +156,6 @@ private struct PhoneSettings: View {
                 ))
             } header: {
                 Text("Privacy screen")
-            } footer: {
-                Text("Turns the iPhone's own brightness all the way down with its brightness keys, so people nearby see a dark screen while you keep using it here. Restore it before you unplug.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -243,9 +183,6 @@ private struct PhoneSettings: View {
                 }
             } header: {
                 Text("Wake and unlock")
-            } footer: {
-                Text("Wake & Unlock (⇧⌘K) wakes the iPhone and types this passcode. It stays in this Mac's keychain and is only sent to the iPhone.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -260,9 +197,6 @@ private struct PhoneSettings: View {
                 }
             } header: {
                 Text("Controls")
-            } footer: {
-                Text("With a Mac keyboard connected, iOS hides its own keyboard; Show / Hide brings it back (⇧⌘T).")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -271,9 +205,6 @@ private struct PhoneSettings: View {
                 }
             } header: {
                 Text("Developer Mode")
-            } footer: {
-                Text("Needs the cable. Shows Developer Mode in the iPhone's Settings › Privacy & Security; turn it on there and restart the iPhone when it asks.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -308,7 +239,7 @@ private struct PhoneSettings: View {
 
 // MARK: - Shortcuts
 
-private struct ShortcutsSettings: View {
+struct ShortcutsSettings: View {
     @Environment(Core.self) private var core
     @State private var info = Core.ShortcutInfo()
 
@@ -331,9 +262,6 @@ private struct ShortcutsSettings: View {
                 }
             } header: {
                 Text("Siri and Shortcuts")
-            } footer: {
-                Text("A Shortcut on the iPhone sends a link to this address and the Mac copies it. Run it from the share sheet, or ask Siri by the Shortcut's name. The iPhone and the Mac need the same network; only http and https links are taken.")
-                    .foregroundStyle(.secondary)
             }
 
             Section("Set it up") {
@@ -362,7 +290,7 @@ private struct ShortcutsSettings: View {
 
 // MARK: - Connection
 
-private struct ConnectionSettings: View {
+struct ConnectionSettings: View {
     @Environment(Core.self) private var core
     @State private var address = ""
     @State private var checks: [JSONObject] = []
@@ -397,9 +325,6 @@ private struct ConnectionSettings: View {
                 Button("Set Up Wi-Fi over USB") { core.command("pair_wifi") }
             } header: {
                 Text("Wi-Fi")
-            } footer: {
-                Text("Set up once with the iPhone on the cable and unlocked. Then mirror over the same network, or type the iPhone's Tailscale (100.x.y.z) or VPN address to reach it from anywhere.")
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -434,7 +359,7 @@ private struct ConnectionSettings: View {
 
 // MARK: - Sound
 
-private struct SoundSettings: View {
+struct SoundSettings: View {
     @Environment(Core.self) private var core
 
     var body: some View {
@@ -456,9 +381,6 @@ private struct SoundSettings: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-            } footer: {
-                Text("Changing this restarts mirroring: the iPhone is asked for its sound when a session starts.")
-                    .foregroundStyle(.secondary)
             }
 
             Section("On this Mac") {
@@ -500,9 +422,6 @@ private struct SoundSettings: View {
                 LabeledContent("Audio switch") {
                     Button("Try Audio Switch") { core.command("probe_audio") }
                 }
-            } footer: {
-                Text("Asks the iPhone whether it can move its sound to this Mac without AirPlay (startaudiooutput). The answer shows at the bottom of this window and goes in the diagnostic log.")
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -511,7 +430,7 @@ private struct SoundSettings: View {
 
 // MARK: - About
 
-private struct AboutSettings: View {
+struct AboutSettings: View {
     @Environment(Core.self) private var core
 
     var body: some View {

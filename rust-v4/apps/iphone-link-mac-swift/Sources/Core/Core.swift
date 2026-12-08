@@ -19,6 +19,9 @@ final class Core {
     var videoSize: CGSize = .zero
     var hasFrame = false
     var fps = 0
+    /// The controls panel on the right of the window.
+    var panelOpen = UserDefaults.standard.bool(forKey: "panelOpen")
+    var panelTab = "controls"
 
     /// The newest frame, for Copy Text and Grab Link.
     @ObservationIgnored private(set) var lastFrame: DecodedFrame?
@@ -343,7 +346,35 @@ final class Core {
                 pictureW = pictureH * aspect
             }
         }
-        setWindowSize(NSSize(width: pictureW * bezel + chromeW, height: pictureH * bezel + chromeH))
+        setWindowSize(NSSize(width: pictureW * bezel + chromeW + (panelVisible ? Core.panelWidth : 0), height: pictureH * bezel + chromeH))
+    }
+
+    // MARK: Controls panel
+
+    static let panelWidth: CGFloat = 380
+
+    /// The panel is not drawn in the phone style (a bare phone on the desktop).
+    var panelVisible: Bool { panelOpen && windowStyle != "phone" }
+
+    func togglePanel(tab: String? = nil) {
+        if windowStyle == "phone" { setWindowStyle("standard") }
+        if let tab { panelTab = tab }
+        setPanel(tab != nil && panelOpen ? true : !panelOpen)
+    }
+
+    /// Opens or closes the panel; the window grows or shrinks by its width,
+    /// so the picture keeps its size.
+    func setPanel(_ open: Bool) {
+        guard open != panelOpen else { return }
+        panelOpen = open
+        UserDefaults.standard.set(open, forKey: "panelOpen")
+        guard let w = window, !w.styleMask.contains(.fullScreen), windowStyle != "phone" else { return }
+        let visible = (w.screen ?? NSScreen.main)?.visibleFrame ?? w.frame
+        var frame = w.frame
+        frame.size.width += open ? Core.panelWidth : -Core.panelWidth
+        frame.size.width = min(frame.size.width, visible.width)
+        frame.origin.x = min(max(frame.origin.x, visible.minX), visible.maxX - frame.width)
+        w.setFrame(frame, display: true, animate: true)
     }
 
     // MARK: Window style

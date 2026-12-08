@@ -32,11 +32,6 @@ struct IPhoneLinkApp: App {
             MenuBarMenu()
                 .environment(core)
         }
-
-        Settings {
-            SettingsView()
-                .environment(core)
-        }
     }
 }
 
