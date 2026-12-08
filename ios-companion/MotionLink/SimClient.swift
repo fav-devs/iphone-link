@@ -15,26 +15,29 @@ struct SimHostEntry: Identifiable, Hashable {
 @MainActor
 final class SimClient: ObservableObject {
     @Published private(set) var hosts: [SimHostEntry] = []
-    @Published private(set) var state = "Looking for Sim Link on this network..."
+    @Published private(set) var state = "Looking for iPhone Link on this network..."
     @Published private(set) var connected = false
     @Published private(set) var hostName = ""
     /// Video size in pixels, from the Mac's hello.
     @Published private(set) var videoSize = CGSize(width: 1179, height: 2556)
     @Published private(set) var fps = 0
 
-    let displayLayer = AVSampleBufferDisplayLayer()
+    /// Shows the newest JPEG from the Mac.
+    let imageView = UIImageView()
+    private let decodeQueue = DispatchQueue(label: "simlink.decode", qos: .userInteractive)
+    /// Frames waiting for the decoder; a late one is skipped, not queued.
+    private let decodeBacklog = DecodeBacklog()
 
     private var browser: NWBrowser?
     private var connection: NWConnection?
     private var reader: SimMessageReader?
-    private var format: CMVideoFormatDescription?
-    private var waitingForKeyframe = true
     private var frames = 0
     private var fpsTimer: Timer?
 
     init() {
-        displayLayer.videoGravity = .resizeAspect
-        displayLayer.backgroundColor = UIColor.black.cgColor
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .black
+        imageView.isOpaque = true
     }
 
     // MARK: Discovery
@@ -53,7 +56,7 @@ final class SimClient: ObservableObject {
                 .sorted { $0.name < $1.name }
                 if self?.connected == false {
                     self?.state = (self?.hosts.isEmpty ?? true)
-                        ? "Looking for Sim Link on this network..."
+                        ? "Looking for iPhone Link on this network..."
                         : "Pick your Mac"
                 }
             }
@@ -152,14 +155,12 @@ final class SimClient: ObservableObject {
         connection = nil
         reader = nil
         connected = false
-        format = nil
-        waitingForKeyframe = true
         fpsTimer?.invalidate()
         fpsTimer = nil
         fps = 0
-        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+        imageView.image = nil
         UIApplication.shared.isIdleTimerDisabled = false
-        state = message ?? (hosts.isEmpty ? "Looking for Sim Link on this network..." : "Pick your Mac")
+        state = message ?? (hosts.isEmpty ? "Looking for iPhone Link on this network..." : "Pick your Mac")
     }
 
     private func send(_ data: Data) {
@@ -194,114 +195,68 @@ final class SimClient: ObservableObject {
             if let n = j["name"] as? String, !n.isEmpty { state = n }
         case .status:
             if let t = SimProtocol.json(payload)["text"] as? String { state = t }
-        case .parameterSets:
-            guard let sets = SimProtocol.splitParameterSets(payload) else { return }
-            format = Self.makeFormat(sps: sets.sps, pps: sets.pps)
-        case .frame:
-            guard payload.count > 1 else { return }
-            let keyframe = payload[payload.startIndex] & 1 == 1
-            if waitingForKeyframe && !keyframe { return }
-            guard let format else { return }
-            let renderer = displayLayer.sampleBufferRenderer
-            if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
-                renderer.flush()
-                waitingForKeyframe = true
-                send(SimProtocol.encode(.keyframeRequest))
-                return
+        case .jpeg:
+            // Decode off the main thread, newest frame only.
+            guard decodeBacklog.add(payload) else { return }
+            decodeQueue.async { [weak self] in
+                guard let data = self?.decodeBacklog.take(),
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let image = CGImageSourceCreateImageAtIndex(
+                        source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+                else { return }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.imageView.image = UIImage(cgImage: image)
+                        self.frames += 1
+                    }
+                }
             }
-            guard let sb = Self.makeSample(payload.dropFirst(), format: format) else { return }
-            waitingForKeyframe = false
-            renderer.enqueue(sb)
-            frames += 1
         default:
             break
         }
     }
+}
 
-    private static func makeFormat(sps: Data, pps: Data) -> CMVideoFormatDescription? {
-        var fmt: CMFormatDescription?
-        let st: OSStatus = sps.withUnsafeBytes { s -> OSStatus in
-            pps.withUnsafeBytes { p -> OSStatus in
-                guard let sp = s.bindMemory(to: UInt8.self).baseAddress,
-                      let pp = p.bindMemory(to: UInt8.self).baseAddress else { return -1 }
-                let pointers = [sp, pp]
-                let sizes = [sps.count, pps.count]
-                return CMVideoFormatDescriptionCreateFromH264ParameterSets(
-                    allocator: kCFAllocatorDefault,
-                    parameterSetCount: 2,
-                    parameterSetPointers: pointers,
-                    parameterSetSizes: sizes,
-                    nalUnitHeaderLength: 4,
-                    formatDescriptionOut: &fmt)
-            }
-        }
-        return st == noErr ? fmt : nil
+/// Holds the newest undecoded frame.
+final class DecodeBacklog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var newest: Data?
+
+    /// Stores `data`, replacing an older frame. Returns true when a decode
+    /// needs scheduling (nothing was waiting).
+    func add(_ data: Data) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        let schedule = newest == nil
+        newest = data
+        return schedule
     }
 
-    private static func makeSample(_ data: Data, format: CMVideoFormatDescription) -> CMSampleBuffer? {
-        let len = data.count
-        var block: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(
-            allocator: kCFAllocatorDefault,
-            memoryBlock: nil,
-            blockLength: len,
-            blockAllocator: kCFAllocatorDefault,
-            customBlockSource: nil,
-            offsetToData: 0,
-            dataLength: len,
-            flags: kCMBlockBufferAssureMemoryNowFlag,
-            blockBufferOut: &block) == noErr, let block else { return nil }
-        let copied: OSStatus = data.withUnsafeBytes { raw -> OSStatus in
-            guard let base = raw.baseAddress else { return -1 }
-            return CMBlockBufferReplaceDataBytes(with: base, blockBuffer: block, offsetIntoDestination: 0, dataLength: len)
-        }
-        guard copied == noErr else { return nil }
-        var sample: CMSampleBuffer?
-        var sizes = [len]
-        guard CMSampleBufferCreateReady(
-            allocator: kCFAllocatorDefault,
-            dataBuffer: block,
-            formatDescription: format,
-            sampleCount: 1,
-            sampleTimingEntryCount: 0,
-            sampleTimingArray: nil,
-            sampleSizeEntryCount: 1,
-            sampleSizeArray: &sizes,
-            sampleBufferOut: &sample) == noErr, let sample else { return nil }
-        // No timestamps: show each frame as soon as it is decoded.
-        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
-           CFArrayGetCount(attachments) > 0 {
-            let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
-            CFDictionarySetValue(dict,
-                                 Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
-                                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
-        }
-        return sample
+    func take() -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        let d = newest
+        newest = nil
+        return d
     }
 }
 
-/// Hosts the client's display layer in SwiftUI.
+/// Hosts the client's picture in SwiftUI.
 struct SimVideoView: UIViewRepresentable {
-    let layer: AVSampleBufferDisplayLayer
+    let view: UIImageView
 
-    func makeUIView(context: Context) -> LayerHostView {
-        let v = LayerHostView()
-        v.hosted = layer
-        v.layer.addSublayer(layer)
-        v.backgroundColor = .black
-        return v
+    func makeUIView(context: Context) -> UIView {
+        let host = UIView()
+        host.backgroundColor = .black
+        view.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            view.topAnchor.constraint(equalTo: host.topAnchor),
+            view.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+        ])
+        return host
     }
 
-    func updateUIView(_ uiView: LayerHostView, context: Context) {}
-
-    final class LayerHostView: UIView {
-        var hosted: CALayer?
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            hosted?.frame = bounds
-            CATransaction.commit()
-        }
-    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }

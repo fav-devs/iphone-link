@@ -74,7 +74,7 @@ struct SimulatorView: View {
             GeometryReader { geo in
                 let fit = fitted(client.videoSize, in: geo.size)
                 ZStack(alignment: .topLeading) {
-                    SimVideoView(layer: client.displayLayer)
+                    SimVideoView(view: client.imageView)
                     Color.clear
                         .contentShape(Rectangle())
                         .gesture(touchGesture(fit))

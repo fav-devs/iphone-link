@@ -76,7 +76,7 @@ Angles are radians, `kpa` kilopascals, `alt` metres since the app started,
 ## Use the Mac's Simulator on the iPhone
 
 This is part of **iPhone Link for Mac** (there is no separate app). It streams
-a Simulator window to the **Simulator** tab of Link Motion as H.264 video, and
+a Simulator window to the **Simulator** tab of Link Motion as JPEG frames, and
 your touches and buttons on the phone are played back on the Simulator.
 
 1. On the Mac, open iPhone Link, then the side panel's **Simulator** tab, and
@@ -100,7 +100,14 @@ multi-finger gestures are not sent: the Simulator only takes them with the
 Option key held, which is not done yet.
 
 Protocol (`Shared/SimProtocol.swift`): each message is a 1-byte type, a 4-byte
-big-endian length and the payload. The Mac sends `hello` (video size), H.264
-parameter sets and frames (AVCC, no B-frames, a keyframe at least every 2 s);
-the phone sends touches (`down` / `move` / `up` with x and y from 0 to 1 across
-the video), buttons, text and keyframe requests.
+big-endian length and the payload. The Mac sends `hello` (video size) and
+`jpeg` frames (each one independent, so a late frame is simply skipped); the
+phone sends touches (`down` / `move` / `up` with x and y from 0 to 1 across the
+video), buttons, text and a request to send the picture again.
+
+The stream is JPEG, not H.264, because it was faster on the Mac this was built
+on: its H.264 encoder managed about 16 fps with a second of lag, JPEG takes
+2 to 3 ms a frame. The frame rate then follows what ScreenCaptureKit delivers
+for the Simulator window (about 16 fps on that Mac, whose Simulator renders in
+software). The Mac app prints `[sim] captured N/s, sent N/s, JPEG X ms/frame` once a
+second while streaming.

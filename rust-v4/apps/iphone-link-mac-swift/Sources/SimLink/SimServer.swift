@@ -31,21 +31,15 @@ final class SimServer: ObservableObject {
     private var current: SCWindow?
     private var timer: Timer?
     private var lastFrameCount = 0
+    private var lastCaptured = 0
 
     /// Bytes handed to the connection and not yet sent. Frames are dropped
     /// (until the next keyframe) when the network falls behind.
     private let sendState = SendState()
 
     init() {
-        streamer.onParameterSets = { [sendState] sps, pps in
-            sendState.send(SimProtocol.encode(.parameterSets, SimProtocol.parameterSets(sps: sps, pps: pps)),
-                           droppable: false)
-        }
-        streamer.onFrame = { [weak streamer, sendState] data, key in
-            var payload = Data([key ? 1 : 0])
-            payload.append(data)
-            let sent = sendState.sendFrame(SimProtocol.encode(.frame, payload), keyframe: key)
-            if !sent { streamer?.requestKeyframe() }
+        streamer.onFrame = { [sendState] data in
+            sendState.sendFrame(SimProtocol.encode(.jpeg, data))
         }
         streamer.onStopped = { [weak self] err in
             Task { @MainActor in
@@ -80,6 +74,15 @@ final class SimServer: ObservableObject {
         accessibilityOK = SimInput.trusted
         let n = streamer.framesEncoded
         fps = max(0, n - lastFrameCount)
+        if streaming, fps > 0 {
+            let captured = streamer.framesCaptured
+            FileHandle.standardError.write(Data(String(
+                format: "[sim] captured %d/s, sent %d/s, JPEG %.1f ms/frame, %.0fx%.0f\n",
+                captured - lastCaptured, fps, streamer.encodeMs / Double(max(1, fps)), streamer.pixelSize.width, streamer.pixelSize.height
+            ).utf8))
+            lastCaptured = captured
+            streamer.resetEncodeStats()
+        }
         lastFrameCount = n
         // Restart capture when the window changes size (zoom, rotation).
         if streaming, let cur = current, let b = SimInput.windowBounds(cur.windowID),
@@ -269,25 +272,20 @@ final class SendState: @unchecked Sendable {
     private let lock = NSLock()
     private var conn: NWConnection?
     private var pending = 0
-    private var waitingForKeyframe = false
-    /// About four frames of a busy screen.
-    private let maxPending = 1_500_000
+    /// About a dozen busy frames: past this the network is behind, and a frame
+    /// is dropped instead of making the picture lag.
+    private let maxPending = 800_000
 
     func attach(_ c: NWConnection?) {
         lock.lock()
         conn = c
         pending = 0
-        waitingForKeyframe = false
         lock.unlock()
     }
 
-    func reset() {
-        lock.lock()
-        waitingForKeyframe = false
-        lock.unlock()
-    }
+    func reset() {}
 
-    func send(_ data: Data, droppable: Bool) {
+    func send(_ data: Data, droppable: Bool = false) {
         lock.lock()
         guard let c = conn else { lock.unlock(); return }
         pending += data.count
@@ -300,24 +298,12 @@ final class SendState: @unchecked Sendable {
         })
     }
 
-    /// Returns false when the frame was dropped (the caller asks for a keyframe).
-    func sendFrame(_ data: Data, keyframe: Bool) -> Bool {
+    /// Frames are independent JPEGs, so a late one is just skipped.
+    func sendFrame(_ data: Data) {
         lock.lock()
         let behind = pending > maxPending
-        if conn == nil {
-            lock.unlock()
-            return true
-        }
-        if !keyframe && (behind || waitingForKeyframe) {
-            let first = !waitingForKeyframe
-            waitingForKeyframe = true
-            lock.unlock()
-            return !first
-        }
-        if keyframe { waitingForKeyframe = false }
         lock.unlock()
-        send(data, droppable: true)
-        return true
+        if !behind { send(data) }
     }
 }
 

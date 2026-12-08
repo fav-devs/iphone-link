@@ -1,32 +1,46 @@
 import CoreMedia
+import CoreVideo
 import Foundation
+import ImageIO
 import ScreenCaptureKit
-import VideoToolbox
+import UniformTypeIdentifiers
 
-/// Captures one Simulator window with ScreenCaptureKit and encodes it as
-/// low-latency H.264 (no B-frames, a keyframe at least every 2 seconds).
+/// Captures one Simulator window with ScreenCaptureKit and sends each frame
+/// to the phone as a JPEG.
+///
+/// JPEG instead of H.264: this Mac's H.264 encoder (software, on a Hackintosh)
+/// managed ~16 fps with a second of lag, where ImageIO's JPEG takes ~4 ms a
+/// frame. Frames are independent, so the phone can drop any of them, and a
+/// Wi-Fi hiccup never leaves it waiting for a keyframe.
 final class SimStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
-    /// SPS and PPS, sent before every keyframe.
-    var onParameterSets: ((Data, Data) -> Void)?
-    /// AVCC data (4-byte lengths) and whether it is a keyframe.
-    var onFrame: ((Data, Bool) -> Void)?
+    /// One JPEG.
+    var onFrame: ((Data) -> Void)?
     var onStopped: ((String?) -> Void)?
-
-    private let queue = DispatchQueue(label: "simlink.capture", qos: .userInteractive)
-    private var stream: SCStream?
-    private var session: VTCompressionSession?
-    private var sessionSize = (0, 0)
-    private var forceKeyframe = true
-    private var lastPixelBuffer: CVPixelBuffer?
-    private var lastPTS = CMTime.zero
-    private(set) var framesEncoded = 0
-
-    /// Pixel size of the stream, known once capture starts.
-    private(set) var pixelSize = CGSize.zero
 
     /// The Simulator window's title bar and toolbar, in points. It is cut from
     /// the picture (and from touch mapping), so the phone only sees the device.
     static let topInset: CGFloat = 52
+    /// JPEG quality, 0...1.
+    static let quality = 0.6
+
+    private let queue = DispatchQueue(label: "simlink.capture", qos: .userInteractive)
+    private let encodeQueue = DispatchQueue(label: "simlink.jpeg", qos: .userInteractive)
+    private var stream: SCStream?
+    private var lastPixelBuffer: CVPixelBuffer?
+    /// The newest frame waiting for the encoder; older ones are replaced.
+    private var pending: CVPixelBuffer?
+    private var encoding = false
+
+    private(set) var framesEncoded = 0
+    /// Frames ScreenCaptureKit delivered, and the time the JPEG encoder took
+    /// (for the per-second log line).
+    private(set) var framesCaptured = 0
+    private(set) var encodeMs: Double = 0
+
+    /// Pixel size of the stream, known once capture starts.
+    private(set) var pixelSize = CGSize.zero
+
+    func resetEncodeStats() { queue.async { self.encodeMs = 0 } }
 
     func start(window: SCWindow) async throws {
         await stop()
@@ -38,18 +52,19 @@ final class SimStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
         if inset > 0 { config.sourceRect = crop }
         var w = crop.width * scale
         var h = crop.height * scale
-        // Keep within what a phone decodes comfortably.
-        let maxSide: CGFloat = 2400
+        // Not more than a phone shows.
+        let maxSide: CGFloat = 1600
         if max(w, h) > maxSide {
             let k = maxSide / max(w, h)
             w *= k
             h *= k
         }
-        // H.264 wants even sizes.
-        config.width = max(2, Int(w) & ~1)
-        config.height = max(2, Int(h) & ~1)
+        config.width = max(16, Int(w.rounded()) & ~1)
+        config.height = max(16, Int(h.rounded()) & ~1)
+        // Without this the window keeps its own size in a corner of the frame.
+        config.scalesToFit = true
         config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
-        config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = false
         config.queueDepth = 4
         config.capturesAudio = false
@@ -58,36 +73,26 @@ final class SimStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
         let s = SCStream(filter: filter, configuration: config, delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await s.startCapture()
-        queue.sync {
-            self.stream = s
-            self.forceKeyframe = true
-        }
+        queue.sync { self.stream = s }
     }
 
     func stop() async {
         let s: SCStream? = queue.sync {
             let s = self.stream
             self.stream = nil
-            if let session = self.session {
-                VTCompressionSessionInvalidate(session)
-            }
-            self.session = nil
-            self.sessionSize = (0, 0)
             self.lastPixelBuffer = nil
+            self.pending = nil
             return s
         }
         try? await s?.stopCapture()
     }
 
-    /// The next frame is a keyframe. When the window is not changing (no new
-    /// frames arrive), the last frame is encoded again at once.
+    /// Sends the last frame again (a new connection, or the phone asked): a
+    /// still window delivers no new frames.
     func requestKeyframe() {
         queue.async {
-            self.forceKeyframe = true
-            if let pb = self.lastPixelBuffer {
-                self.lastPTS = CMTimeAdd(self.lastPTS, CMTime(value: 1, timescale: 600))
-                self.encode(pb, pts: self.lastPTS)
-            }
+            guard let pb = self.lastPixelBuffer else { return }
+            self.submit(pb)
         }
     }
 
@@ -102,105 +107,63 @@ final class SimStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
               let pb = sampleBuffer.imageBuffer
         else { return }
         // Called on `queue`.
+        framesCaptured += 1
         lastPixelBuffer = pb
-        let pts = sampleBuffer.presentationTimeStamp
-        lastPTS = CMTimeCompare(pts, lastPTS) > 0 ? pts : CMTimeAdd(lastPTS, CMTime(value: 1, timescale: 600))
-        encode(pb, pts: lastPTS)
+        submit(pb)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         onStopped?(error.localizedDescription)
     }
 
-    // MARK: Encoding (on `queue`)
+    // MARK: Encoding
 
-    private func makeSession(width: Int, height: Int) -> VTCompressionSession? {
-        var s: VTCompressionSession?
-        let st = VTCompressionSessionCreate(
-            allocator: kCFAllocatorDefault,
-            width: Int32(width),
-            height: Int32(height),
-            codecType: kCMVideoCodecType_H264,
-            encoderSpecification: nil,
-            imageBufferAttributes: nil,
-            compressedDataAllocator: nil,
-            outputCallback: nil,
-            refcon: nil,
-            compressionSessionOut: &s)
-        guard st == noErr, let s else { return nil }
-        let bitrate = min(20_000_000, max(4_000_000, width * height * 6))
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_High_AutoLevel)
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 2 as CFNumber)
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: 60 as CFNumber)
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
-        VTCompressionSessionPrepareToEncodeFrames(s)
-        return s
+    /// Hands a frame to the encoder, or keeps it as the one to encode next
+    /// when the encoder is busy. Call on `queue`.
+    private func submit(_ pb: CVPixelBuffer) {
+        if encoding {
+            pending = pb
+            return
+        }
+        encoding = true
+        encodeQueue.async { self.encodeLoop(first: pb) }
     }
 
-    private func encode(_ pb: CVPixelBuffer, pts: CMTime) {
-        let w = CVPixelBufferGetWidth(pb)
-        let h = CVPixelBufferGetHeight(pb)
-        if session == nil || sessionSize != (w, h) {
-            if let old = session { VTCompressionSessionInvalidate(old) }
-            session = makeSession(width: w, height: h)
-            sessionSize = (w, h)
-            forceKeyframe = true
-        }
-        guard let session else { return }
-        var props: CFDictionary?
-        if forceKeyframe {
-            props = [kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue] as CFDictionary
-            forceKeyframe = false
-        }
-        VTCompressionSessionEncodeFrame(
-            session,
-            imageBuffer: pb,
-            presentationTimeStamp: pts,
-            duration: .invalid,
-            frameProperties: props,
-            infoFlagsOut: nil
-        ) { [weak self] status, _, sampleBuffer in
-            guard status == noErr, let sampleBuffer, let self else { return }
-            self.handleEncoded(sampleBuffer)
+    private func encodeLoop(first: CVPixelBuffer) {
+        var next: CVPixelBuffer? = first
+        while let pb = next {
+            let t0 = DispatchTime.now().uptimeNanoseconds
+            let data = Self.jpeg(pb)
+            let ms = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6
+            if let data { onFrame?(data) }
+            next = queue.sync {
+                framesEncoded += data == nil ? 0 : 1
+                encodeMs += ms
+                let n = pending
+                pending = nil
+                if n == nil { encoding = false }
+                return n
+            }
         }
     }
 
-    private func handleEncoded(_ sb: CMSampleBuffer) {
-        guard CMSampleBufferDataIsReady(sb), let block = CMSampleBufferGetDataBuffer(sb) else { return }
-        var keyframe = true
-        if let arr = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[CFString: Any]],
-           let first = arr.first,
-           let notSync = first[kCMSampleAttachmentKey_NotSync] as? Bool {
-            keyframe = !notSync
-        }
-        if keyframe, let fmt = CMSampleBufferGetFormatDescription(sb),
-           let sps = Self.parameterSet(fmt, 0), let pps = Self.parameterSet(fmt, 1) {
-            onParameterSets?(sps, pps)
-        }
-        let len = CMBlockBufferGetDataLength(block)
-        var data = Data(count: len)
-        let st = data.withUnsafeMutableBytes { raw -> OSStatus in
-            guard let base = raw.baseAddress else { return -1 }
-            return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: len, destination: base)
-        }
-        guard st == noErr else { return }
-        framesEncoded += 1
-        onFrame?(data, keyframe)
-    }
-
-    private static func parameterSet(_ fmt: CMFormatDescription, _ index: Int) -> Data? {
-        var ptr: UnsafePointer<UInt8>?
-        var size = 0
-        let st = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
-            fmt,
-            parameterSetIndex: index,
-            parameterSetPointerOut: &ptr,
-            parameterSetSizeOut: &size,
-            parameterSetCountOut: nil,
-            nalUnitHeaderLengthOut: nil)
-        guard st == noErr, let ptr, size > 0 else { return nil }
-        return Data(bytes: ptr, count: size)
+    private static func jpeg(_ pb: CVPixelBuffer) -> Data? {
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(pb) else { return nil }
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pb)
+        guard let provider = CGDataProvider(dataInfo: nil, data: base, size: bytesPerRow * h, releaseData: { _, _, _ in }),
+              let image = CGImage(
+                width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return nil }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return out as Data
     }
 }
