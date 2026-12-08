@@ -7,10 +7,13 @@
 
 #[allow(unused_imports)]
 use idevice::{IdeviceService as _, RsdService as _};
+pub mod aac_cookie;
 pub mod audio;
 pub mod fairplay;
 pub mod identity;
 pub mod info;
+#[cfg(target_os = "macos")]
+pub mod mac_audio;
 pub mod mdns;
 pub mod mirror;
 pub mod pair;

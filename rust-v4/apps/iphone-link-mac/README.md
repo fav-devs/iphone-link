@@ -50,6 +50,15 @@ Pair records, the Wi-Fi state and settings live in
 `~/Library/Application Support/iPhone Link`. Wi-Fi pair records are also
 written to `~/.pymobiledevice3`, as on Windows.
 
+## Sound
+
+The phone's sound plays on the Mac (iOS 27 sends it with the screen stream as
+AAC-ELD). It is decoded with AudioToolbox's `AudioConverter` and played with an
+`AudioQueue` (`crates/iphone-link-apple/src/airplay/mac_audio.rs`), with the
+same jitter buffer and volume ramp as Windows. "Sound on this Mac" turns it off
+(the phone keeps its sound; this restarts the session), and Mute and the slider
+act at once.
+
 ## What works in stage one
 
 - Finds the first USB iPhone through the system usbmuxd (`/var/run/usbmuxd`).
@@ -68,8 +77,6 @@ written to `~/.pymobiledevice3`, as on Windows.
 
 ## Not done yet
 
-- Audio. The phone keeps its own sound. On macOS the WASAPI/zlaac audio code is
-  built but never loads, because there are no DLLs to load.
 - AirPlay, OCR, tray, updater, recording and the Developer page.
 - Auto-rotate. The picture is shown the way the phone sends it, which is always
   portrait. Landscape apps appear sideways, and touch still lines up with what

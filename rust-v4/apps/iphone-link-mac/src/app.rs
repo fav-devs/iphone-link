@@ -29,7 +29,7 @@ use crate::vt_decoder::{DecodeError, VtHevcDecoder};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Button, LineEdit, ComboBox } from "std-widgets.slint";
+    import { Button, LineEdit, ComboBox, Slider, CheckBox } from "std-widgets.slint";
 
     export component MainWindow inherits Window {
         title: "iPhone Link";
@@ -49,6 +49,9 @@ slint::slint! {
         in property <[string]> device-names: [];
         in-out property <int> device-index: -1;
         in property <bool> running: true;
+        in-out property <bool> audio-on: true;
+        in-out property <bool> muted: false;
+        in-out property <float> volume: 100;
 
         // kind: 0 = press, 1 = drag, 2 = release. Positions and size in logical px.
         callback pointer(int, length, length, length, length);
@@ -58,6 +61,9 @@ slint::slint! {
         callback pick-device(int);
         callback start-stop();
         callback pair-wifi();
+        callback set-audio-on(bool);
+        callback set-muted(bool);
+        callback set-volume(float);
 
         VerticalLayout {
             Rectangle {
@@ -105,6 +111,27 @@ slint::slint! {
                         Button {
                             text: "Set up Wi-Fi";
                             clicked => { root.pair-wifi(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        CheckBox {
+                            text: "Sound on this Mac";
+                            checked <=> root.audio-on;
+                            toggled => { root.set-audio-on(self.checked); }
+                        }
+                        Button {
+                            text: root.muted ? "Unmute" : "Mute";
+                            enabled: root.audio-on;
+                            clicked => { root.muted = !root.muted; root.set-muted(root.muted); }
+                        }
+                        Slider {
+                            horizontal-stretch: 1;
+                            enabled: root.audio-on;
+                            minimum: 0;
+                            maximum: 100;
+                            value <=> root.volume;
+                            changed(v) => { root.set-volume(v); }
                         }
                     }
                     if root.address-note != "": Text {
@@ -360,9 +387,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     };
 
-    // Video and touch; sound stays on the phone for now. Wi-Fi pairing is set
-    // up over USB the first time a phone is mirrored on the cable, as on Windows.
-    iphone_link_apple::airplay::set_coredevice_audio_to_pc(false);
+    // Wi-Fi pairing is set up over USB the first time a phone is mirrored on
+    // the cable, as on Windows. Sound comes to the Mac unless turned off.
+    {
+        let st = settings.borrow();
+        iphone_link_apple::airplay::set_coredevice_audio_to_pc(st.audio_enabled);
+        iphone_link_apple::airplay::apply_live_audio_config(
+            Some(u32::from(st.volume)),
+            None,
+            None,
+            Some(st.audio_muted),
+        );
+    }
     iphone_link_apple::physical_stream::set_auto_wifi_setup_over_usb(true);
 
     let ui = MainWindow::new()?;
@@ -460,6 +496,44 @@ pub fn run() -> Result<(), slint::PlatformError> {
     {
         let c = controller.clone();
         ui.on_pair_wifi(move || c.pair_wifi_now());
+    }
+    {
+        let st = settings.borrow();
+        ui.set_audio_on(st.audio_enabled);
+        ui.set_muted(st.audio_muted);
+        ui.set_volume(f32::from(st.volume));
+    }
+    {
+        let c = controller.clone();
+        let settings = settings.clone();
+        let save = save_settings.clone();
+        ui.on_set_audio_on(move |on| {
+            settings.borrow_mut().audio_enabled = on;
+            save();
+            diag_log::record("audio", if on { "mac: sound to this Mac on" } else { "mac: sound to this Mac off" });
+            iphone_link_apple::airplay::set_coredevice_audio_to_pc(on);
+            // The phone is asked for its sound when a session starts.
+            c.restart();
+        });
+    }
+    {
+        let settings = settings.clone();
+        let save = save_settings.clone();
+        ui.on_set_muted(move |m| {
+            settings.borrow_mut().audio_muted = m;
+            save();
+            iphone_link_apple::airplay::set_airplay_audio_muted(m);
+        });
+    }
+    {
+        let settings = settings.clone();
+        let save = save_settings.clone();
+        ui.on_set_volume(move |v| {
+            let v = v.round().clamp(0.0, 100.0) as u8;
+            settings.borrow_mut().volume = v;
+            save();
+            iphone_link_apple::airplay::apply_live_audio_config(Some(u32::from(v)), None, None, None);
+        });
     }
 
     // A press that lands on the picture starts a touch; drags clamp to the

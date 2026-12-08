@@ -338,6 +338,10 @@ impl RtpReorderQueue {
     }
 }
 
+/// macOS: AudioToolbox stands in for `zlaac.dll`, with the same `open`/`decode`.
+#[cfg(target_os = "macos")]
+type ZlAacHandle = crate::airplay::mac_audio::MacAacDecoder;
+
 // ============================================================================
 // Bundled zlaac.dll Dynamic Loader (AAC-ELD & AAC-LC Offline Decoder)
 // ============================================================================
@@ -714,11 +718,11 @@ pub fn decode_alac_stereo_frame(frame: &[u8], default_spf: usize) -> Result<Vec<
 pub(crate) enum AirPlayAudioDecoder {
     Lpcm,
     Alac { default_spf: usize },
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     AacLc(ZlAacHandle),
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     AacEld(ZlAacHandle),
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     Unsupported,
 }
 
@@ -734,25 +738,25 @@ impl AirPlayAudioDecoder {
             2 => Ok(Self::Alac {
                 default_spf: if spf == 0 { 352 } else { spf },
             }),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             4 => Ok(Self::AacLc(ZlAacHandle::open(
                 &ASC_AAC_LC_44K,
                 in_rate,
                 AIRPLAY_AUDIO_RATE,
             )?)),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             8 => Ok(Self::AacEld(ZlAacHandle::open(
                 &ASC_AAC_ELD_44K,
                 in_rate,
                 AIRPLAY_AUDIO_RATE,
             )?)),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             _ => Ok(Self::AacEld(ZlAacHandle::open(
                 &ASC_AAC_ELD_44K,
                 in_rate,
                 AIRPLAY_AUDIO_RATE,
             )?)),
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             _ => Ok(Self::Unsupported),
         }
     }
@@ -773,9 +777,9 @@ impl AirPlayAudioDecoder {
                 Ok(out)
             }
             Self::Alac { default_spf } => decode_alac_stereo_frame(payload, *default_spf),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             Self::AacLc(h) | Self::AacEld(h) => h.decode(payload),
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Unsupported => Err("AAC decoder unavailable on non-Windows host".to_string()),
         }
     }
@@ -1415,7 +1419,138 @@ mod waveout_native {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS: the same slot scheme as `waveOut`, on an AudioQueue.
+#[cfg(target_os = "macos")]
+mod waveout_native {
+    use super::*;
+    use crate::airplay::mac_audio::MacQueuePlayer;
+
+    /// One buffer holds up to ~85 ms of 48 kHz stereo.
+    const MAC_SLOT_BYTES: u32 = 16_384;
+
+    pub struct WaveOutPlayer {
+        queue: AirPlayAudioJitterQueue,
+        out: Option<MacQueuePlayer>,
+        last_muted: bool,
+        /// With no output device: count samples as played in real time.
+        null_started: Option<Instant>,
+        null_submitted: u64,
+        sample_rate: u32,
+    }
+
+    impl WaveOutPlayer {
+        pub fn open(sample_rate: u32) -> Self {
+            let out = match MacQueuePlayer::open(sample_rate, WAVEOUT_SLOTS, MAC_SLOT_BYTES) {
+                Ok(p) => {
+                    crate::diag_log::record("audio", &format!("AudioQueue output open ({sample_rate} Hz)"));
+                    Some(p)
+                }
+                Err(e) => {
+                    crate::diag_log::record("audio", &format!("AudioQueue output failed: {e}"));
+                    None
+                }
+            };
+            Self {
+                queue: AirPlayAudioJitterQueue::new(sample_rate),
+                out,
+                last_muted: false,
+                null_started: None,
+                null_submitted: 0,
+                sample_rate,
+            }
+        }
+
+        pub fn sync_mute(&mut self) {
+            let muted = is_airplay_audio_muted();
+            if muted != self.last_muted {
+                self.last_muted = muted;
+                if let Some(ref mut o) = self.out {
+                    o.set_volume(if muted { 0.0 } else { 1.0 });
+                }
+            }
+        }
+
+        fn null_in_flight(&self) -> usize {
+            let Some(t0) = self.null_started else { return 0 };
+            let played = (t0.elapsed().as_secs_f64() * f64::from(self.sample_rate) * 2.0) as u64;
+            self.null_submitted.saturating_sub(played) as usize
+        }
+
+        fn submit_ready(&mut self, now: Instant) -> (u64, u64, u32, u32) {
+            let (in_flight, free) = match self.out.as_mut() {
+                Some(o) => {
+                    o.reclaim();
+                    (o.in_flight_samples(), o.free_slots())
+                }
+                None => (self.null_in_flight(), WAVEOUT_SLOTS),
+            };
+            let (blocks, dropped, _queued_ms, target_ms) =
+                self.queue.drain_ready_blocks(in_flight, free, now);
+            let mut submitted = 0u64;
+            for blk in blocks {
+                match self.out.as_mut() {
+                    Some(o) => {
+                        let max = o.max_block_samples().max(2);
+                        for chunk in blk.chunks(max - max % 2) {
+                            if !o.submit(chunk) {
+                                break;
+                            }
+                            submitted += chunk.len() as u64;
+                        }
+                    }
+                    None => {
+                        self.null_started.get_or_insert(now);
+                        self.null_submitted += blk.len() as u64;
+                        submitted += blk.len() as u64;
+                    }
+                }
+            }
+            let in_flight_now = match self.out.as_ref() {
+                Some(o) => o.in_flight_samples(),
+                None => self.null_in_flight(),
+            };
+            let buf_ms = stereo_samples_to_ms(
+                in_flight_now.saturating_add(self.queue.pending_samples()),
+                self.sample_rate,
+            );
+            (submitted, dropped, buf_ms, target_ms)
+        }
+
+        pub fn push_samples(&mut self, samples: Vec<i16>) -> (u64, u64, u32, u32) {
+            if samples.is_empty() {
+                return self.tick();
+            }
+            self.sync_mute();
+            let now = Instant::now();
+            let in_flight = match self.out.as_mut() {
+                Some(o) => {
+                    o.reclaim();
+                    o.in_flight_samples()
+                }
+                None => self.null_in_flight(),
+            };
+            let (drop_push, _, _) = self.queue.push_packet(samples, in_flight, now);
+            let (submitted, drop_drain, buf_ms, target_ms) = self.submit_ready(now);
+            (submitted, drop_push.saturating_add(drop_drain), buf_ms, target_ms)
+        }
+
+        pub fn tick(&mut self) -> (u64, u64, u32, u32) {
+            self.sync_mute();
+            self.submit_ready(Instant::now())
+        }
+
+        pub fn flush(&mut self) {
+            self.queue.clear();
+            self.null_started = None;
+            self.null_submitted = 0;
+            if let Some(ref mut o) = self.out {
+                o.reset();
+            }
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod waveout_native {
     use super::*;
     pub struct WaveOutPlayer {
@@ -1709,7 +1844,7 @@ pub fn spawn_airplay_audio_worker(
 // ============================================================================
 
 /// AAC-ELD, 48 kHz stereo, 480-sample frames: the CoreDevice screen audio format.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 const ASC_AAC_ELD_48K: [u8; 4] = [0xF8, 0xE6, 0x50, 0x00];
 const COREDEVICE_AUDIO_RATE: u32 = 48_000;
 
@@ -1771,9 +1906,9 @@ pub fn spawn_coredevice_audio_player(stop: Arc<AtomicBool>) -> std::sync::mpsc::
         .name("coredevice-audio-play".into())
         .spawn(move || {
             let _timer_res = ScopedTimerResolution::new(1);
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             let mut decoder: Option<ZlAacHandle> = None;
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             let mut decoder_tried = false;
             let mut player: Option<WaveOutPlayer> = None;
             let mut framing = CdAudioFraming::Unknown;
@@ -1807,7 +1942,7 @@ pub fn spawn_coredevice_audio_player(stop: Arc<AtomicBool>) -> std::sync::mpsc::
                         &format!("first audio packet ({} bytes, starts {head})", payload.len()),
                     );
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     if !decoder_tried {
                         decoder_tried = true;
