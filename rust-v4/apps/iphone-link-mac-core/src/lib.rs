@@ -25,6 +25,9 @@ mod keys;
 mod keymap;
 #[path = "../../iphone-link-mac/src/ocr_engine.rs"]
 mod ocr_engine;
+// Pure, so tested on any host; the bridge and the Vision callback are wired
+// up in `engine.rs` on macOS.
+mod ocr;
 #[path = "../../iphone-link-mac/src/plan.rs"]
 mod plan;
 #[path = "../../iphone-link-mac/src/scroll.rs"]
@@ -33,6 +36,7 @@ mod scroll;
 mod server_v4;
 #[path = "../../iphone-link-mac/src/settings.rs"]
 mod settings;
+mod shortcut;
 // Also holds the Slint window's layout and pixel-copy helpers, unused here.
 #[allow(dead_code)]
 #[path = "../../iphone-link-mac/src/ui_model.rs"]

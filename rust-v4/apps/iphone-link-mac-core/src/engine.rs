@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use iphone_link_apple::mirror::{self, BoundedNativeVideoQueue, NativeVideoEvent, NativeVideoSink};
-use iphone_link_apple::{airplay, devtools, diag_log, hid, motion, physical_stream, recorder, wda_agent};
+use iphone_link_apple::{airplay, amfi, devtools, diag_log, hid, motion, physical_stream, recorder, wda_agent};
 use iphone_link_video::autorotate::{ProbeGrid120x260, GRID_HEIGHT, GRID_WIDTH};
 use serde_json::{json, Value};
 
@@ -33,7 +33,7 @@ use crate::scroll::ScrollGesture;
 use crate::session::{Controller, Phase, Snapshot};
 use crate::settings::{self, Settings};
 use crate::vt_decoder::{DecodeError, VtHevcDecoder};
-use crate::{agent_api, agent_server, keymap, ui_model};
+use crate::{agent_api, agent_server, keymap, ocr, shortcut, ui_model};
 
 /// Where a frame's picture is and how to turn it (`IplFrameInfo` in C).
 #[repr(C)]
@@ -172,8 +172,13 @@ impl Engine {
             };
             e.apply_remote(remote);
             motion::set_enabled(motion_on);
+            agent_server::set_extra_handler(shortcut_request);
+            crate::ocr_engine::set_provider(ocr::recognize);
             if server {
                 agent_server::start();
+            }
+            if lock(&e.settings).shortcut_bridge {
+                e.listen_lan();
             }
         }
 
@@ -276,7 +281,10 @@ impl Engine {
 
     fn on_snapshot(&self, snap: &Snapshot) {
         let streaming = snap.phase == Phase::Streaming;
-        self.streaming.store(streaming, Ordering::Release);
+        let was = self.streaming.swap(streaming, Ordering::AcqRel);
+        if streaming && !was {
+            self.on_mirroring_started();
+        }
         if !streaming {
             // A finger left down would stay down on the phone.
             if lock(&self.touch).take().is_some() {
@@ -363,6 +371,7 @@ impl Engine {
             },
             "motion": if motion_on { devcore::motion_summary() } else { String::new() },
             "logs_on": lock(&self.logs).on,
+            "stealth": hid::is_stealth_dim_active(),
         }));
     }
 
@@ -443,6 +452,53 @@ impl Engine {
         }
     }
 
+    /// Like [`Engine::pointer`], with the point already on the picture as
+    /// shown: 0..1 from its top-left (the app works it out when it zooms,
+    /// crops or tilts the picture). A press outside 0..1 is ignored.
+    pub fn pointer_norm(&self, kind: i32, nx: f32, ny: f32) {
+        if !self.streaming.load(Ordering::Acquire) {
+            return;
+        }
+        let inside = (0.0..=1.0).contains(&nx) && (0.0..=1.0).contains(&ny);
+        let p = (nx.clamp(0.0, 1.0), ny.clamp(0.0, 1.0));
+        let mut touch = lock(&self.touch);
+        match (kind, *touch) {
+            (0, _) => {
+                let lift = lock(&self.scroll).cancel();
+                if let Some(f) = lift {
+                    self.finger(false, f.nx, f.ny);
+                }
+                if inside {
+                    *touch = Some(p);
+                    self.finger(true, p.0, p.1);
+                }
+            }
+            (1, Some(_)) => {
+                *touch = Some(p);
+                self.finger(true, p.0, p.1);
+            }
+            (2, Some(_)) => {
+                *touch = None;
+                self.finger(false, p.0, p.1);
+            }
+            _ => {}
+        }
+    }
+
+    /// Like [`Engine::scroll`], with the point on the picture as shown (0..1)
+    /// and the picture's size on screen in points.
+    pub fn scroll_norm(&self, nx: f32, ny: f32, dx: f32, dy: f32, shown_w: f32, shown_h: f32) {
+        if !self.streaming.load(Ordering::Acquire) || lock(&self.touch).is_some() {
+            return;
+        }
+        let at = (nx.clamp(0.0, 1.0), ny.clamp(0.0, 1.0));
+        let speed = lock(&self.settings).scroll_speed;
+        let fingers = lock(&self.scroll).on_scroll(at, dx, dy, shown_w, shown_h, speed, self.now_ms());
+        for f in fingers {
+            self.finger(f.down, f.nx, f.ny);
+        }
+    }
+
     // ----- Developer helpers -----
 
     /// Turns Tailscale access on or off, making a token the first time.
@@ -457,6 +513,54 @@ impl Engine {
         };
         self.save_settings();
         agent_api::set_remote(on, &token);
+    }
+
+    /// Auto-dim and the Link Motion app, when a session's first frame arrives
+    /// (as the Windows app does).
+    fn on_mirroring_started(&self) {
+        let (auto_dim, motion_on) = {
+            let s = lock(&self.settings);
+            (s.auto_dim, s.tilt_mode == "motion")
+        };
+        if auto_dim {
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(1500));
+                let Some(e) = engine() else { return };
+                if e.streaming.load(Ordering::Acquire) && !hid::is_stealth_dim_active() {
+                    let r = hid::set_iphone_physical_brightness("min", 16, false);
+                    diag_log::record("stealth", &format!("auto-dim ok={}", r.ok));
+                    e.emit_status();
+                }
+            });
+        }
+        if motion_on {
+            std::thread::spawn(ensure_motion_app);
+        }
+    }
+
+    /// Also listens on this Mac's LAN address, for the Shortcuts bridge.
+    fn listen_lan(&self) {
+        match lan_ipv4() {
+            Some(ip) => {
+                if let Err(e) = agent_server::listen(std::net::IpAddr::V4(ip)) {
+                    self.notice(format!("Shortcuts bridge: {e}"), true);
+                }
+            }
+            None => self.notice("Shortcuts bridge: this Mac has no LAN address right now.", true),
+        }
+    }
+
+    fn shortcut_info(&self) -> Value {
+        let ip = lan_ipv4().map(|ip| ip.to_string()).unwrap_or_else(|| "<this Mac's IP>".into());
+        let url = format!("http://{ip}:{}/c?u=", agent_server::PORT);
+        json!({
+            "url": url,
+            "enabled": lock(&self.settings).shortcut_bridge,
+            "siri_prompt": format!(
+                "Apple Shortcuts setup: Receive What's On Screen / Clipboard -> URL Encode -> Get Contents of {url}<encoded>"
+            ),
+            "icloud": "https://www.icloud.com/shortcuts/bbb096d97e174c1386f15e31aedef8ff",
+        })
     }
 
     fn diagnostics(&self) -> Value {
@@ -695,6 +799,97 @@ impl Engine {
                 });
                 Ok(Value::Null)
             }
+            "stealth" => {
+                let on = bool_arg(req, "on").unwrap_or(!hid::is_stealth_dim_active());
+                self.background(if on { "Dimming the iPhone..." } else { "Restoring the brightness..." }, move || {
+                    let r = if on {
+                        hid::set_iphone_physical_brightness("min", 16, true)
+                    } else {
+                        hid::set_iphone_physical_brightness("restore", 4, true)
+                    };
+                    if let Some(e) = engine() {
+                        e.emit_status();
+                    }
+                    if !r.ok {
+                        return Err("The iPhone did not take the brightness keys. Start mirroring first.".into());
+                    }
+                    Ok(if on {
+                        "The iPhone's screen is dark. Mirroring goes on.".into()
+                    } else {
+                        "The iPhone's brightness is back.".into()
+                    })
+                });
+                Ok(json!({"stealth": on}))
+            }
+            "wake_unlock" => {
+                let pin: String = str_arg(req, "pin").chars().filter(char::is_ascii_digit).take(16).collect();
+                self.background("Waking the iPhone...", move || {
+                    let r = hid::wake_and_unlock_iphone(&pin);
+                    diag_log::record("wake", &format!("ok={} woken={} unlocked={} hasPin={}", r.ok, r.woken, r.unlocked, !pin.is_empty()));
+                    if !r.ok || !r.dispatched {
+                        return Err("Could not reach the iPhone's buttons. Start mirroring first.".into());
+                    }
+                    Ok(if r.unlocked {
+                        "Unlocked.".to_string()
+                    } else if pin.is_empty() {
+                        "Woke the iPhone. Save your passcode in Settings to unlock it too.".to_string()
+                    } else {
+                        "Woke the iPhone and typed the passcode.".to_string()
+                    })
+                });
+                Ok(Value::Null)
+            }
+            "onscreen_keyboard" => {
+                let sent = hid::dispatch_physical_button_name("eject", "press").unwrap_or(false);
+                if sent {
+                    Ok(Value::Null)
+                } else {
+                    Err("Start mirroring first.".into())
+                }
+            }
+            "unlock_developer_mode" => {
+                let udid = lock(&self.last_state)
+                    .get("selected_udid")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                self.background("Unlocking Developer Mode over USB...", move || {
+                    let res = amfi::unlock_developer_mode_menu((!udid.is_empty()).then_some(udid.as_str()), true)?;
+                    if res.ok {
+                        Ok(res.message_en)
+                    } else {
+                        Err(if res.message_en.is_empty() { res.error.unwrap_or_default() } else { res.message_en })
+                    }
+                });
+                Ok(Value::Null)
+            }
+            "wipe_privacy" => {
+                devtools::clear_logs();
+                if hid::is_stealth_dim_active() {
+                    let _ = hid::set_iphone_physical_brightness("restore", 4, true);
+                }
+                diag_log::record("privacy", "wiped");
+                Ok(Value::Null)
+            }
+            "paste_clipboard" => {
+                let text = str_arg(req, "text").to_string();
+                self.background("Pasting on the iPhone...", move || {
+                    devtools::clipboard_set_text(&text)
+                        .map_err(|e| format!("Could not set the iPhone's clipboard ({e}). Paste to iPhone types it instead."))?;
+                    std::thread::sleep(Duration::from_millis(120));
+                    let sent = match keys::map_key("v", keymap::mods(keymap::MOD_COMMAND)) {
+                        KeyAction::Send(steps) => crate::input::send_key_steps(&steps),
+                        _ => false,
+                    };
+                    if sent {
+                        Ok(format!("Pasted {} characters.", text.chars().count()))
+                    } else {
+                        Err("Put the text on the iPhone's clipboard, but could not press Command-V.".into())
+                    }
+                });
+                Ok(Value::Null)
+            }
+            "shortcut_info" => Ok(self.shortcut_info()),
             "diagnostics" => Ok(json!({"checks": self.diagnostics()})),
             "diag_log" => Ok(json!({"text": diag_log::snapshot().join("\n")})),
             "settings" => {
@@ -800,8 +995,25 @@ impl Engine {
                 };
                 return Ok(json!({"message": msg}));
             }
+            "auto_dim" => {
+                let on = as_bool()?;
+                self.change_settings(|s| s.auto_dim = on);
+            }
+            "shortcut_bridge" => {
+                let on = as_bool()?;
+                self.change_settings(|s| s.shortcut_bridge = on);
+                if on {
+                    self.listen_lan();
+                } else {
+                    return Ok(json!({"message": "The Shortcuts bridge refuses links now."}));
+                }
+            }
             "tilt_mode" => {
-                let mode = if value.as_str() == Some("motion") { "motion" } else { "off" };
+                let mode = match value.as_str() {
+                    Some("motion") => "motion",
+                    Some("mouse") => "mouse",
+                    _ => "off",
+                };
                 motion::set_enabled(mode == "motion");
                 self.change_settings(|s| s.tilt_mode = mode.into());
             }
@@ -892,4 +1104,72 @@ fn video_loop(queue: BoundedNativeVideoQueue) {
             NativeVideoEvent::H264Avcc { .. } | NativeVideoEvent::H264Frame { .. } => {}
         }
     }
+}
+
+/// Opens the Link Motion app on the iPhone if it has not connected, waits for
+/// it, then goes back Home so it keeps running in the background.
+fn ensure_motion_app() {
+    std::thread::sleep(Duration::from_millis(2500));
+    if motion::status().connected {
+        return;
+    }
+    let Some(e) = engine() else { return };
+    if let Err(err) = agent_api::open_app("Link Motion", false) {
+        e.notice(format!("Link Motion app not opened: {err}"), true);
+        return;
+    }
+    e.notice("Opened Link Motion on the iPhone...", false);
+    for _ in 0..40 {
+        std::thread::sleep(Duration::from_millis(250));
+        if motion::status().connected {
+            std::thread::sleep(Duration::from_millis(600));
+            crate::input::press("home", &e.rotation);
+            e.notice("Link Motion connected; it keeps running in the background.", false);
+            return;
+        }
+    }
+    e.notice("Link Motion opened but did not connect. Is it set to Start?", true);
+}
+
+/// The Mac's address on the local network (not loopback or Tailscale).
+fn lan_ipv4() -> Option<std::net::Ipv4Addr> {
+    // Connecting a UDP socket sends nothing; it only picks the route.
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("192.0.2.1:9").ok()?;
+    match sock.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() && !agent_api::is_tailscale_ip(std::net::IpAddr::V4(ip)) => Some(ip),
+        _ => None,
+    }
+}
+
+/// The Shortcuts bridge's requests (`/c?u=...`), from any address.
+fn shortcut_request(req: &crate::server_v4::HttpRequest, peer: std::net::IpAddr) -> Option<crate::server_v4::HttpResponse> {
+    use crate::server_v4::HttpResponse;
+    if !shortcut::is_bridge_path(&req.method, &req.path) {
+        return None;
+    }
+    let e = engine()?;
+    if !lock(&e.settings).shortcut_bridge {
+        return Some(HttpResponse::error(403, "Forbidden", "The Shortcuts bridge is off in iPhone Link's settings."));
+    }
+    let query = if req.query.is_empty() {
+        req.path.split_once('?').map(|(_, q)| q.to_string()).unwrap_or_default()
+    } else {
+        req.query.clone()
+    };
+    let Some(url) = shortcut::link_from_request(&query, &req.body_bytes) else {
+        return Some(HttpResponse::error(400, "Bad Request", "Invalid or missing URL"));
+    };
+    diag_log::record("shortcut", &format!("link received from {}", if peer.is_loopback() { "this Mac" } else { "the network" }));
+    e.emit(json!({"type": "shortcut_url", "url": url}));
+    let json_wanted = req.method == "POST"
+        || req.headers.get("accept").is_some_and(|a| a.to_ascii_lowercase().contains("application/json"));
+    Some(if json_wanted {
+        HttpResponse::ok_json(&json!({"ok": true, "url": url, "copied_to_clipboard": true}).to_string())
+    } else {
+        HttpResponse::ok_bytes(
+            b"<!doctype html><html><head><meta charset='utf-8'><title>iPhone Link</title></head><body style='font-family:-apple-system,sans-serif;text-align:center;padding:24px'>&#10003; Link copied to the Mac</body></html>".to_vec(),
+            "text/html; charset=utf-8",
+        )
+    })
 }

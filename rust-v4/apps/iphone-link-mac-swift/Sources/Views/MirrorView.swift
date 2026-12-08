@@ -4,7 +4,9 @@ import SwiftUI
 /// rises when the pointer is near the bottom.
 struct MirrorView: View {
     @Environment(Core.self) private var core
+    @AppStorage(Pref.windowStyle) private var style = "standard"
     @State private var dockShown = false
+    @State private var overDock = false
     @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
@@ -17,6 +19,7 @@ struct MirrorView: View {
                         .padding(.bottom, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .onHover { inside in
+                            overDock = inside
                             if inside { hideTask?.cancel() } else { scheduleHide() }
                         }
                 }
@@ -39,7 +42,9 @@ struct MirrorView: View {
                 }
             }
         }
-        .background(Color.black)
+        .background(style == "phone" ? Color.clear : Color.black)
+        // Immersive and phone styles use the whole window, title bar included.
+        .ignoresSafeArea(edges: style == "standard" ? [] : .all)
         .animation(.spring(duration: 0.35, bounce: 0.2), value: dockShown)
     }
 
@@ -53,31 +58,71 @@ struct MirrorView: View {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
+            // A still pointer over the dock keeps it up.
+            guard !Task.isCancelled, !overDock else { return }
             dockShown = false
         }
     }
 }
 
-/// Volume, Home, App Switcher, Lock: separate glass buttons that merge into
-/// one shape as they come together.
+/// Back, Home, Forward, App Switcher, Lock and a menu with the rest:
+/// separate glass buttons that merge into one shape as they come together.
 private struct PhoneDock: View {
     @Environment(Core.self) private var core
 
     var body: some View {
-        GlassEffectContainer(spacing: 14) {
-            HStack(spacing: 10) {
-                HStack(spacing: 2) {
-                    DockButton("Volume Down", "speaker.minus") { core.button("volume-down") }
-                    DockButton("Volume Up", "speaker.plus") { core.button("volume-up") }
-                }
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 8) {
+                DockButton("Swipe Back", "chevron.backward") { core.button("back") }
                 DockButton("Home", "house.fill", prominent: true) { core.button("home") }
+                DockButton("Swipe Forward", "chevron.forward") { core.button("right") }
                 DockButton("App Switcher", "square.stack") { core.button("recent") }
-                DockButton("Control Center", "switch.2") { core.button("control_center") }
                 DockButton("Lock", "lock.fill") { core.button("lock") }
+                DockMenu()
             }
         }
         .controlSize(.large)
+    }
+}
+
+/// The dock's less used buttons.
+private struct DockMenu: View {
+    @Environment(Core.self) private var core
+    @AppStorage(Pref.windowStyle) private var style = "standard"
+
+    var body: some View {
+        Menu {
+            Button("Wake & Unlock", systemImage: "lock.open") { core.wakeAndUnlock() }
+            Button("On-Screen Keyboard", systemImage: "keyboard") { core.toggleOnscreenKeyboard() }
+            Button(
+                core.status.stealth ? "Restore Brightness" : "Dim iPhone Screen",
+                systemImage: core.status.stealth ? "sun.max" : "moon"
+            ) { core.toggleStealth() }
+            Divider()
+            Button("Volume Up", systemImage: "speaker.plus") { core.button("volume-up") }
+            Button("Volume Down", systemImage: "speaker.minus") { core.button("volume-down") }
+            Button("Control Center", systemImage: "switch.2") { core.button("control_center") }
+            Button("Notifications", systemImage: "bell") { core.button("notifications") }
+            Divider()
+            Button("Copy Text from Screen", systemImage: "text.viewfinder") { core.copyScreenText() }
+            Button("Grab Link", systemImage: "link") { core.grabLink() }
+            if style != "standard" {
+                Divider()
+                // The toolbar is hidden in these styles: the way back.
+                Button("Standard Window", systemImage: "macwindow") { core.setWindowStyle("standard") }
+                Button("Stop Mirroring", systemImage: "stop.fill") { core.stopMirroring() }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .accessibilityLabel("More")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .help("More")
     }
 }
 

@@ -20,6 +20,11 @@ final class Core {
     var hasFrame = false
     var fps = 0
 
+    /// The newest frame, for Copy Text and Grab Link.
+    @ObservationIgnored private(set) var lastFrame: DecodedFrame?
+    /// Text recognition is running.
+    var readingText = false
+
     /// The video view that frames go to (set by `VideoSurfaceView`).
     @ObservationIgnored weak var videoView: VideoSurfaceView?
     @ObservationIgnored weak var window: NSWindow?
@@ -37,6 +42,7 @@ final class Core {
     func start() {
         guard !started else { return }
         started = true
+        ipl_set_ocr_provider(engineOCRProvider)
         ipl_start(nil, coreEventCallback, coreFrameCallback)
         fpsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated {
@@ -105,6 +111,106 @@ final class Core {
         }
     }
 
+    /// Puts the Mac clipboard's text on the iPhone's clipboard and pastes it
+    /// (Command-V on the picture). Falls back to typing it.
+    func pasteClipboardToPhone() {
+        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
+            show(Notice(text: "The clipboard has no text.", error: true))
+            return
+        }
+        command("paste_clipboard", ["text": text])
+    }
+
+    // MARK: Screen, lock and keyboard
+
+    /// Darkens the iPhone's own screen while mirroring, or brings it back.
+    func toggleStealth() {
+        command("stealth", ["on": !status.stealth])
+    }
+
+    /// Wakes the iPhone and types the saved passcode, if there is one.
+    func wakeAndUnlock() {
+        command("wake_unlock", ["pin": PasscodeStore.load()])
+    }
+
+    func toggleOnscreenKeyboard() { command("onscreen_keyboard") }
+
+    func unlockDeveloperMode() { command("unlock_developer_mode") }
+
+    /// Forgets the passcode, clears the device log and brings the iPhone's
+    /// brightness back.
+    func wipePrivacyData() {
+        PasscodeStore.save("")
+        if send(["cmd": "wipe_privacy"]).bool("ok") {
+            show(Notice(text: "Forgot the passcode and cleared the device log."))
+        }
+    }
+
+    // MARK: Text on screen
+
+    /// Reads the text on the iPhone's screen and copies it.
+    func copyScreenText() {
+        readScreen { lines in
+            let text = lines.map(\.text).joined(separator: "\n")
+            guard !text.isEmpty else {
+                Core.shared.show(Notice(text: "No text found on the screen.", error: true))
+                return
+            }
+            Core.shared.copyToClipboard(text, confirmation: "Copied \(lines.count) lines of text.")
+        }
+    }
+
+    /// Finds a link on the iPhone's screen and copies it.
+    func grabLink() {
+        readScreen { lines in
+            let links = TextReader.links(in: lines.map(\.text).joined(separator: "\n"))
+            guard let first = links.first else {
+                Core.shared.show(Notice(text: "No link found on the screen.", error: true))
+                return
+            }
+            let more = links.count > 1 ? " (\(links.count - 1) more on screen)" : ""
+            Core.shared.copyToClipboard(first.absoluteString, confirmation: "Copied \(first.absoluteString)\(more)")
+        }
+    }
+
+    private func readScreen(_ done: @escaping @MainActor ([TextReader.Line]) -> Void) {
+        guard let frame = lastFrame, showsMirror else {
+            show(Notice(text: "Start mirroring first.", error: true))
+            return
+        }
+        guard !readingText else { return }
+        readingText = true
+        show(Notice(text: "Reading the screen...", busy: true))
+        let image = TextReader.image(of: frame)
+        Task.detached(priority: .userInitiated) {
+            let lines = TextReader.lines(in: image)
+            await MainActor.run {
+                Core.shared.readingText = false
+                done(lines)
+            }
+        }
+    }
+
+    // MARK: Shortcuts bridge
+
+    struct ShortcutInfo {
+        var url = ""
+        var siriPrompt = ""
+        var icloud = ""
+    }
+
+    func shortcutInfo() -> ShortcutInfo {
+        let r = send(["cmd": "shortcut_info"])
+        return ShortcutInfo(url: r.string("url"), siriPrompt: r.string("siri_prompt"), icloud: r.string("icloud"))
+    }
+
+    // MARK: Tilt
+
+    func recenterTilt() {
+        videoView?.recenterTilt()
+        show(Notice(text: "The iPhone's position now reads as flat."))
+    }
+
     func openMediaFolder(_ folder: String) {
         let path = send(["cmd": "media_dir", "folder": folder]).string("path")
         guard !path.isEmpty else { return }
@@ -157,9 +263,12 @@ final class Core {
             state = EngineState(j)
             if !state.isRunning, hasFrame {
                 hasFrame = false
+                lastFrame = nil
                 videoView?.clear()
             }
-            if previous == .streaming, state.phase != .streaming {
+            // Back to the launch screen's size when mirroring ends, not
+            // while it reconnects.
+            if previous == .streaming, !state.isRunning {
                 fitWindowForLaunch()
             }
         case "settings":
@@ -174,7 +283,12 @@ final class Core {
             videoError = j.string("text")
         case "video_stopped":
             hasFrame = false
+            lastFrame = nil
             videoView?.clear()
+        case "shortcut_url":
+            let url = j.string("url")
+            guard !url.isEmpty else { break }
+            copyToClipboard(url, confirmation: "Link from the iPhone copied: \(url)")
         default:
             break
         }
@@ -187,11 +301,13 @@ final class Core {
             videoSize = size
         }
         videoView?.show(frame)
+        lastFrame = frame
         if !hasFrame {
             hasFrame = true
             videoError = ""
         }
         if fittedLandscape != isLandscape {
+            applyWindowStyle()
             fittedLandscape = isLandscape
             // Let the mirror view appear first, then size the window around it.
             Task { @MainActor in self.fitWindowToVideo() }
@@ -204,30 +320,63 @@ final class Core {
     /// landscape, keeping the top edge where it is.
     func fitWindowToVideo() {
         guard let w = window, !w.styleMask.contains(.fullScreen), videoSize.width > 0, videoSize.height > 0 else { return }
-        let aspect = videoSize.width / videoSize.height
+        let shown = EdgeCrop.saved.visible(in: videoSize)
+        let style = windowStyle
+        // The phone style draws a bezel and leaves room for its shadow.
+        let bezel: CGFloat = style == "phone" ? 1.12 : 1
+        let aspect = shown.width / shown.height
         let visible = (w.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let layout = w.contentLayoutRect.size
+        // Immersive and phone styles draw under the title bar.
+        let layout = style == "standard" ? w.contentLayoutRect.size : w.frame.size
         let chromeW = w.frame.width - layout.width
         let chromeH = w.frame.height - layout.height
-        var contentW: CGFloat
-        var contentH: CGFloat
+        var pictureW: CGFloat
+        var pictureH: CGFloat
         if aspect < 1 {
-            contentH = min(visible.height * 0.88 - chromeH, 920)
-            contentW = contentH * aspect
+            pictureH = min(visible.height * 0.88 - chromeH, 920) / bezel
+            pictureW = pictureH * aspect
         } else {
-            contentW = min(visible.width * 0.66, 1180)
-            contentH = contentW / aspect
-            if contentH + chromeH > visible.height * 0.9 {
-                contentH = visible.height * 0.9 - chromeH
-                contentW = contentH * aspect
+            pictureW = min(visible.width * 0.66, 1180) / bezel
+            pictureH = pictureW / aspect
+            if pictureH * bezel + chromeH > visible.height * 0.9 {
+                pictureH = (visible.height * 0.9 - chromeH) / bezel
+                pictureW = pictureH * aspect
             }
         }
-        setWindowSize(NSSize(width: contentW + chromeW, height: contentH + chromeH))
+        setWindowSize(NSSize(width: pictureW * bezel + chromeW, height: pictureH * bezel + chromeH))
+    }
+
+    // MARK: Window style
+
+    var windowStyle: String { UserDefaults.standard.string(forKey: Pref.windowStyle) ?? "standard" }
+
+    /// The phone style: a borderless phone floating on the desktop, while
+    /// the mirror is on screen. Immersive only hides the toolbar (MainView).
+    func applyWindowStyle() {
+        guard let w = window else { return }
+        let phone = windowStyle == "phone" && showsMirror
+        w.isOpaque = !phone
+        w.backgroundColor = phone ? .clear : .windowBackgroundColor
+        w.hasShadow = !phone
+        w.styleMask.insert(.fullSizeContentView)
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            w.standardWindowButton(kind)?.isHidden = phone
+        }
+        w.invalidateShadow()
+    }
+
+    func setWindowStyle(_ style: String) {
+        UserDefaults.standard.set(style, forKey: Pref.windowStyle)
+        applyWindowStyle()
+        if showsMirror {
+            Task { @MainActor in self.fitWindowToVideo() }
+        }
     }
 
     /// Back to the launch screen's size.
     func fitWindowForLaunch() {
         fittedLandscape = nil
+        applyWindowStyle()
         guard let w = window, !w.styleMask.contains(.fullScreen) else { return }
         setWindowSize(NSSize(width: max(440, min(w.frame.width, 520)), height: 780))
     }

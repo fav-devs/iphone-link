@@ -6,7 +6,9 @@ Wi-Fi, plays its sound, and drives it with the mouse, trackpad and keyboard.
 
 - **Swift** (this folder) draws everything: the window and its Liquid Glass
   toolbar, the launch screen with device cards, the floating glass dock of
-  phone buttons, the Device menu, and a standard Settings window.
+  phone buttons, the Device and View menus, the menu bar item, a standard
+  Settings window, the phone bezel and 3D tilt, and text recognition with
+  Apple's Vision framework.
 - **Rust** (`../iphone-link-mac-core`, a static library) does everything
   else, shared with the Slint Mac app and the Windows app: finding iPhones
   over USB and Wi-Fi (including a typed LAN or Tailscale address), pairing,
@@ -45,24 +47,55 @@ open "../../target/native/iPhone Link.app"
 2. Click to tap, drag to swipe, and scroll with the trackpad or wheel. Type
    with the Mac keyboard while the picture has focus. Command shortcuts go to
    the iPhone, except Quit, Close, Hide, Settings and the Device menu.
-3. Move the pointer to the bottom of the picture for the glass dock: volume,
-   Home, App Switcher, Control Center and Lock. The toolbar has Home, App
-   Switcher, Rotate, Screenshot, Record and a menu with the rest.
+3. Move the pointer to the bottom of the picture for the glass dock: Back
+   and Forward edge swipes, Home, App Switcher, Lock and a menu with the
+   rest. The toolbar has Home, App Switcher, Rotate, Copy Text, Screenshot,
+   Record and a menu with everything else.
 4. For Wi-Fi, pick Wi-Fi on the launch screen and press **Set Up Wi-Fi over
    USB** once with the cable in. After that you can unplug. To reach the
    iPhone through Tailscale or a VPN, type its address and press Connect.
 
-Device menu shortcuts (Shift-Command, so plain Command keys reach the phone):
+Device and View menu shortcuts (Shift-Command, so plain Command keys reach
+the phone):
 
 | Action | Shortcut |
 | --- | --- |
 | Home | ⇧⌘H |
 | App Switcher | ⇧⌘A |
 | Lock Screen | ⇧⌘L |
+| Wake & Unlock (types the saved passcode) | ⇧⌘K |
+| On-screen keyboard | ⇧⌘T |
+| Dim the iPhone's own screen / restore it | ⇧⌘D |
 | Rotate right / portrait-landscape | ⇧⌘→ / ⇧⌘← |
-| Paste to iPhone (types the clipboard) | ⇧⌘V |
+| Copy the text on the screen (Vision) | ⇧⌘C |
+| Grab a link on the screen | ⇧⌘U |
+| Paste the Mac clipboard on the iPhone | ⇧⌘V (or ⌘V on the picture) |
 | Screenshot / Record | ⇧⌘S / ⇧⌘R |
+| Immersive / Phone style / Zoom to fill | ⇧⌘I / ⇧⌘P / ⇧⌘F |
 | Start / Stop mirroring | ⇧⌘↩ / ⇧⌘. |
+
+### More
+
+- **Window styles** (Settings → General, or the View menu): Standard;
+  Immersive, without the toolbar; and Phone, a phone with a bezel floating on
+  the desktop (drag the bezel to move it). Zoom to fill and edge cropping
+  (0–20 % per edge) work in all of them, and taps still land where you click.
+- **3D tilt**: follow the mouse, or follow the iPhone through the Link
+  Motion app, which opens on its own when mirroring starts and goes to the
+  background once it connects. Recenter from the menu or Settings.
+- **Privacy screen** (Settings → iPhone): dim the iPhone's own screen while
+  you keep using it here, by hand or whenever mirroring starts.
+- **Wake & Unlock**: the passcode is saved in this Mac's keychain.
+- **Developer Mode**: Settings → iPhone → Unlock Developer Mode (cable).
+- **Siri and Shortcuts** (Settings → Shortcuts): an iPhone Shortcut sends a
+  link to `http://<this Mac>:8765/c?u=...` and the Mac copies it. Off until
+  you turn it on; other devices on the network only reach this one address.
+- **Keyboard**: ⌘V pastes the Mac clipboard (on by default); "Control works
+  as Command" sends Control-C and friends as Command for Windows habits.
+- **Menu bar item** with the common actions; while it is on, closing the
+  window keeps the app running.
+- **Try Audio Switch** (Settings → Sound) asks the iPhone whether it can
+  send its sound to the Mac without AirPlay.
 
 Screenshots go to `~/Pictures/iPhone Link`, recordings to `~/Movies/iPhone Link`.
 
@@ -94,7 +127,9 @@ defaults write io.github.fav-devs.iphone-link FlipVideo -bool YES
 | Swift | Rust (`iphone-link-mac-core`) |
 | --- | --- |
 | `Core/Core.swift`: engine state, commands, window sizing | `engine.rs`: supervisor, video thread, input, settings, commands |
-| `Views/VideoSurfaceView.swift`: layer, mouse, scroll, keys | `ffi.rs` / `include/IPhoneLinkCore.h`: the C interface |
+| `Views/VideoSurfaceView.swift`: layers, bezel, tilt, mouse, scroll, keys | `ffi.rs` / `include/IPhoneLinkCore.h`: the C interface |
+| `Core/TextReader.swift`: Vision text and links (also the agent's `ocr`) | `ocr.rs`: the Vision callback for the agent API |
+| `Core/Preferences.swift`: window and keyboard options, keychain passcode | `shortcut.rs`: the Shortcuts bridge's requests |
 | `Views/LaunchView.swift`, `MirrorView.swift`, `MainView.swift` | `../iphone-link-mac/src/*`: session, plan, keys, scroll, decoder (shared by path) |
 | `Views/SettingsView.swift`, `DeveloperSettings.swift` | `../iphone-link-desktop/src/agent_api.rs`: MCP and `/api/dev` |
 

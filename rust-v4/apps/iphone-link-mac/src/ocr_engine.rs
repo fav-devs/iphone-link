@@ -1,7 +1,21 @@
 //! Stand-ins for the Windows app's `ocr_engine` functions that the shared
-//! `agent_api.rs` calls: PNG decoding with the `png` crate, and no OCR (the
-//! Mac build has none; agents use WebDriverAgent's accessibility tree or the
-//! screenshot itself). Tested on any host.
+//! `agent_api.rs` calls: PNG decoding with the `png` crate, and OCR through a
+//! provider the app registers (the native app's is Apple's Vision; without
+//! one there is no OCR and agents use WebDriverAgent's accessibility tree or
+//! the screenshot itself). Tested on any host.
+
+use std::sync::OnceLock;
+
+/// Recognizes text in tightly packed RGBA8; boxes in image pixels.
+pub type OcrProvider = fn(rgba: &[u8], width: usize, height: usize) -> Vec<OcrLineBox>;
+
+static PROVIDER: OnceLock<OcrProvider> = OnceLock::new();
+
+/// Sets the OCR provider (once).
+#[allow(dead_code)] // only the native app has one
+pub fn set_provider(p: OcrProvider) {
+    let _ = PROVIDER.set(p);
+}
 
 /// A recognized text line (the fields `agent_api.rs` reads).
 #[derive(Debug, Clone)]
@@ -32,10 +46,12 @@ pub fn decode_image_bytes_to_rgba(bytes: &[u8]) -> Option<(Vec<u8>, usize, usize
     (rgba.len() == w * h * 4).then_some((rgba, w, h))
 }
 
-/// No OCR on the Mac.
+/// Text lines in the image, from the registered provider (none: no lines).
 pub fn recognize_rgba_with_winrt_ocr(rgba: &[u8], width: usize, height: usize) -> Vec<OcrLineBox> {
-    let _ = (rgba, width, height);
-    Vec::new()
+    match PROVIDER.get() {
+        Some(p) if width > 0 && height > 0 && rgba.len() >= width * height * 4 => p(rgba, width, height),
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]

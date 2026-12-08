@@ -32,19 +32,39 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridging-Header.h
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../iphone-link-mac-core/include"
         LIBRARY_SEARCH_PATHS: "$(SRCROOT)/build/core"
+        # Each flag and its argument are separate items: Xcode would quote
+        # "-framework X" as one argument otherwise. The list is
+        # `--print native-static-libs` for the engine, plus IOSurface and
+        # QuartzCore for the video view.
         OTHER_LDFLAGS:
           - "-liphone_link_mac_core"
-          - "-framework VideoToolbox"
-          - "-framework CoreMedia"
-          - "-framework CoreVideo"
-          - "-framework CoreAudio"
-          - "-framework AudioToolbox"
-          - "-framework Metal"
-          - "-framework CoreGraphics"
-          - "-framework Foundation"
-          - "-framework CoreFoundation"
+          - "-framework"
+          - "VideoToolbox"
+          - "-framework"
+          - "CoreMedia"
+          - "-framework"
+          - "CoreVideo"
+          - "-framework"
+          - "CoreAudio"
+          - "-framework"
+          - "AudioToolbox"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "IOSurface"
+          - "-framework"
+          - "QuartzCore"
+          - "-framework"
+          - "CoreGraphics"
+          - "-framework"
+          - "Foundation"
+          - "-framework"
+          - "CoreFoundation"
           - "-lobjc"
           - "-liconv"
+          - "-lSystem"
+          - "-lc"
+          - "-lm"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Run locally without a developer account; the ad-hoc signature is
         # what macOS ties the Local Network permission to.

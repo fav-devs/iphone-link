@@ -4,7 +4,7 @@
 //! the token (`agent_api::remote_request_allowed`).
 
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use iphone_link_apple::diag_log;
@@ -17,11 +17,25 @@ pub const PORT: u16 = 8765;
 /// Addresses with a listener already.
 static BOUND: Mutex<Vec<IpAddr>> = Mutex::new(Vec::new());
 
+/// Requests the app answers itself before the agent API (the native app's
+/// Shortcuts bridge, `/c?u=...`); `None` passes the request on.
+pub type ExtraHandler = fn(&crate::server_v4::HttpRequest, IpAddr) -> Option<HttpResponse>;
+static EXTRA: OnceLock<ExtraHandler> = OnceLock::new();
+
+#[allow(dead_code)] // only the native app sets one
+pub fn set_extra_handler(h: ExtraHandler) {
+    let _ = EXTRA.set(h);
+}
+
 fn handle(mut stream: TcpStream, peer: IpAddr) {
     let req = match read_request(&mut stream) {
         Ok(r) => r,
         Err(_) => return,
     };
+    if let Some(resp) = EXTRA.get().and_then(|h| h(&req, peer)) {
+        write_response(&mut stream, &resp);
+        return;
+    }
     let resp = if !peer.is_loopback() && !agent_api::remote_request_allowed(peer, &req) {
         HttpResponse::error(403, "Forbidden", "not allowed from this address")
     } else {
@@ -35,7 +49,9 @@ fn handle(mut stream: TcpStream, peer: IpAddr) {
     write_response(&mut stream, &resp);
 }
 
-fn listen(ip: IpAddr) -> Result<(), String> {
+/// Listens on `ip` too (once per address). Peers that are not loopback only
+/// get what `agent_api::remote_request_allowed` and the extra handler allow.
+pub fn listen(ip: IpAddr) -> Result<(), String> {
     {
         let bound = BOUND.lock().map_err(|e| e.to_string())?;
         if bound.contains(&ip) {

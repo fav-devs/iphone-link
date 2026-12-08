@@ -44,7 +44,9 @@ if [[ "$OPEN" == 1 ]]; then
     exit 0
 fi
 
-ARCHS_ARG=()
+# This Mac's architecture only, unless --universal: Release builds every
+# architecture by default, and the Rust engine is built for the same ones.
+ARCHS_ARG=(ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES)
 if [[ "$UNIVERSAL" == 1 ]]; then
     ARCHS_ARG=(ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO)
 fi

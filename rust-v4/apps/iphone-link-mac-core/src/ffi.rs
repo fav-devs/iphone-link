@@ -99,3 +99,56 @@ pub unsafe extern "C" fn ipl_key(chars: *const c_char, mods: u32) -> i32 {
     let chars = unsafe { read_str(chars) };
     guard(0, || engine().map(|e| e.key(chars, mods)).unwrap_or(0))
 }
+
+/// Like `ipl_pointer`, with the point on the picture as shown: 0..1 from its
+/// top-left, after the app's own zoom, crop and tilt. A press outside 0..1
+/// is ignored; drags are clamped.
+#[no_mangle]
+pub extern "C" fn ipl_pointer_norm(kind: i32, nx: f32, ny: f32) {
+    guard((), || {
+        if let Some(e) = engine() {
+            e.pointer_norm(kind, nx, ny);
+        }
+    });
+}
+
+/// Like `ipl_scroll`, with the point on the picture as shown (0..1) and the
+/// picture's size on screen in points.
+#[no_mangle]
+pub extern "C" fn ipl_scroll_norm(nx: f32, ny: f32, dx: f32, dy: f32, shown_w: f32, shown_h: f32) {
+    guard((), || {
+        if let Some(e) = engine() {
+            e.scroll_norm(nx, ny, dx, dy, shown_w, shown_h);
+        }
+    });
+}
+
+/// The iPhone's latest attitude from the Link Motion app, in radians.
+/// Returns false (and leaves the outputs alone) with no recent sample.
+///
+/// # Safety
+/// `roll` and `pitch` are valid for writes.
+#[no_mangle]
+pub unsafe extern "C" fn ipl_motion_attitude(roll: *mut f32, pitch: *mut f32) -> bool {
+    let sample = guard(None, || {
+        iphone_link_apple::motion::latest(std::time::Duration::from_millis(500)).and_then(|s| s.attitude)
+    });
+    match sample {
+        Some(a) if !roll.is_null() && !pitch.is_null() => {
+            // SAFETY: the caller passes writable pointers.
+            unsafe {
+                *roll = a[0] as f32;
+                *pitch = a[1] as f32;
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Sets the text recognizer the agent API's `ocr` and `find_text` tools use
+/// (see `crate::ocr::OcrCallback`). Set it once, before or after `ipl_start`.
+#[no_mangle]
+pub extern "C" fn ipl_set_ocr_provider(cb: crate::ocr::OcrCallback) {
+    guard((), || crate::ocr::set_callback(cb));
+}

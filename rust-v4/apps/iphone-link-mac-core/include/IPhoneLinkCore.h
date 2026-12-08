@@ -4,6 +4,8 @@
 #ifndef IPHONE_LINK_CORE_H
 #define IPHONE_LINK_CORE_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -23,7 +25,7 @@ typedef struct IplFrameInfo {
 } IplFrameInfo;
 
 /// One JSON event (state, settings, status, notice, agent_info,
-/// video_error, video_stopped). The string is only valid during the call.
+/// video_error, video_stopped, shortcut_url). The string is only valid during the call.
 typedef void (*IplEventCallback)(void *ctx, const char *json);
 
 /// One decoded frame: a +1 retained BGRA, IOSurface-backed CVPixelBufferRef
@@ -53,6 +55,26 @@ void ipl_scroll(float x, float y, float dx, float dy, float w, float h);
 
 /// A key on the video view. Returns 1 used, 0 not used, 2 Quit, 3 Close Window.
 int32_t ipl_key(const char *chars, uint32_t mods);
+
+/// Like ipl_pointer, with the point on the picture as shown: 0..1 from its
+/// top-left, after the app's own zoom, crop and tilt. A press outside 0..1
+/// is ignored; drags are clamped.
+void ipl_pointer_norm(int32_t kind, float nx, float ny);
+
+/// Like ipl_scroll, with the point on the picture as shown (0..1) and the
+/// picture's size on screen in points.
+void ipl_scroll_norm(float nx, float ny, float dx, float dy, float shown_w, float shown_h);
+
+/// The iPhone's latest attitude from the Link Motion app, in radians.
+/// Returns false, leaving the outputs alone, with no recent sample.
+bool ipl_motion_attitude(float *roll, float *pitch);
+
+/// Text recognition for the agent API's ocr and find_text tools. Gets
+/// width * height * 4 RGBA bytes; returns a malloc'ed JSON array of
+/// {"text", "x1", "y1", "x2", "y2"} in pixels from the top-left, or NULL.
+/// The engine frees it with free(). Called on the engine's threads.
+typedef char *(*IplOcrCallback)(const uint8_t *rgba, size_t width, size_t height);
+void ipl_set_ocr_provider(IplOcrCallback cb);
 
 #ifdef __cplusplus
 }

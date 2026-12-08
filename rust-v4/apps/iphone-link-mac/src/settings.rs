@@ -33,9 +33,14 @@ pub struct Settings {
     /// Also listen on the Tailscale address, with a token.
     pub agent_remote: bool,
     pub agent_token: String,
-    /// "off" or "motion" (the Link Motion app's sensors; 3D tilt is
-    /// Windows-only).
+    /// "off", "mouse" (3D tilt following the pointer; the native app only)
+    /// or "motion" (the Link Motion app's sensors).
     pub tilt_mode: String,
+    /// Dim the iPhone's screen when mirroring starts.
+    pub auto_dim: bool,
+    /// Accept links sent from the iPhone's Shortcuts app on this Mac's LAN
+    /// address (`/c?u=...`), and put them on the clipboard.
+    pub shortcut_bridge: bool,
 }
 
 impl Default for Settings {
@@ -56,6 +61,8 @@ impl Default for Settings {
             agent_remote: false,
             agent_token: String::new(),
             tilt_mode: "off".into(),
+            auto_dim: false,
+            shortcut_bridge: false,
         }
     }
 }
@@ -88,7 +95,7 @@ impl Settings {
         if !matches!(self.audio_buffer.as_str(), "low" | "normal" | "high") {
             self.audio_buffer = "normal".into();
         }
-        if !matches!(self.tilt_mode.as_str(), "off" | "motion") {
+        if !matches!(self.tilt_mode.as_str(), "off" | "mouse" | "motion") {
             self.tilt_mode = "off".into();
         }
         self

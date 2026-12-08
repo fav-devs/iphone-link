@@ -136,6 +136,8 @@ struct EngineSettings: Equatable {
     var agentServer = true
     var agentRemote = false
     var tiltMode = "off"
+    var autoDim = false
+    var shortcutBridge = false
     var version = ""
     var mcpSetup = ""
 
@@ -155,6 +157,8 @@ struct EngineSettings: Equatable {
         agentServer = j.bool("agent_server", true)
         agentRemote = j.bool("agent_remote")
         tiltMode = j.string("tilt_mode", "off")
+        autoDim = j.bool("auto_dim")
+        shortcutBridge = j.bool("shortcut_bridge")
         version = j.string("version")
         mcpSetup = j.string("mcp_setup")
     }
@@ -172,6 +176,8 @@ struct EngineStatus: Equatable {
     var recordingError = ""
     var motion = ""
     var logsOn = false
+    /// The iPhone's own screen is darkened.
+    var stealth = false
 
     init() {}
 
@@ -187,6 +193,7 @@ struct EngineStatus: Equatable {
         recordingError = r.string("error")
         motion = j.string("motion")
         logsOn = j.bool("logs_on")
+        stealth = j.bool("stealth")
     }
 
     var audioText: String {
