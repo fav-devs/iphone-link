@@ -156,6 +156,22 @@ pub fn set_phone_window_wanted(on: bool) {
     }
 }
 
+/// Phone frame: with 3D tilt on, the mirrored video gets a bezel inside the normal
+/// window too, so the frame tilts with it.
+static PHONE_FRAME_WANTED: AtomicBool = AtomicBool::new(false);
+/// Set when the frame setting changes, so the UI tick lays the video out again.
+static FRAME_LAYOUT_DIRTY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_phone_frame_wanted(on: bool) {
+    if PHONE_FRAME_WANTED.swap(on, Ordering::SeqCst) != on {
+        FRAME_LAYOUT_DIRTY.store(true, Ordering::SeqCst);
+    }
+}
+
+pub fn phone_frame_wanted() -> bool {
+    PHONE_FRAME_WANTED.load(Ordering::Relaxed)
+}
+
 /// `true` while the window is the phone (setting on, bars hidden while streaming).
 pub fn phone_window_active() -> bool {
     PHONE_WINDOW_WANTED.load(Ordering::Relaxed) && immersive_chrome_hidden()
@@ -1232,7 +1248,7 @@ pub fn compute_active_video_physical_rect_with_insets_and_zoom(
     zoom_fill: bool,
 ) -> ActiveVideoPhysicalRect {
     // Phone window: the video sits inside the bezel.
-    if phone_window_active() && !is_fullscreen && drawer_w_logical <= 0.001 {
+    if (phone_window_active() || phone_frame_wanted()) && !is_fullscreen && drawer_w_logical <= 0.001 {
         let s = if scale_factor.is_finite() && scale_factor > 0.25 { scale_factor } else { 1.0 };
         let b = (PHONE_BEZEL_LOGICAL * s).round() as u32;
         if client_w > 2 * b + 64 && client_h > 2 * b + 64 {
@@ -8678,7 +8694,12 @@ pub fn run_native_ui(
                     last_pipe_zoom_rc.set(want_zoom);
                 }
                 let cur_dims = (tel.width, tel.height);
+                let frame_changed = FRAME_LAYOUT_DIRTY.swap(false, Ordering::SeqCst);
+                if frame_changed && hwnd != 0 {
+                    u.set_phone_frame(phone_frame_wanted());
+                }
                 if just_revealed
+                    || frame_changed
                     || airplay_oriented
                     || chrome_changed
                     || zoom_layout_changed

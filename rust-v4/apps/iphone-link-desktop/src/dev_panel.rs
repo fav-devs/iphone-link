@@ -148,8 +148,8 @@ fn tilt_rect() -> Option<([f32; 4], bool)> {
         return Some(([0.0, 0.0, w as f32, h as f32], false));
     }
     let rect = if u.get_video_layer_active() && u.get_video_hole_w() > 24.0 {
-        // A little margin so the hole's rounded corners tilt with the video.
-        let m = 6.0;
+        // Take the phone frame around the video along, plus a little margin.
+        let m = 6.0 + if u.get_phone_frame() { crate::native_ui::PHONE_BEZEL_LOGICAL } else { 0.0 };
         [
             u.get_video_hole_x() - m,
             u.get_video_hole_y() - m,
@@ -235,6 +235,7 @@ fn tilt_frame() {
     if let Err(e) = res {
         iphone_link_apple::diag_log::record("tilt", &format!("disabled: {e}"));
         TILT_MODE.with(|m| *m.borrow_mut() = "off".to_string());
+        crate::native_ui::set_phone_frame_wanted(false);
     }
 }
 
@@ -714,6 +715,8 @@ pub fn wire(ui: &MainWindow) {
             iphone_link_apple::motion::set_enabled(mode == "motion");
             MOTION_BASE.with(|b| b.set(None));
             TILT_MODE.with(|m| *m.borrow_mut() = mode.clone());
+            // With tilt on, the mirrored video gets an iPhone frame that tilts with it.
+            crate::native_ui::set_phone_frame_wanted(mode != "off");
             save_pref("tiltMode", serde_json::Value::from(mode.as_str()));
             if let Some(u) = weak.upgrade() {
                 if mode == "motion" && u.get_phase() == "running" {

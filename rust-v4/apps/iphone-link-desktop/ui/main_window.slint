@@ -887,6 +887,29 @@ component DevInput inherits Rectangle {
     }
 }
 
+// Covers the video's square corner outside a rounded phone body. Sits at one
+// corner of the video, (r - b) square; `corner`: 0 top-left, 1 top-right,
+// 2 bottom-left, 3 bottom-right.
+component PhoneCornerMask inherits Rectangle {
+    in property <length> r;
+    in property <length> b;
+    in property <int> corner;
+    in property <color> fill;
+    width: max(0px, self.r - self.b);
+    height: max(0px, self.r - self.b);
+    clip: true;
+    Rectangle {
+        property <length> t: 24px;
+        x: ((root.corner == 0 || root.corner == 2) ? root.width : 0px) - (root.r + self.t);
+        y: ((root.corner == 0 || root.corner == 1) ? root.height : 0px) - (root.r + self.t);
+        width: 2 * (root.r + self.t);
+        height: 2 * (root.r + self.t);
+        border-radius: root.r + self.t;
+        border-width: self.t;
+        border-color: root.fill;
+    }
+}
+
 export component MainWindow inherits Window {
     title: "iPhone Link";
     preferred-width: 346px;
@@ -985,6 +1008,8 @@ export component MainWindow inherits Window {
     in-out property <bool> immersive: false;
     // Phone window: while mirroring, the window is the iPhone (bezel, rounded corners).
     in-out property <bool> phone-window: false;
+    // Phone frame: an iPhone bezel around the mirrored video (on while 3D tilt is on).
+    in-out property <bool> phone-frame: false;
     // Zoom to fill: in landscape the video covers the window and the black side bars
     // of a 16:9 video are cropped away (Rust also snaps the landscape window to 16:9).
     in-out property <bool> zoom-to-fill: false;
@@ -1552,18 +1577,36 @@ export component MainWindow inherits Window {
                             background: root.glass-shell;
                             animate background { duration: Theme.slow; easing: ease-in-out; }
                         }
+                        // With the phone frame the video is inset on every side, so the
+                        // background goes all around it.
+                        property <bool> framed: root.phone-frame && !stage-slot.fs-portrait;
+                        if root.video-layer-active && stage-slot.framed && stage-slot.hole-rel-x > 0px : Rectangle {
+                            x: 0px;
+                            y: stage-slot.hole-rel-y;
+                            width: stage-slot.hole-rel-x;
+                            height: stage-slot.hole-rel-h;
+                            background: root.glass-shell;
+                        }
+                        if root.video-layer-active && stage-slot.framed
+                                && (stage-slot.width - stage-slot.hole-rel-x - stage-slot.hole-rel-w) > 0px : Rectangle {
+                            x: stage-slot.hole-rel-x + stage-slot.hole-rel-w;
+                            y: stage-slot.hole-rel-y;
+                            width: max(0px, parent.width - self.x);
+                            height: stage-slot.hole-rel-h;
+                            background: root.glass-shell;
+                        }
                         if root.video-layer-active && stage-slot.hole-rel-y > 0px : Rectangle {
-                            x: stage-slot.hole-rel-x;
+                            x: stage-slot.framed ? 0px : stage-slot.hole-rel-x;
                             y: 0px;
-                            width: stage-slot.hole-rel-w;
+                            width: stage-slot.framed ? parent.width : stage-slot.hole-rel-w;
                             height: stage-slot.hole-rel-y;
                             background: root.glass-shell;
                             animate background { duration: Theme.slow; easing: ease-in-out; }
                         }
                         if root.video-layer-active && (stage-slot.height - stage-slot.hole-rel-y - stage-slot.hole-rel-h) > 0px : Rectangle {
-                            x: stage-slot.hole-rel-x;
+                            x: stage-slot.framed ? 0px : stage-slot.hole-rel-x;
                             y: stage-slot.hole-rel-y + stage-slot.hole-rel-h;
-                            width: stage-slot.hole-rel-w;
+                            width: stage-slot.framed ? parent.width : stage-slot.hole-rel-w;
                             height: max(0px, parent.height - self.y);
                             background: root.glass-shell;
                             animate background { duration: Theme.slow; easing: ease-in-out; }
@@ -5275,6 +5318,38 @@ export component MainWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+    // Phone frame around the mirrored video in the normal window (3D tilt on).
+    // Rust leaves a bezel's width around the video for it.
+    if root.phone-frame && !root.phone-window && root.video-layer-active
+            && !root.is-fullscreen && !root.drawer-open && root.video-hole-w > 24px : Rectangle {
+        property <length> bezel: 12px;
+        x: root.video-hole-x - self.bezel;
+        y: root.video-hole-y - self.bezel;
+        width: root.video-hole-w + 2 * self.bezel;
+        height: root.video-hole-h + 2 * self.bezel;
+        border-radius: min(root.video-hole-w, root.video-hole-h) * 0.14 + self.bezel;
+        border-width: self.bezel;
+        border-color: #0A0A0B;
+        PhoneCornerMask { x: parent.bezel; y: parent.bezel; r: parent.border-radius; b: parent.bezel; corner: 0; fill: root.glass-shell; }
+        PhoneCornerMask { x: parent.width - parent.border-radius; y: parent.bezel; r: parent.border-radius; b: parent.bezel; corner: 1; fill: root.glass-shell; }
+        PhoneCornerMask { x: parent.bezel; y: parent.height - parent.border-radius; r: parent.border-radius; b: parent.bezel; corner: 2; fill: root.glass-shell; }
+        PhoneCornerMask { x: parent.width - parent.border-radius; y: parent.height - parent.border-radius; r: parent.border-radius; b: parent.bezel; corner: 3; fill: root.glass-shell; }
+        Rectangle {
+            border-radius: parent.border-radius;
+            border-width: 1px;
+            border-color: #FFFFFF38;
+        }
+        Rectangle {
+            x: parent.bezel - 1px;
+            y: parent.bezel - 1px;
+            width: parent.width - 2 * (parent.bezel - 1px);
+            height: parent.height - 2 * (parent.bezel - 1px);
+            border-radius: parent.border-radius - parent.bezel + 1px;
+            border-width: 1.5px;
+            border-color: #000000;
         }
     }
 
