@@ -4,13 +4,15 @@
 
 <h1>iPhone Link</h1>
 
-<p><strong>Mirror and control your iPhone from a Windows PC.</strong><br>
+<p><strong>Mirror and control your iPhone from a Windows PC or a Mac, and let an AI agent use it.</strong><br>
 A redesigned, English-only fork maintained by <a href="https://github.com/fav-devs">Favour (fav-devs)</a>.</p>
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-4C8DFF?style=flat-square" alt="License GPL-3.0"></a>
   <img src="https://img.shields.io/badge/Windows-10_%26_11_(64--bit)-0F1218?style=flat-square" alt="Windows 10 and 11, 64-bit">
-  <img src="https://img.shields.io/badge/Built_with-Rust_%2B_Slint-0F1218?style=flat-square" alt="Built with Rust and Slint">
+  <img src="https://img.shields.io/badge/macOS-26-0F1218?style=flat-square" alt="macOS 26">
+  <img src="https://img.shields.io/badge/AI-MCP_server-4C8DFF?style=flat-square" alt="MCP server for AI agents">
+  <img src="https://img.shields.io/badge/Built_with-Rust_%2B_Slint_%2F_SwiftUI-0F1218?style=flat-square" alt="Built with Rust, Slint and SwiftUI">
 </p>
 
 </div>
@@ -58,18 +60,44 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
 
 ## Features
 
+**Mirror and control**
 - **iOS 27 and later:** USB and Wi-Fi mirroring at up to 60 fps (HEVC), with mouse, keyboard and trackpad control.
-- **iOS 17 to 26:** AirPlay mirroring (H.264) with sound. View only: Apple doesn't allow PC control on these versions.
+- **iOS 17 to 26:** AirPlay mirroring (H.264) with sound, on Windows. View only: Apple doesn't allow PC control on these versions.
+- **Wi-Fi without setup steps:** the first USB session creates the Wi-Fi pairing record, so you can unplug afterwards. A typed LAN, Tailscale or VPN address reaches the iPhone from anywhere.
 - **Auto-rotate:** follows the iPhone between portrait and landscape, including games and full-screen video.
-- **Display:** fit modes and edge crop, plus the optional immersive mode and zoom to fill.
-- **Keyboard shortcuts:**
-  - Alt+V pastes PC text on the iPhone.
-  - Alt+C copies on-screen text to the PC (OCR).
-  - Alt+D dims the iPhone screen while it keeps mirroring.
-  - Alt+L locks the iPhone.
-  - Alt+U unlocks it with a PIN, which is stored encrypted with Windows DPAPI.
-  - Alt+M mutes.
-- **Audio:** the iPhone's sound plays on the PC, with Bluetooth A2DP as a fallback.
+- **Sound:** the iPhone's audio plays on the PC or Mac.
+- **Display:** fit modes, zoom to fill, edge crop, immersive mode, and a Phone style (a bezel floating on the desktop).
+- **Keyboard:** Ctrl+key sends Cmd+key and Alt+key sends Option+key on Windows; on the Mac, Command shortcuts go straight to the iPhone.
+- **Shortcuts (Windows):** Alt+V pastes PC text, Alt+C copies on-screen text (OCR), Alt+D dims the iPhone screen, Alt+L locks it, Alt+U unlocks with a stored PIN, Alt+M mutes.
+- **Privacy screen:** dim the iPhone's own screen while you keep using it here, by hand or whenever mirroring starts.
+- **Capture:** screenshots, screen recording, copy the text on the screen, grab a link.
+
+**iPhone Link for Mac**
+- A native SwiftUI app with Liquid Glass, on the same Rust engine as the Windows app.
+- Controls and settings sit in a panel on the right of the window, not in pop-ups: button tiles, picture and tilt switches, capture tiles.
+- VideoToolbox decodes the video and the GPU draws it, with no CPU copy.
+- Menu bar item, Device and View menus, Vision-based text recognition, Siri and Shortcuts link grabbing.
+
+**AI agents (MCP)**
+- The app runs an MCP server (`http://127.0.0.1:8765/mcp`) so an AI agent can see and operate the iPhone.
+- Tools: `screenshot`, `describe_screen`, `find_text`, `tap`, `long_press`, `swipe`, `type_text`, `press_button`, `open_app`, `list_apps`, `list_processes`, `kill_process`, `rotate`, `get_logs`, `get_clipboard`, `set_clipboard`, `set_location`, `clear_location`, `get_sensors`, `wait` and `start_wda`.
+- **WebDriverAgent:** with the WDA runner installed (signed with your own Apple ID) and Settings > Developer > Enable UI Automation on, the app starts it by itself a few seconds after mirroring begins. `describe_screen` then returns the real accessibility tree, icons and buttons included, instead of OCR text.
+- **Remote agents:** the server can also listen on your Tailscale address, with a bearer token, so an agent on your tailnet can drive the phone.
+- Add it to Claude Code with:
+
+  ```sh
+  claude mcp add --transport http iphone http://127.0.0.1:8765/mcp
+  ```
+
+**3D tilt and Link Motion**
+- The mirrored phone tilts in 3D, following the mouse or the real iPhone.
+- **Link Motion** is a small iPhone app (source in [`ios-companion/`](ios-companion/README.md)) that streams the gyroscope, accelerometer, barometer, compass and battery to the PC or Mac. The app opens it on the phone when mirroring starts. Agents read the same data with `get_sensors`.
+
+**Sim Link: the Simulator on your iPhone**
+- A Mac app (`SimHost` in `ios-companion/`) streams a Simulator window to the Simulator tab of Link Motion, and plays your touches and buttons back on it.
+
+**Developer tools**
+- A Developer page with the system log, simulated location, installed apps and processes, and connect-by-IP.
 
 ## Compatibility
 
@@ -77,12 +105,13 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
 |---|---|
 | iPhone / iPad, iOS 27+ | USB and Wi-Fi, 60 fps, full control |
 | iPhone / iPad, iOS 17-26 | AirPlay, view and audio only |
+| macOS 26 | Supported (native SwiftUI app); USB and Wi-Fi mirroring |
 | Windows 11, 64-bit | Supported |
 | Windows 10, 64-bit | Supported; needs the HEVC Video Extension for USB / Wi-Fi mirroring (AirPlay works without it) |
 
 ## Building from source
 
-You need Windows 10 or 11 (64-bit) and a stable Rust toolchain for MSVC.
+**Windows.** You need Windows 10 or 11 (64-bit) and a stable Rust toolchain for MSVC.
 
 ```bash
 cd rust-v4
@@ -93,11 +122,21 @@ The app is `rust-v4/target/release/iphone-link-v4.exe`. AirPlay needs `zlaac.dll
 
 Dependencies come from crates.io, except `idevice`, which is in `rust-v4/third_party/idevice` with a few additions (see its `PATCHES.md`).
 
+**Mac.** You need macOS 26, Xcode 26, Rust and XcodeGen.
+
+```bash
+cd rust-v4/apps/iphone-link-mac-swift
+./build.sh
+open "../../target/native/iPhone Link.app"
+```
+
+**iPhone apps (Link Motion and Sim Link).** See [`ios-companion/README.md`](ios-companion/README.md): `xcodegen`, then run the `MotionLink` target on your iPhone with your own team.
+
 GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
 
 ## Status
 
-This fork has no release builds yet. The interface changes are new and are still being tested on real devices.
+This fork has no release builds yet. The Windows interface changes are new and the Mac app is young: both are still being tested on real devices. Over Wi-Fi, opening apps through the agent can hang on some phones; a restart of the iPhone cleared it for us.
 
 ## Credits
 
