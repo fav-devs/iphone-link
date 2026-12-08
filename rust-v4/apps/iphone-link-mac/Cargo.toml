@@ -14,6 +14,7 @@ slint-build = "1.19"
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
+png = "0.17"
 
 # Everything that only exists on macOS stays behind this target table, so the
 # crate builds to a small stub elsewhere and its pure-logic tests run on any host.

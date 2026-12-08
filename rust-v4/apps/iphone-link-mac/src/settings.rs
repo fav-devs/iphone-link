@@ -33,7 +33,8 @@ pub struct Settings {
     /// Also listen on the Tailscale address, with a token.
     pub agent_remote: bool,
     pub agent_token: String,
-    /// "off" | "tilt" | "motion".
+    /// "off" or "motion" (the Link Motion app's sensors; 3D tilt is
+    /// Windows-only).
     pub tilt_mode: String,
 }
 
@@ -87,7 +88,7 @@ impl Settings {
         if !matches!(self.audio_buffer.as_str(), "low" | "normal" | "high") {
             self.audio_buffer = "normal".into();
         }
-        if !matches!(self.tilt_mode.as_str(), "off" | "tilt" | "motion") {
+        if !matches!(self.tilt_mode.as_str(), "off" | "motion") {
             self.tilt_mode = "off".into();
         }
         self

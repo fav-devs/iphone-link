@@ -125,11 +125,39 @@ PIN, the updater, driver repair, the tray.
   Cmd+W stay with the Mac and quit the app. Click the picture to give it the
   keyboard back after typing in a text field.
 
+## Developer page and agents (MCP)
+
+Settings > Developer works as on Windows, through the shared `devtools`,
+`recorder`, `wda_agent` and `motion` code (a live mirroring session is
+needed): screenshot (saved to `~/Pictures/iPhone Link`), screen recording
+(MP4 without re-encoding, to `~/Movies/iPhone Link`), rotate, simulated
+location, open an app, the iPhone's live system log with a filter,
+WebDriverAgent, and the Link Motion sensors.
+
+The agent harness is the Windows app's `agent_api.rs`, built into this app
+unchanged (`#[path]` in `src/main.rs`) with a small HTTP server of its own
+(`src/server_v4.rs`, `src/agent_server.rs`). It listens on
+`127.0.0.1:8765`:
+
+```sh
+claude mcp add --transport http iphone http://127.0.0.1:8765/mcp
+```
+
+"Tailscale access" on the Developer page also listens on this Mac's
+Tailscale address, where every request needs the token; "Copy setup" copies
+the `claude mcp add` line with it. The token is kept in
+`mac_settings.json`.
+
+On the Mac `describe_screen` has no OCR (the Windows app uses Windows OCR).
+Without WebDriverAgent it returns the screenshot and no text elements; with
+WebDriverAgent running (USB) it lists the accessibility tree as on Windows.
+
 ## Not done yet
 
-- AirPlay, OCR, tray, updater and recording (see "The window" for the
-  controls that do nothing on the Mac).
-- The Developer page.
+- AirPlay, OCR, tray and updater (see "The window" for the controls that do
+  nothing on the Mac).
+- 3D tilt (it needs the Windows DirectComposition video layer). The Link
+  Motion sensors work.
 - Pinch (there is no second finger in the HID touch path).
 - An app bundle, an icon and code signing. It runs as a plain binary.
 

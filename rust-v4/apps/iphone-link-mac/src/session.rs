@@ -43,7 +43,6 @@ pub struct Snapshot {
     pub devices: Vec<DeviceRow>,
     pub transport: Option<Transport>,
     pub active_udid: String,
-    pub active_transport: Option<Transport>,
     pub wifi_address: String,
     pub wifi_note: String,
 }
@@ -62,7 +61,6 @@ struct Desired {
 
 struct Shared {
     desired: Mutex<Desired>,
-    snapshot: Mutex<Snapshot>,
     kick: AtomicBool,
     /// Scan for devices now instead of on the next interval.
     rescan: AtomicBool,
@@ -85,7 +83,6 @@ impl Controller {
                     generation: 1,
                     pair_now: false,
                 }),
-                snapshot: Mutex::new(Snapshot::default()),
                 kick: AtomicBool::new(false),
                 rescan: AtomicBool::new(false),
             }),
@@ -110,14 +107,6 @@ impl Controller {
                 d.running = true;
             });
         }
-    }
-
-    pub fn transport(&self) -> Transport {
-        self.shared
-            .desired
-            .lock()
-            .map(|d| d.transport)
-            .unwrap_or(Transport::Cable)
     }
 
     pub fn select_device(&self, udid: &str) {
@@ -177,14 +166,6 @@ impl Controller {
         self.change(|d| {
             d.pair_now = true;
         });
-    }
-
-    pub fn snapshot(&self) -> Snapshot {
-        self.shared
-            .snapshot
-            .lock()
-            .map(|s| s.clone())
-            .unwrap_or_default()
     }
 
     /// Starts the supervisor thread. `on_change` runs on that thread after
@@ -703,23 +684,17 @@ impl Supervisor {
             let g = mirror::mirror_runtime().lock().unwrap_or_else(|e| e.into_inner());
             (g.stage.clone(), g.stage_progress)
         };
-        let (phase, active_udid, active_transport) = match &self.state {
-            State::Stopped => (Phase::Stopped, String::new(), None),
-            State::Waiting => (Phase::Waiting, String::new(), None),
-            State::CoolingDown { .. } => (Phase::Error, String::new(), None),
-            State::Streaming {
-                transport,
-                udid,
-                saw_frames,
-                ..
-            } => (
+        let (phase, active_udid) = match &self.state {
+            State::Stopped => (Phase::Stopped, String::new()),
+            State::Waiting => (Phase::Waiting, String::new()),
+            State::CoolingDown { .. } => (Phase::Error, String::new()),
+            State::Streaming { udid, saw_frames, .. } => (
                 if *saw_frames && mirror::is_mirror_streaming_fast() {
                     Phase::Streaming
                 } else {
                     Phase::Connecting
                 },
                 udid.clone(),
-                Some(*transport),
             ),
         };
         let snap = Snapshot {
@@ -731,7 +706,6 @@ impl Supervisor {
             devices: self.device_rows(),
             transport: Some(transport),
             active_udid,
-            active_transport,
             wifi_address: manual,
             wifi_note: self.wifi_note.clone(),
         };
@@ -746,9 +720,6 @@ impl Supervisor {
             || snap.wifi_address != self.last.wifi_address
             || snap.wifi_note != self.last.wifi_note;
         if changed {
-            if let Ok(mut s) = self.shared.snapshot.lock() {
-                *s = snap.clone();
-            }
             (self.on_change)(&snap);
             self.last = snap;
         }

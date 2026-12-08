@@ -12,10 +12,22 @@
 mod annexb;
 mod geometry;
 mod keys;
+mod ocr_engine;
 mod plan;
 mod scroll;
+mod server_v4;
 mod settings;
 mod ui_model;
+
+// The Windows app's agent harness (MCP server and /api/dev tools), shared as
+// is: it builds against this crate's `server_v4` and `ocr_engine`.
+#[cfg(target_os = "macos")]
+#[path = "../../iphone-link-desktop/src/agent_api.rs"]
+mod agent_api;
+#[cfg(target_os = "macos")]
+mod agent_server;
+#[cfg(target_os = "macos")]
+mod dev;
 
 #[cfg(target_os = "macos")]
 mod app;

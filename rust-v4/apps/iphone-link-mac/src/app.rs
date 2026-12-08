@@ -906,6 +906,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
         });
     }
 
+    // Developer page and the agent (MCP) server.
+    let dev_timer = crate::dev::wire(&ui, settings.clone(), Rc::new(save_settings.clone()));
+    if settings.borrow().agent_server {
+        crate::agent_server::start();
+    }
+
     // Timers: scroll release, frame rate and sound status.
     let scroll_timer = slint::Timer::default();
     {
@@ -959,6 +965,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     drop(scroll_timer);
     drop(status_timer);
     drop(layout_timer);
+    drop(dev_timer);
     SHOW_FRAME.with(|s| *s.borrow_mut() = None);
     SHOW_SNAPSHOT.with(|s| *s.borrow_mut() = None);
     mirror::register_native_video_sink(None);
