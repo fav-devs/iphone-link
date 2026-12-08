@@ -2503,6 +2503,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "iphone-link-mac-core"
+version = "5.0.2"
+dependencies = [
+ "idevice",
+ "iphone-link-apple",
+ "iphone-link-video",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-video-toolbox",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "iphone-link-video"
 version = "5.0.2"
 

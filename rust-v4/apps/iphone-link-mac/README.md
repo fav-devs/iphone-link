@@ -1,5 +1,9 @@
 # iPhone Link for macOS
 
+> There is also a **native SwiftUI app** with Liquid Glass, using the same
+> engine: see [`../iphone-link-mac-swift`](../iphone-link-mac-swift/README.md).
+> This one draws the Windows app's window with Slint.
+
 A macOS app that mirrors an iPhone's screen in a window, over a USB cable or
 Wi-Fi, plays its sound, and drives it with the mouse, trackpad and keyboard.
 

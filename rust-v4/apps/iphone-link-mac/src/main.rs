@@ -28,11 +28,15 @@ mod agent_api;
 mod agent_server;
 #[cfg(target_os = "macos")]
 mod dev;
+#[cfg(target_os = "macos")]
+mod devcore;
 
 #[cfg(target_os = "macos")]
 mod app;
 #[cfg(target_os = "macos")]
 mod input;
+#[cfg(target_os = "macos")]
+mod rotation;
 #[cfg(target_os = "macos")]
 mod session;
 #[cfg(target_os = "macos")]

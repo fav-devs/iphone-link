@@ -7,7 +7,7 @@ use std::time::Duration;
 use iphone_link_apple::{diag_log, hid, mirror};
 
 use crate::keys::Step;
-use crate::video::Rotation;
+use crate::rotation::Rotation;
 
 pub fn send_key_steps(steps: &[Step]) -> bool {
     let steps: Vec<hid::KeyStep> = steps

@@ -1,0 +1,27 @@
+[package]
+name = "iphone-link-mac-core"
+version = "5.0.2"
+edition = "2021"
+description = "The Rust engine behind the native (SwiftUI) iPhone Link for Mac, as a static library with a small C interface."
+
+[lib]
+name = "iphone_link_mac_core"
+path = "src/lib.rs"
+# staticlib: linked into the Xcode app. rlib: for `cargo test`.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+png = "0.17"
+
+# Everything that only exists on macOS stays behind this target table, so the
+# crate builds to a small stub elsewhere and its pure-logic tests run on any host.
+[target.'cfg(target_os = "macos")'.dependencies]
+iphone-link-apple = { path = "../../crates/iphone-link-apple" }
+iphone-link-video = { path = "../../crates/iphone-link-video" }
+idevice = { workspace = true }
+objc2-core-foundation = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-video-toolbox = "0.3"

@@ -6,7 +6,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -14,6 +13,7 @@ use iphone_link_apple::{devtools, diag_log, motion, recorder, wda_agent};
 use slint::{ComponentHandle, SharedString, Timer, TimerMode, Weak};
 
 use crate::agent_api;
+use crate::devcore::{agent_text, fmt_clock, mcp_setup_command, media_dir, media_file, motion_summary, take_screenshot};
 use crate::app::{open_url, pbcopy, MainWindow};
 use crate::settings::Settings;
 
@@ -26,39 +26,9 @@ thread_local! {
     static LOG_LINES: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
 }
 
-/// `~/Pictures/iPhone Link` or `~/Movies/iPhone Link`.
-fn media_dir(folder: &str) -> PathBuf {
-    let sub = match folder {
-        "Videos" | "Movies" => "Movies",
-        _ => "Pictures",
-    };
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join(sub)
-        .join("iPhone Link")
-}
 
-fn media_file(folder: &str, ext: &str) -> PathBuf {
-    media_dir(folder).join(recorder::timestamped_name("iPhone", ext))
-}
 
-fn fmt_clock(ms: u64) -> String {
-    let s = ms / 1000;
-    format!("{}:{:02}", s / 60, s % 60)
-}
 
-/// The `claude mcp add` line: local, or over Tailscale with the token.
-fn mcp_setup_command(token: &str) -> String {
-    if agent_api::remote_on() {
-        if let Some(ip) = agent_api::tailscale_ipv4() {
-            return format!(
-                "claude mcp add --transport http iphone http://{ip}:8765/mcp --header \"Authorization: Bearer {token}\""
-            );
-        }
-    }
-    "claude mcp add --transport http iphone http://127.0.0.1:8765/mcp".to_string()
-}
 
 fn set_status(ui: &Weak<MainWindow>, text: String, is_err: bool) {
     let _ = ui.upgrade_in_event_loop(move |u| {
@@ -78,15 +48,6 @@ fn run_bg(ui: &MainWindow, busy: &str, job: impl FnOnce() -> Result<String, Stri
     });
 }
 
-fn take_screenshot() -> Result<String, String> {
-    let png = devtools::screenshot_png().map_err(|e| format!("Screenshot failed: {e}"))?;
-    let path = media_file("Pictures", "png");
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("Screenshot folder: {e}"))?;
-    }
-    std::fs::write(&path, &png).map_err(|e| format!("Save screenshot: {e}"))?;
-    Ok(format!("Saved {}", path.display()))
-}
 
 fn toggle_recording(ui: &MainWindow) {
     if recorder::is_recording() {
@@ -176,52 +137,11 @@ fn reset_log_view(ui: &MainWindow) {
 fn refresh_agent_text(ui: &MainWindow) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let wda = wda_agent::status_json();
-        let running = wda.get("running").and_then(|v| v.as_bool()).unwrap_or(false);
-        let session = devtools::is_available();
-        let remote = if agent_api::remote_on() {
-            match agent_api::tailscale_ipv4() {
-                Some(ip) => format!("\nTailscale: http://{ip}:8765/mcp (token in Copy setup)"),
-                None => "\nTailscale: on, but Tailscale is not running on this Mac".to_string(),
-            }
-        } else {
-            String::new()
-        };
-        let text = format!(
-            "MCP server: http://127.0.0.1:8765/mcp{remote}\nMirroring session: {}\nWebDriverAgent: {}",
-            if session { "ready for tools" } else { "start mirroring first" },
-            if running {
-                "running (agents get the accessibility tree)".to_string()
-            } else {
-                wda.get("last_error")
-                    .and_then(|v| v.as_str())
-                    .map(|e| format!("not running ({e})"))
-                    .unwrap_or_else(|| "not running (USB; agents get screenshots only without it on the Mac)".to_string())
-            }
-        );
+        let text = agent_text();
         let _ = weak.upgrade_in_event_loop(move |u| u.set_dev_agent_text(SharedString::from(text)));
     });
 }
 
-fn motion_summary() -> String {
-    let st = motion::status();
-    if !st.enabled {
-        return String::new();
-    }
-    if !st.connected {
-        return st.last_error.unwrap_or_else(|| "Looking for the Motion app on the iPhone...".into());
-    }
-    let mut parts = vec![format!("Motion app connected ({})", st.via)];
-    if let Some(m) = motion::latest(Duration::from_secs(2)) {
-        if let Some(a) = m.attitude {
-            parts.push(format!("roll {:.0}\u{b0} pitch {:.0}\u{b0}", a[0].to_degrees(), a[1].to_degrees()));
-        }
-        if let Some(h) = m.heading_deg {
-            parts.push(format!("heading {h:.0}\u{b0}"));
-        }
-    }
-    parts.join(" \u{b7} ")
-}
 
 /// Turns Tailscale access on or off, making a token the first time.
 fn apply_remote(settings: &RefCell<Settings>, save: &dyn Fn(), on: bool) {

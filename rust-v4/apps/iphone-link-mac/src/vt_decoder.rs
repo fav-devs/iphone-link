@@ -1,5 +1,6 @@
-//! HEVC decoding with VideoToolbox (`VTDecompressionSession`), output as BGRA
-//! `CVPixelBuffer`s that the UI copies into RGBA images.
+//! HEVC decoding with VideoToolbox (`VTDecompressionSession`), output as
+//! IOSurface-backed BGRA `CVPixelBuffer`s: the Slint app copies them into RGBA
+//! images, the SwiftUI app shows them on a layer as they are.
 //!
 //! The iPhone stream repeats VPS/SPS/PPS before every key frame, so the session
 //! is (re)built from the in-band parameter sets whenever they change; until the
@@ -10,12 +11,13 @@ use std::ptr::{self, NonNull};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 
-use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString};
+use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 use objc2_core_media::{
     kCMBlockBufferAssureMemoryNowFlag, CMBlockBuffer, CMFormatDescription, CMSampleBuffer, CMTime,
     CMVideoFormatDescriptionCreateFromHEVCParameterSets,
 };
 use objc2_core_video::{
+    kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey,
     kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA, CVImageBuffer,
     CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow, CVPixelBufferGetHeight,
     CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress,
@@ -87,6 +89,13 @@ impl DecodedFrame {
             CVPixelBufferGetWidth(&self.buffer),
             CVPixelBufferGetHeight(&self.buffer),
         )
+    }
+
+    /// Hands the `CVPixelBuffer` over as a +1 retained pointer (for the
+    /// SwiftUI app, which takes ownership with `takeRetainedValue()`).
+    #[allow(dead_code)] // used by iphone-link-mac-core, not the Slint app
+    pub fn into_raw_retained(self) -> *mut c_void {
+        CFRetained::into_raw(self.buffer).as_ptr().cast()
     }
 
     /// Runs `f(bgra, bytes_per_row, width, height)` on the locked pixels.
@@ -178,11 +187,22 @@ impl VtHevcDecoder {
             _ => return Err(DecodeError::Os("CMVideoFormatDescriptionCreateFromHEVCParameterSets", st)),
         };
 
-        // Ask VideoToolbox for BGRA output so no YUV conversion is needed here.
-        // SAFETY: reading an immutable CoreVideo constant.
-        let key: &CFString = unsafe { kCVPixelBufferPixelFormatTypeKey };
-        let value = CFNumber::new_i32(kCVPixelFormatType_32BGRA as i32);
-        let attrs = CFDictionary::<CFString, CFNumber>::from_slices(&[key], &[&*value]);
+        // Ask VideoToolbox for BGRA output so no YUV conversion is needed here,
+        // in IOSurface-backed buffers that a Core Animation layer (the SwiftUI
+        // app) or Metal can show without a copy.
+        // SAFETY: reading immutable CoreVideo constants.
+        let (fmt_key, io_key, metal_key): (&CFString, &CFString, &CFString) = unsafe {
+            (
+                kCVPixelBufferPixelFormatTypeKey,
+                kCVPixelBufferIOSurfacePropertiesKey,
+                kCVPixelBufferMetalCompatibilityKey,
+            )
+        };
+        let fmt_value = CFNumber::new_i32(kCVPixelFormatType_32BGRA as i32);
+        let io_value = CFDictionary::<CFString, CFType>::empty();
+        let metal_value = CFBoolean::new(true);
+        let values: [&CFType; 3] = [fmt_value.as_ref(), (*io_value).as_ref(), metal_value.as_ref()];
+        let attrs = CFDictionary::<CFString, CFType>::from_slices(&[fmt_key, io_key, metal_key], &values);
 
         let record = VTDecompressionOutputCallbackRecord {
             decompressionOutputCallback: Some(on_decoded),
