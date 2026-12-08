@@ -8,6 +8,10 @@ description = "macOS front end for iPhone Link: USB screen mirroring with mouse-
 name = "iphone-link-mac"
 path = "src/main.rs"
 
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
 # Everything that only exists on macOS stays behind this target table, so the
 # crate builds to a small stub elsewhere and its pure-logic tests run on any host.
 [target.'cfg(target_os = "macos")'.dependencies]

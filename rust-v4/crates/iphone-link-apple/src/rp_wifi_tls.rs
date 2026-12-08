@@ -3610,7 +3610,12 @@ async fn connect_real_rp_single(
         use std::os::windows::io::AsRawSocket;
         Some(data_sock.as_raw_socket() as usize)
     };
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    let raw_data_socket = {
+        use std::os::unix::io::AsRawFd;
+        Some(data_sock.as_raw_fd() as usize)
+    };
+    #[cfg(not(any(windows, unix)))]
     let raw_data_socket: Option<usize> = None;
 
     let tls_stream = tokio::time::timeout(

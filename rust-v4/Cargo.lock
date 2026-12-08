@@ -2494,6 +2494,8 @@ dependencies = [
  "objc2-core-media",
  "objc2-core-video",
  "objc2-video-toolbox",
+ "serde",
+ "serde_json",
  "slint",
 ]
 

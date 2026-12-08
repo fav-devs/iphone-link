@@ -15,6 +15,14 @@ const MAX_RING_ENTRIES: usize = 400;
 const NOISY_CATEGORY_SHARE: usize = MAX_RING_ENTRIES / 4;
 
 static BOOT_INSTANT: OnceLock<Instant> = OnceLock::new();
+/// iphone-link: when on, every recorded line is also printed to stderr (off by default; the
+/// macOS front end turns it on so a run from Terminal shows each connection step).
+static ECHO_TO_STDERR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Also prints every recorded (sanitized) line to stderr.
+pub fn set_echo_to_stderr(enabled: bool) {
+    ECHO_TO_STDERR.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
 static RING_BUFFER: OnceLock<Mutex<VecDeque<(String, String)>>> = OnceLock::new();
 
 fn boot_instant() -> Instant {
@@ -271,6 +279,9 @@ pub fn record(category: &str, msg: &str) {
     let cat = category.trim();
     let clean = sanitize_pii_for_diagnostic_log(msg.trim());
     let line = format!("[+{elapsed_ms}ms] [{cat}] {clean}");
+    if ECHO_TO_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
+        eprintln!("iphone-link {line}");
+    }
     if let Ok(mut g) = ring_buffer().lock() {
         if g.len() >= MAX_RING_ENTRIES {
             evict_one(&mut g);

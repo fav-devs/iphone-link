@@ -9,9 +9,13 @@
 
 mod annexb;
 mod geometry;
+mod plan;
+mod settings;
 
 #[cfg(target_os = "macos")]
 mod app;
+#[cfg(target_os = "macos")]
+mod session;
 #[cfg(target_os = "macos")]
 mod vt_decoder;
 

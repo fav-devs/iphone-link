@@ -263,7 +263,49 @@ pub fn host_identifier(hostname: &str) -> String {
     )
 }
 
+/// macOS: the Bonjour local host name from System Settings > Sharing (stable across
+/// networks, unlike the DHCP-assigned `gethostname`), read once per run. The RemotePairing
+/// host identifier is derived from this name, so it must not change between the USB pairing
+/// and later Wi-Fi connects, or between a run from Terminal and one from Finder.
+#[cfg(target_os = "macos")]
+fn macos_stable_hostname() -> String {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        if let Ok(out) = std::process::Command::new("/usr/sbin/scutil")
+            .args(["--get", "LocalHostName"])
+            .output()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if out.status.success() && !s.is_empty() {
+                return s;
+            }
+        }
+        extern "C" {
+            fn gethostname(name: *mut std::ffi::c_char, len: usize) -> i32;
+        }
+        let mut buf = [0u8; 256];
+        let rc = unsafe { gethostname(buf.as_mut_ptr().cast(), buf.len()) };
+        if rc == 0 {
+            let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+            let s = String::from_utf8_lossy(&buf[..end]).trim().to_string();
+            let s = s.strip_suffix(".local").unwrap_or(&s).to_string();
+            if !s.is_empty() {
+                return s;
+            }
+        }
+        String::new()
+    })
+    .clone()
+}
+
 pub fn hostname() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let h = macos_stable_hostname();
+        if !h.is_empty() {
+            return h;
+        }
+    }
     #[cfg(windows)]
     {
         #[link(name = "kernel32")]
@@ -322,6 +364,10 @@ pub fn record_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
         dirs.push(PathBuf::from(local).join("iPhoneLink").join("pairing"));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(support) = crate::app_paths::macos_app_support_dir() {
+        dirs.push(support.join("pairing"));
     }
     if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
         dirs.push(PathBuf::from(home).join(".pymobiledevice3"));
@@ -1412,7 +1458,23 @@ fn arp_private_lan_ips() -> Vec<String> {
         }
         ips
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // BSD `arp -an` prints `? (192.168.1.5) at aa:bb:.. on en0 ...`.
+        let Ok(out) = std::process::Command::new("/usr/sbin/arp").arg("-an").output() else {
+            return Vec::new();
+        };
+        let txt = String::from_utf8_lossy(&out.stdout);
+        let mut ips = Vec::new();
+        for token in txt.split_whitespace() {
+            let clean = token.trim_matches(|c: char| !c.is_ascii_digit() && c != '.');
+            if is_private_lan_ip(clean) && is_ip_on_local_subnets(clean) && !ips.contains(&clean.to_string()) {
+                ips.push(clean.to_string());
+            }
+        }
+        ips
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Vec::new()
     }

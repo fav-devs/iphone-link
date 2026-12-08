@@ -65,8 +65,32 @@ pub fn is_dir_writable(dir: &Path) -> bool {
     }
 }
 
-/// Canonical unified `%LOCALAPPDATA%\iPhoneLink` directory.
+/// macOS: `~/Library/Application Support/iPhone Link`, where the Mac app keeps its data
+/// (pair records, Wi-Fi state, settings) instead of next to the binary or inside the bundle.
+#[cfg(target_os = "macos")]
+pub fn macos_app_support_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(|h| {
+            PathBuf::from(h)
+                .join("Library")
+                .join("Application Support")
+                .join("iPhone Link")
+        })
+}
+
+/// Canonical unified `%LOCALAPPDATA%\iPhoneLink` directory (on macOS the Application
+/// Support folder above).
 pub fn unified_localappdata_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    let dir = macos_app_support_dir();
+    #[cfg(not(target_os = "macos"))]
+    let dir = windows_unified_localappdata_dir();
+    dir
+}
+
+#[cfg(not(target_os = "macos"))]
+fn windows_unified_localappdata_dir() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .filter(|v| !v.is_empty())
         .map(|v| PathBuf::from(v).join("iPhoneLink"))
@@ -99,6 +123,13 @@ pub fn legacy_localappdata_v4_dir() -> Option<PathBuf> {
 /// - Otherwise returns `%LOCALAPPDATA%\iPhoneLink\` (Installed / read-only mode).
 pub fn resolve_app_data_dir_for_exe_dir(exe_dir: &Path) -> PathBuf {
     let clean_exe = normalize_dir_path(exe_dir);
+    // macOS: always Application Support. An app bundle must not write into itself, and a
+    // `cargo run` build should share the same pair records as the bundled app.
+    #[cfg(target_os = "macos")]
+    if let Some(support) = macos_app_support_dir() {
+        let _ = fs::create_dir_all(&support);
+        return support;
+    }
     if !is_path_under_program_files(&clean_exe) && is_dir_writable(&clean_exe) {
         return clean_exe;
     }

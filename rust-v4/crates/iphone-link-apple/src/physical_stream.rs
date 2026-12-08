@@ -994,8 +994,64 @@ pub(crate) fn wait_tunnel_socket_ready_or_timeout(
         }
         return (res, pfd.revents);
     }
+    #[cfg(unix)]
+    if let Some(fd) = raw_sock {
+        return unix_poll_socket(fd as i32, need_write, timeout_ms);
+    }
     std::thread::sleep(Duration::from_millis(timeout_ms.max(1) as u64));
     (0, 0)
+}
+
+/// iphone-link: the `WSAPoll` wait above for macOS and other Unix systems, through
+/// `poll(2)`. `revents` is translated to the `WSAPOLL_*` bits the caller checks.
+#[cfg(unix)]
+fn unix_poll_socket(fd: i32, need_write: bool, timeout_ms: i32) -> (i32, i16) {
+    #[repr(C)]
+    struct PollFd {
+        fd: i32,
+        events: i16,
+        revents: i16,
+    }
+    extern "C" {
+        fn poll(fds: *mut PollFd, nfds: u32, timeout: i32) -> i32;
+    }
+    // Same values on macOS, the BSDs and Linux.
+    const POLLIN: i16 = 0x0001;
+    const POLLOUT: i16 = 0x0004;
+    const POLLERR: i16 = 0x0008;
+    const POLLHUP: i16 = 0x0010;
+    const POLLNVAL: i16 = 0x0020;
+    let mut pfd = PollFd {
+        fd,
+        events: if need_write { POLLIN | POLLOUT } else { POLLIN },
+        revents: 0,
+    };
+    let res = unsafe { poll(&mut pfd, 1, timeout_ms.max(1)) };
+    if res < 0 {
+        std::thread::sleep(Duration::from_millis(timeout_ms.max(1) as u64));
+        return (res, 0);
+    }
+    let r = pfd.revents;
+    let mut out = 0i16;
+    if r & POLLIN != 0 {
+        out |= WSAPOLL_RDNORM;
+    }
+    if r & POLLOUT != 0 {
+        out |= WSAPOLL_WRNORM;
+    }
+    if r & POLLERR != 0 {
+        out |= WSAPOLL_ERR;
+    }
+    if r & POLLHUP != 0 {
+        out |= WSAPOLL_HUP;
+    }
+    if r & POLLNVAL != 0 {
+        out |= WSAPOLL_NVAL;
+        if r & (POLLIN | POLLOUT) == 0 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    (res, out)
 }
 
 /// Opportunistically coalesces already-queued whole IPv6 packets from `tx_pending` into `tx_in_flight`
@@ -4840,7 +4896,12 @@ async fn run_physical_wifi_lockdown_proxy(
         use std::os::windows::io::AsRawSocket;
         Some(svc_tcp.as_raw_socket() as usize)
     };
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    let raw_sock = {
+        use std::os::unix::io::AsRawFd;
+        Some(svc_tcp.as_raw_fd() as usize)
+    };
+    #[cfg(not(any(windows, unix)))]
     let raw_sock: Option<usize> = None;
 
     let svc_rw: Box<dyn idevice::ReadWrite> = if ssl {

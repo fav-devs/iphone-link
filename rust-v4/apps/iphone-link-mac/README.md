@@ -30,6 +30,26 @@ shows the connection steps, and after that the phone's screen.
 - To see what the device code is doing, run from a terminal. Errors are
   printed to stderr.
 
+## Wi-Fi
+
+Mirroring over Wi-Fi uses the same RemotePairing code as the Windows app.
+
+1. Mirror once over the cable. The first time a phone is mirrored over USB,
+   iPhone Link pairs it for Wi-Fi in the background (the same as on Windows).
+   "Set up Wi-Fi" in the Wi-Fi bar does the same on demand.
+2. Choose **Wi-Fi**. The app finds the phone with mDNS
+   (`_remotepairing._tcp`), with the address macOS's usbmuxd knows, or with
+   the last address it used. To connect through Tailscale or a VPN, type the
+   phone's address (an IP or a host name) and press **Connect**.
+
+macOS asks once for permission to find devices on the local network. Allow it
+(System Settings > Privacy & Security > Local Network), or discovery finds
+nothing. When the app runs from Terminal, the permission belongs to Terminal.
+
+Pair records, the Wi-Fi state and settings live in
+`~/Library/Application Support/iPhone Link`. Wi-Fi pair records are also
+written to `~/.pymobiledevice3`, as on Windows.
+
 ## What works in stage one
 
 - Finds the first USB iPhone through the system usbmuxd (`/var/run/usbmuxd`).
@@ -50,16 +70,12 @@ shows the connection steps, and after that the phone's screen.
 
 - Audio. The phone keeps its own sound. On macOS the WASAPI/zlaac audio code is
   built but never loads, because there are no DLLs to load.
-- Wi-Fi mirroring, AirPlay, OCR, tray, updater, recording and the Developer
-  page.
+- AirPlay, OCR, tray, updater, recording and the Developer page.
 - Auto-rotate. The picture is shown the way the phone sends it, which is always
   portrait. Landscape apps appear sideways, and touch still lines up with what
   you see.
 - Scroll wheel, pinch, and Home/App Switcher buttons.
 - An app bundle, an icon and code signing. It runs as a plain binary.
-- App data (pair records it creates, logs) is written next to the binary, for
-  example `target/release/`, because that is what the shared path code does
-  for a writable folder.
 
 ## Status of testing
 
