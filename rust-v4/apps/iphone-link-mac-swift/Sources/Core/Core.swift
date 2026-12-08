@@ -409,7 +409,8 @@ final class Core {
         fittedLandscape = nil
         applyWindowStyle()
         guard let w = window, !w.styleMask.contains(.fullScreen) else { return }
-        setWindowSize(NSSize(width: max(440, min(w.frame.width, 520)), height: 780))
+        let panel = panelVisible ? Core.panelWidth : 0
+        setWindowSize(NSSize(width: max(440, min(w.frame.width - panel, 520)) + panel, height: 780))
     }
 
     private func setWindowSize(_ size: NSSize) {

@@ -160,16 +160,23 @@ pub fn set_enabled(on: bool) {
 
 async fn read_lines<R: tokio::io::AsyncRead + Unpin>(reader: R, via: &str) -> Result<(), String> {
     let mut lines = BufReader::new(reader).lines();
-    set_conn(Some(via), None);
-    crate::diag_log::record("motion", &format!("companion connected via {via}"));
+    // The TCP connection can succeed while the iPhone app is suspended (iOS
+    // accepts it in the kernel but the app sends nothing), so only call the
+    // companion connected once a sample has arrived.
+    let mut announced = false;
     while ENABLED.load(Ordering::SeqCst) {
         let line = match tokio::time::timeout(Duration::from_secs(5), lines.next_line()).await {
-            Err(_) => return Err("The Motion app stopped sending (is it open on the iPhone?)".into()),
+            Err(_) => return Err("The Motion app stopped sending: open Link Motion on the iPhone and turn on Keep running in background.".into()),
             Ok(Err(e)) => return Err(format!("read: {e}")),
             Ok(Ok(None)) => return Err("The Motion app closed the connection.".into()),
             Ok(Ok(Some(l))) => l,
         };
         if let Some(s) = parse_line(&line) {
+            if !announced {
+                announced = true;
+                set_conn(Some(via), None);
+                crate::diag_log::record("motion", &format!("companion connected via {via}"));
+            }
             SAMPLES.fetch_add(1, Ordering::Relaxed);
             if let Ok(mut g) = STATE.lock() {
                 g.latest = Some((s, Instant::now()));
