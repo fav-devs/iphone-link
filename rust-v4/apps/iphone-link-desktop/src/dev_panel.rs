@@ -130,6 +130,16 @@ fn on_mirroring_started(u: &MainWindow) {
     if u.get_tilt_mode() == "motion" {
         ensure_motion_app(u.as_weak());
     }
+    // Start WebDriverAgent once per session if it is installed, so agents get
+    // the accessibility tree without a manual Start WDA. Errors (not
+    // installed, no live session) are only logged.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(3));
+        match iphone_link_apple::wda_agent::start(None) {
+            Ok(b) => iphone_link_apple::diag_log::record("wda", &format!("auto-started {b}")),
+            Err(e) => iphone_link_apple::diag_log::record("wda", &format!("auto-start skipped: {e}")),
+        }
+    });
 }
 
 thread_local! {
