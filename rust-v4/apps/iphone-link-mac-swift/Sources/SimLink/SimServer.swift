@@ -133,6 +133,13 @@ final class SimServer: ObservableObject {
         await streamer.stop()
         streaming = false
         guard client != nil else { return }
+        // Hide the Simulator's device frame so the phone shows only the screen.
+        if let pid = current?.owningApplication?.processID ?? windows.first(where: { $0.id == selected })?.pid,
+           UserDefaults.standard.object(forKey: Pref.simHideFrame) as? Bool ?? true,
+           SimInput.trusted,
+           SimInput.setDeviceBezels(visible: false, pid: pid) {
+            try? await Task.sleep(for: .milliseconds(600))
+        }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let w = content.windows.first(where: { $0.windowID == selected }) else {

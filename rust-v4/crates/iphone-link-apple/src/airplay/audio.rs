@@ -1849,6 +1849,8 @@ const ASC_AAC_ELD_48K: [u8; 4] = [0xF8, 0xE6, 0x50, 0x00];
 const COREDEVICE_AUDIO_RATE: u32 = 48_000;
 
 static COREDEVICE_AUDIO_TO_PC: AtomicBool = AtomicBool::new(true);
+static AUDIO_PEAK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static AUDIO_PEAK_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether USB / Wi-Fi mirroring asks the iPhone for its sound (Audio output
 /// set to this PC). When off, the sound stays on the iPhone.
@@ -1984,6 +1986,18 @@ pub fn spawn_coredevice_audio_player(stop: Arc<AtomicBool>) -> std::sync::mpsc::
                                         "audio",
                                         &format!("first audio decoded ({} samples); playing on the PC", pcm.len()),
                                     );
+                                }
+                                // Level meter for the log: the loudest sample each second.
+                                let peak = pcm.iter().map(|s| s.unsigned_abs() as u32).max().unwrap_or(0);
+                                AUDIO_PEAK.fetch_max(peak, Ordering::Relaxed);
+                                let now_ms = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_millis() as u64)
+                                    .unwrap_or(0);
+                                if now_ms.saturating_sub(AUDIO_PEAK_AT.load(Ordering::Relaxed)) >= 1000 {
+                                    AUDIO_PEAK_AT.store(now_ms, Ordering::Relaxed);
+                                    let pk = AUDIO_PEAK.swap(0, Ordering::Relaxed);
+                                    crate::diag_log::record("audio", &format!("level: peak {pk} of 32767"));
                                 }
                                 let p = player.get_or_insert_with(|| WaveOutPlayer::open(COREDEVICE_AUDIO_RATE));
                                 let (played, dropped, buf_ms, t_ms) = p.push_samples(pcm);

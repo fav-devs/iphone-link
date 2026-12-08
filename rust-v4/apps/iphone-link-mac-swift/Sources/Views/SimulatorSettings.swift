@@ -3,6 +3,7 @@ import SwiftUI
 /// Share the Mac's Simulator with the Link Motion app on the iPhone.
 struct SimulatorSettings: View {
     @AppStorage(Pref.simLink) private var enabled = false
+    @AppStorage(Pref.simHideFrame) private var hideFrame = true
     @ObservedObject private var server = SimServer.shared
 
     var body: some View {
@@ -35,6 +36,7 @@ struct SimulatorSettings: View {
 
             if enabled {
                 Section("Simulator window") {
+                    Toggle("Hide the device frame (just the screen)", isOn: $hideFrame)
                     if server.windows.isEmpty {
                         Text("Open a Simulator.")
                             .foregroundStyle(.secondary)

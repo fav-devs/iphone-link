@@ -21,6 +21,8 @@ final class SimClient: ObservableObject {
     /// Video size in pixels, from the Mac's hello.
     @Published private(set) var videoSize = CGSize(width: 1179, height: 2556)
     @Published private(set) var fps = 0
+    /// The stream fills the whole screen, with no controls (the Simulator tab).
+    @Published var fullscreen = false
 
     /// Shows the newest JPEG from the Mac.
     let imageView = UIImageView()
@@ -159,6 +161,7 @@ final class SimClient: ObservableObject {
         fpsTimer = nil
         fps = 0
         imageView.image = nil
+        fullscreen = false
         UIApplication.shared.isIdleTimerDisabled = false
         state = message ?? (hosts.isEmpty ? "Looking for iPhone Link on this network..." : "Pick your Mac")
     }

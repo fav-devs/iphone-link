@@ -24,6 +24,30 @@ enum SimInput {
         return rect
     }
 
+    /// Shows or hides the Simulator's device frame (Window → Show Device
+    /// Bezels), so the window is just the screen. Returns true when it had to
+    /// change it (the window then resizes).
+    @discardableResult
+    static func setDeviceBezels(visible: Bool, pid: pid_t) -> Bool {
+        func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? (v as AnyObject?) : nil
+        }
+        func children(_ e: AXUIElement) -> [AXUIElement] { (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
+        func title(_ e: AXUIElement) -> String { (attr(e, kAXTitleAttribute) as? String) ?? "" }
+        let app = AXUIElementCreateApplication(pid)
+        guard let bar = attr(app, kAXMenuBarAttribute) else { return false }
+        let barElement = bar as! AXUIElement
+        guard let windowMenu = children(barElement).first(where: { title($0) == "Window" }),
+              let menu = children(windowMenu).first,
+              let item = children(menu).first(where: { title($0) == "Show Device Bezels" })
+        else { return false }
+        let mark = (attr(item, "AXMenuItemMarkChar") as? String) ?? ""
+        let isOn = !mark.isEmpty
+        guard isOn != visible else { return false }
+        return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+    }
+
     static func activate(pid: pid_t) {
         NSRunningApplication(processIdentifier: pid)?.activate()
     }

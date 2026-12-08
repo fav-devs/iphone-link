@@ -4,6 +4,7 @@ struct ContentView: View {
     // An explicit selection: without one, the Simulator tab swapping its picker
     // for the stream threw the person back to the Motion tab.
     @State private var tab = 0
+    @EnvironmentObject private var client: SimClient
 
     var body: some View {
         TabView(selection: $tab) {
@@ -14,6 +15,7 @@ struct ContentView: View {
                 .tabItem { Label("Simulator", systemImage: "iphone") }
                 .tag(1)
         }
+        .toolbar(client.fullscreen ? .hidden : .visible, for: .tabBar)
     }
 }
 

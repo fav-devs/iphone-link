@@ -8,6 +8,8 @@ struct SimulatorView: View {
     @State private var typing = false
     @State private var typed = ""
     @FocusState private var keyboardFocused: Bool
+    @State private var hud = false
+    @State private var hudTask: Task<Void, Never>?
 
     var body: some View {
         Group {
@@ -57,19 +59,27 @@ struct SimulatorView: View {
     // MARK: Stream
 
     private var stream: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button {
-                    client.disconnect()
-                } label: {
-                    Image(systemName: "xmark.circle.fill").font(.title2)
+        let full = client.fullscreen
+        return VStack(spacing: 0) {
+            if !full {
+                HStack(spacing: 12) {
+                    Button {
+                        client.disconnect()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title2)
+                    }
+                    Text(client.state).font(.footnote).lineLimit(1)
+                    Spacer()
+                    Text("\(client.fps) fps").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Button {
+                        client.fullscreen = true
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.title3)
+                    }
                 }
-                Text(client.state).font(.footnote).lineLimit(1)
-                Spacer()
-                Text("\(client.fps) fps").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 6)
 
             GeometryReader { geo in
                 let fit = fitted(client.videoSize, in: geo.size)
@@ -78,11 +88,13 @@ struct SimulatorView: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .gesture(touchGesture(fit))
+                    if full { fullscreenControls }
                 }
             }
             .background(Color.black)
+            .ignoresSafeArea(edges: full ? .all : [])
 
-            if typing {
+            if typing && !full {
                 TextField("Type into the Simulator", text: $typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -99,10 +111,74 @@ struct SimulatorView: View {
                     .padding(.vertical, 6)
             }
 
-            toolbar
+            if !full { toolbar }
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .statusBarHidden(full)
+        .persistentSystemOverlays(full ? .hidden : .automatic)
+        .animation(.easeInOut(duration: 0.2), value: full)
+    }
+
+    /// Full screen: nothing but the Simulator's screen. A small handle in the
+    /// corner opens the buttons, and closes again after a few seconds.
+    private var fullscreenControls: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            Button {
+                withAnimation { hud.toggle() }
+                scheduleHudHide()
+            } label: {
+                Image(systemName: hud ? "xmark" : "ellipsis")
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .opacity(hud ? 1 : 0.35)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            if hud {
+                VStack(spacing: 14) {
+                    hudButton("house") { client.button("home") }
+                    hudButton("square.stack") { client.button("appSwitcher") }
+                    hudButton("lock") { client.button("lock") }
+                    hudButton("rotate.left") { client.button("rotateLeft") }
+                    hudButton("camera") { client.button("screenshot") }
+                    hudButton("keyboard") {
+                        typing.toggle()
+                        keyboardFocused = typing
+                    }
+                    hudButton("arrow.down.right.and.arrow.up.left") {
+                        hud = false
+                        client.fullscreen = false
+                    }
+                }
+                .padding(10)
+                .background(.ultraThinMaterial, in: Capsule())
+                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding(.top, 54)
+        .padding(.trailing, 10)
+    }
+
+    private func hudButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            scheduleHudHide()
+        } label: {
+            Image(systemName: icon).font(.system(size: 16)).frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+    }
+
+    private func scheduleHudHide() {
+        hudTask?.cancel()
+        hudTask = Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation { hud = false } }
+        }
     }
 
     private var toolbar: some View {

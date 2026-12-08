@@ -21,6 +21,8 @@ enum Pref {
     static let menuBarExtra = "menuBarExtra"
     /// Share the Mac's Simulator with the Link Motion app on the iPhone.
     static let simLink = "simLink"
+    /// Hide the Simulator's device frame while streaming it (default on).
+    static let simHideFrame = "simHideFrame"
     /// How far the picture tilts, in degrees.
     static let tiltAngle = "tiltAngle"
 
