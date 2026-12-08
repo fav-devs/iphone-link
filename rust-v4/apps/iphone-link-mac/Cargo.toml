@@ -16,6 +16,7 @@ serde_json = { workspace = true }
 # crate builds to a small stub elsewhere and its pure-logic tests run on any host.
 [target.'cfg(target_os = "macos")'.dependencies]
 iphone-link-apple = { path = "../../crates/iphone-link-apple" }
+iphone-link-video = { path = "../../crates/iphone-link-video" }
 idevice = { workspace = true }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
 objc2-core-foundation = "0.3"

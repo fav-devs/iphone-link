@@ -9,13 +9,19 @@
 
 mod annexb;
 mod geometry;
+mod keys;
 mod plan;
+mod scroll;
 mod settings;
 
 #[cfg(target_os = "macos")]
 mod app;
 #[cfg(target_os = "macos")]
+mod input;
+#[cfg(target_os = "macos")]
 mod session;
+#[cfg(target_os = "macos")]
+mod video;
 #[cfg(target_os = "macos")]
 mod vt_decoder;
 

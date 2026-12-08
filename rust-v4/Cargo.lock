@@ -2490,6 +2490,7 @@ version = "5.0.2"
 dependencies = [
  "idevice",
  "iphone-link-apple",
+ "iphone-link-video",
  "objc2-core-foundation",
  "objc2-core-media",
  "objc2-core-video",

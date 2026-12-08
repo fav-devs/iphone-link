@@ -27,7 +27,6 @@ use objc2_video_toolbox::{
 };
 
 use crate::annexb::{prepare_hevc_au, ParamSets};
-use crate::geometry::{copy_bgra_to_rgba, Crop};
 
 #[derive(Debug)]
 pub enum DecodeError {
@@ -90,8 +89,9 @@ impl DecodedFrame {
         )
     }
 
-    /// Copies `crop` of the frame into `dst` as tightly packed RGBA.
-    pub fn copy_rgba(&self, crop: Crop, dst: &mut [u8]) -> bool {
+    /// Runs `f(bgra, bytes_per_row, width, height)` on the locked pixels.
+    /// Returns `false` if the buffer is not BGRA or cannot be locked.
+    pub fn with_bgra(&self, f: impl FnOnce(&[u8], usize, usize, usize) -> bool) -> bool {
         if CVPixelBufferGetPixelFormatType(&self.buffer) != kCVPixelFormatType_32BGRA {
             return false;
         }
@@ -104,11 +104,12 @@ impl DecodedFrame {
             let base = CVPixelBufferGetBaseAddress(&self.buffer) as *const u8;
             let stride = CVPixelBufferGetBytesPerRow(&self.buffer);
             let height = CVPixelBufferGetHeight(&self.buffer);
+            let width = CVPixelBufferGetWidth(&self.buffer);
             let ok = if base.is_null() {
                 false
             } else {
                 let src = std::slice::from_raw_parts(base, stride * height);
-                copy_bgra_to_rgba(src, stride, crop, dst)
+                f(src, stride, width, height)
             };
             CVPixelBufferUnlockBaseAddress(&self.buffer, CVPixelBufferLockFlags::ReadOnly);
             ok

@@ -35,40 +35,6 @@ fn to_hid(v: f32) -> u16 {
     (v.clamp(0.0, 1.0) * 65535.0).round() as u16
 }
 
-/// Maps a window point to iOS HID digitizer coordinates. Returns `None` when
-/// the point is outside the image (the letterbox bars), so a press there does
-/// not touch the phone.
-pub fn view_to_hid(
-    px: f32,
-    py: f32,
-    view_w: f32,
-    view_h: f32,
-    frame_w: f32,
-    frame_h: f32,
-) -> Option<(u16, u16)> {
-    let r = fit_rect(view_w, view_h, frame_w, frame_h)?;
-    let nx = (px - r.x) / r.w;
-    let ny = (py - r.y) / r.h;
-    if !(0.0..=1.0).contains(&nx) || !(0.0..=1.0).contains(&ny) {
-        return None;
-    }
-    Some((to_hid(nx), to_hid(ny)))
-}
-
-/// Like [`view_to_hid`], but clamps points outside the image to its edge. Used
-/// while a drag that started on the image is in progress.
-pub fn view_to_hid_clamped(
-    px: f32,
-    py: f32,
-    view_w: f32,
-    view_h: f32,
-    frame_w: f32,
-    frame_h: f32,
-) -> Option<(u16, u16)> {
-    let r = fit_rect(view_w, view_h, frame_w, frame_h)?;
-    Some((to_hid((px - r.x) / r.w), to_hid((py - r.y) / r.h)))
-}
-
 /// The visible part of a decoded buffer, in buffer pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Crop {
@@ -141,6 +107,131 @@ pub fn copy_bgra_to_rgba(src: &[u8], stride: usize, crop: Crop, dst: &mut [u8]) 
     true
 }
 
+/// Normalized point (0..=1) on the picture as shown, to the iPhone's portrait
+/// HID digitizer, when the picture is shown turned `rotation_deg` clockwise
+/// (0, 90, 180 or 270). Same convention as the Windows app's
+/// `stage_norm_to_ios_hid`.
+pub fn shown_norm_to_hid(nx: f32, ny: f32, rotation_deg: u32) -> (u16, u16) {
+    let cx = nx.clamp(0.0, 1.0);
+    let cy = ny.clamp(0.0, 1.0);
+    let (ux, uy) = match rotation_deg % 360 {
+        270 => (1.0 - cy, cx),
+        90 => (cy, 1.0 - cx),
+        180 => (1.0 - cx, 1.0 - cy),
+        _ => (cx, cy),
+    };
+    (to_hid(ux), to_hid(uy))
+}
+
+/// Window point to normalized picture coordinates (`None` on the bars).
+pub fn view_to_norm(
+    px: f32,
+    py: f32,
+    view_w: f32,
+    view_h: f32,
+    frame_w: f32,
+    frame_h: f32,
+) -> Option<(f32, f32)> {
+    let r = fit_rect(view_w, view_h, frame_w, frame_h)?;
+    let nx = (px - r.x) / r.w;
+    let ny = (py - r.y) / r.h;
+    if !(0.0..=1.0).contains(&nx) || !(0.0..=1.0).contains(&ny) {
+        return None;
+    }
+    Some((nx, ny))
+}
+
+/// Like [`view_to_norm`] but clamped to the picture's edges.
+pub fn view_to_norm_clamped(
+    px: f32,
+    py: f32,
+    view_w: f32,
+    view_h: f32,
+    frame_w: f32,
+    frame_h: f32,
+) -> Option<(f32, f32)> {
+    let r = fit_rect(view_w, view_h, frame_w, frame_h)?;
+    Some((
+        ((px - r.x) / r.w).clamp(0.0, 1.0),
+        ((py - r.y) / r.h).clamp(0.0, 1.0),
+    ))
+}
+
+/// Size of a `w` x `h` picture after turning it `rotation_deg` clockwise.
+pub fn rotated_size(w: usize, h: usize, rotation_deg: u32) -> (usize, usize) {
+    if rotation_deg % 180 == 90 {
+        (h, w)
+    } else {
+        (w, h)
+    }
+}
+
+/// Like [`copy_bgra_to_rgba`], but turns the picture `rotation_deg`
+/// clockwise. `dst` is tightly packed at the rotated size.
+pub fn copy_bgra_to_rgba_rotated(
+    src: &[u8],
+    stride: usize,
+    crop: Crop,
+    rotation_deg: u32,
+    dst: &mut [u8],
+) -> bool {
+    let rot = rotation_deg % 360;
+    if rot == 0 {
+        return copy_bgra_to_rgba(src, stride, crop, dst);
+    }
+    if dst.len() < crop.w * crop.h * 4 || crop.w == 0 || crop.h == 0 {
+        return false;
+    }
+    let last_row_end = (crop.y + crop.h - 1) * stride + (crop.x + crop.w) * 4;
+    if stride < (crop.x + crop.w) * 4 || src.len() < last_row_end {
+        return false;
+    }
+    let (out_w, _) = rotated_size(crop.w, crop.h, rot);
+    for sy in 0..crop.h {
+        let row = (crop.y + sy) * stride + crop.x * 4;
+        for sx in 0..crop.w {
+            // Destination of source pixel (sx, sy) after a clockwise turn.
+            let (dx, dy) = match rot {
+                90 => (crop.h - 1 - sy, sx),
+                180 => (crop.w - 1 - sx, crop.h - 1 - sy),
+                _ => (sy, crop.w - 1 - sx), // 270
+            };
+            let s = row + sx * 4;
+            let d = (dy * out_w + dx) * 4;
+            dst[d] = src[s + 2];
+            dst[d + 1] = src[s + 1];
+            dst[d + 2] = src[s];
+            dst[d + 3] = 0xFF;
+        }
+    }
+    true
+}
+
+/// Samples a BGRA buffer down to a `grid_w` x `grid_h` RGB grid (nearest
+/// pixel), for the auto-rotate heuristics. Calls `put(x, y, r, g, b)`.
+pub fn sample_bgra_grid(
+    src: &[u8],
+    stride: usize,
+    w: usize,
+    h: usize,
+    grid_w: usize,
+    grid_h: usize,
+    mut put: impl FnMut(usize, usize, u8, u8, u8),
+) -> bool {
+    if w == 0 || h == 0 || stride < w * 4 || src.len() < (h - 1) * stride + w * 4 {
+        return false;
+    }
+    for gy in 0..grid_h {
+        let sy = ((gy * h) / grid_h).min(h - 1);
+        for gx in 0..grid_w {
+            let sx = ((gx * w) / grid_w).min(w - 1);
+            let i = sy * stride + sx * 4;
+            put(gx, gy, src[i + 2], src[i + 1], src[i]);
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,22 +257,17 @@ mod tests {
     #[test]
     fn corners_and_center_map_to_hid_extremes() {
         // Image occupies x 375..625 in a 1000x500 window.
-        assert_eq!(view_to_hid(375.0, 0.0, 1000.0, 500.0, 100.0, 200.0), Some((0, 0)));
-        assert_eq!(view_to_hid(625.0, 500.0, 1000.0, 500.0, 100.0, 200.0), Some((65535, 65535)));
-        assert_eq!(view_to_hid(500.0, 250.0, 1000.0, 500.0, 100.0, 200.0), Some((32768, 32768)));
+        let hid = |x, y| view_to_norm(x, y, 1000.0, 500.0, 100.0, 200.0).map(|(nx, ny)| shown_norm_to_hid(nx, ny, 0));
+        assert_eq!(hid(375.0, 0.0), Some((0, 0)));
+        assert_eq!(hid(625.0, 500.0), Some((65535, 65535)));
+        assert_eq!(hid(500.0, 250.0), Some((32768, 32768)));
     }
 
     #[test]
     fn clicks_on_the_bars_are_ignored_but_drags_clamp() {
-        assert_eq!(view_to_hid(100.0, 250.0, 1000.0, 500.0, 100.0, 200.0), None);
-        assert_eq!(
-            view_to_hid_clamped(100.0, 250.0, 1000.0, 500.0, 100.0, 200.0),
-            Some((0, 32768))
-        );
-        assert_eq!(
-            view_to_hid_clamped(900.0, -20.0, 1000.0, 500.0, 100.0, 200.0),
-            Some((65535, 0))
-        );
+        assert_eq!(view_to_norm(100.0, 250.0, 1000.0, 500.0, 100.0, 200.0), None);
+        assert_eq!(view_to_norm_clamped(100.0, 250.0, 1000.0, 500.0, 100.0, 200.0), Some((0.0, 0.5)));
+        assert_eq!(view_to_norm_clamped(900.0, -20.0, 1000.0, 500.0, 100.0, 200.0), Some((1.0, 0.0)));
     }
 
     #[test]
@@ -226,5 +312,71 @@ mod tests {
         let mut dst = vec![0u8; 8];
         assert!(!copy_bgra_to_rgba(&src, 8, Crop { x: 0, y: 0, w: 2, h: 2 }, &mut dst));
         assert!(!copy_bgra_to_rgba(&src, 4, Crop { x: 0, y: 0, w: 2, h: 1 }, &mut dst));
+    }
+
+    #[test]
+    fn rotated_norm_maps_like_windows() {
+        // Unrotated: identity.
+        assert_eq!(shown_norm_to_hid(0.0, 0.0, 0), (0, 0));
+        // 270: the shown top-left is the phone's top-right.
+        assert_eq!(shown_norm_to_hid(0.0, 0.0, 270), (65535, 0));
+        // 90: the shown top-left is the phone's bottom-left.
+        assert_eq!(shown_norm_to_hid(0.0, 0.0, 90), (0, 65535));
+        assert_eq!(shown_norm_to_hid(1.0, 1.0, 180), (0, 0));
+    }
+
+    #[test]
+    fn rotated_copy_turns_clockwise() {
+        // 2x1 BGRA source: A (blue=1) then B (blue=2).
+        let src = [1u8, 0, 0, 0, 2, 0, 0, 0];
+        let crop = Crop { x: 0, y: 0, w: 2, h: 1 };
+        let mut dst = [0u8; 8];
+        // 90 CW: 1 wide, 2 tall; A on top.
+        assert!(copy_bgra_to_rgba_rotated(&src, 8, crop, 90, &mut dst));
+        assert_eq!((dst[2], dst[6]), (1, 2));
+        // 270 CW: B on top.
+        assert!(copy_bgra_to_rgba_rotated(&src, 8, crop, 270, &mut dst));
+        assert_eq!((dst[2], dst[6]), (2, 1));
+        // 180: B first.
+        assert!(copy_bgra_to_rgba_rotated(&src, 8, crop, 180, &mut dst));
+        assert_eq!((dst[2], dst[6]), (2, 1));
+        assert_eq!(rotated_size(2, 1, 90), (1, 2));
+    }
+
+    #[test]
+    fn rotation_and_touch_agree() {
+        // A 3x2 picture shown turned 270: a touch on a shown pixel must land on
+        // the source pixel that was drawn there.
+        let (w, h) = (3usize, 2usize);
+        let mut src = vec![0u8; w * h * 4];
+        for y in 0..h {
+            for x in 0..w {
+                src[(y * w + x) * 4] = (y * w + x) as u8 + 1;
+            }
+        }
+        for rot in [90u32, 180, 270] {
+            let (ow, oh) = rotated_size(w, h, rot);
+            let mut dst = vec![0u8; w * h * 4];
+            assert!(copy_bgra_to_rgba_rotated(&src, w * 4, Crop { x: 0, y: 0, w, h }, rot, &mut dst));
+            for dy in 0..oh {
+                for dx in 0..ow {
+                    let v = dst[(dy * ow + dx) * 4 + 2];
+                    let nx = (dx as f32 + 0.5) / ow as f32;
+                    let ny = (dy as f32 + 0.5) / oh as f32;
+                    let (hx, hy) = shown_norm_to_hid(nx, ny, rot);
+                    let sx = ((hx as f32 / 65535.0) * w as f32) as usize;
+                    let sy = ((hy as f32 / 65535.0) * h as f32) as usize;
+                    assert_eq!(v, (sy * w + sx) as u8 + 1, "rot {rot} at ({dx},{dy})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grid_sampling_reads_rgb() {
+        let src = [10u8, 20, 30, 255, 40, 50, 60, 255];
+        let mut got = Vec::new();
+        assert!(sample_bgra_grid(&src, 8, 2, 1, 2, 1, |x, y, r, g, b| got.push((x, y, r, g, b))));
+        assert_eq!(got, vec![(0, 0, 30, 20, 10), (1, 0, 60, 50, 40)]);
     }
 }

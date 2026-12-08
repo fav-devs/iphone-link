@@ -1,31 +1,30 @@
-//! The macOS window: finds the first USB iPhone through usbmuxd, starts the
-//! CoreDevice screen stream, decodes it with VideoToolbox and shows it in a
-//! Slint window. Mouse press/drag/release on the picture becomes touch, and
-//! typed text goes to the phone as a hardware keyboard.
+//! The macOS window. The supervisor (`session.rs`) finds the iPhone and runs
+//! the stream; the video thread (`video.rs`) decodes and turns frames upright;
+//! this file shows them and turns mouse, trackpad and keyboard input into
+//! iPhone touches, swipes, keys and buttons.
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use iphone_link_apple::hid::{self, KeyStep};
-use iphone_link_apple::mirror::{self, BoundedNativeVideoQueue, NativeVideoEvent, NativeVideoSink};
-use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use iphone_link_apple::mirror::{self, BoundedNativeVideoQueue, NativeVideoSink};
+use iphone_link_apple::{diag_log, hid};
+use slint::{ComponentHandle, Image};
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use iphone_link_apple::diag_log;
-
-use crate::geometry::{view_to_hid, view_to_hid_clamped, visible_crop};
+use crate::geometry::{shown_norm_to_hid, view_to_norm, view_to_norm_clamped};
+use crate::keys::{self, KeyAction, Mods};
 use crate::plan::Transport;
+use crate::scroll::ScrollGesture;
 use crate::session::{Controller, DeviceRow, Phase, Snapshot};
 use crate::settings::{self, Settings};
+use crate::video::{self, Frame, Rotation};
 
 thread_local! {
     /// Device rows behind the picker, owned by the UI thread.
     static SNAPSHOT_ROWS: RefCell<Vec<DeviceRow>> = RefCell::new(Vec::new());
 }
-use crate::vt_decoder::{DecodeError, VtHevcDecoder};
 
 slint::slint! {
     #[edition = "1.19"]
@@ -33,8 +32,8 @@ slint::slint! {
 
     export component MainWindow inherits Window {
         title: "iPhone Link";
-        preferred-width: 400px;
-        preferred-height: 880px;
+        preferred-width: 420px;
+        preferred-height: 900px;
         min-width: 320px;
         min-height: 360px;
         background: #000000;
@@ -52,10 +51,13 @@ slint::slint! {
         in-out property <bool> audio-on: true;
         in-out property <bool> muted: false;
         in-out property <float> volume: 100;
+        in-out property <bool> auto-rotate: true;
 
         // kind: 0 = press, 1 = drag, 2 = release. Positions and size in logical px.
         callback pointer(int, length, length, length, length);
-        callback key-text(string, bool) -> bool;
+        callback scrolled(length, length, length, length, length, length);
+        // text, command, option, control, shift
+        callback key(string, bool, bool, bool, bool) -> bool;
         callback set-wifi(bool);
         callback connect-address(string);
         callback pick-device(int);
@@ -64,6 +66,9 @@ slint::slint! {
         callback set-audio-on(bool);
         callback set-muted(bool);
         callback set-volume(float);
+        callback button(string);
+        callback rotate();
+        callback set-auto-rotate(bool);
 
         VerticalLayout {
             Rectangle {
@@ -98,7 +103,7 @@ slint::slint! {
                     }
                     if root.wifi: HorizontalLayout {
                         spacing: 6px;
-                        addr := LineEdit {
+                        LineEdit {
                             horizontal-stretch: 1;
                             placeholder-text: "iPhone IP or Tailscale IP (empty = find it)";
                             text <=> root.address;
@@ -132,6 +137,20 @@ slint::slint! {
                             maximum: 100;
                             value <=> root.volume;
                             changed(v) => { root.set-volume(v); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        Button { text: "Home"; clicked => { root.button("home"); } }
+                        Button { text: "Apps"; clicked => { root.button("recent"); } }
+                        Button { text: "Lock"; clicked => { root.button("lock"); } }
+                        Button { text: "Vol -"; clicked => { root.button("volume-down"); } }
+                        Button { text: "Vol +"; clicked => { root.button("volume-up"); } }
+                        Button { text: "Rotate"; clicked => { root.rotate(); } }
+                        CheckBox {
+                            text: "Auto";
+                            checked <=> root.auto-rotate;
+                            toggled => { root.set-auto-rotate(self.checked); }
                         }
                     }
                     if root.address-note != "": Text {
@@ -174,8 +193,11 @@ slint::slint! {
                 }
 
                 keys := FocusScope {
+                    init => { self.focus(); }
                     key-pressed(event) => {
-                        if (root.key-text(event.text, event.modifiers.control || event.modifiers.meta)) {
+                        // On macOS Slint reports Command as `control` and Control as `meta`.
+                        if (root.key(event.text, event.modifiers.control, event.modifiers.alt,
+                                     event.modifiers.meta, event.modifiers.shift)) {
                             return accept;
                         }
                         return reject;
@@ -197,6 +219,11 @@ slint::slint! {
                                 root.pointer(1, self.mouse-x, self.mouse-y, self.width, self.height);
                             }
                         }
+                        scroll-event(event) => {
+                            root.scrolled(self.mouse-x, self.mouse-y, event.delta-x, event.delta-y,
+                                          self.width, self.height);
+                            return accept;
+                        }
                     }
                 }
             }
@@ -207,133 +234,59 @@ slint::slint! {
 /// Hands decoded frames to the UI thread, keeping only the newest one if the
 /// UI falls behind.
 struct FrameMailbox {
-    latest: Mutex<Option<SharedPixelBuffer<Rgba8Pixel>>>,
+    latest: Mutex<Option<Frame>>,
     scheduled: AtomicBool,
 }
 
+/// What the UI shows, for mapping input back to the phone.
+#[derive(Default)]
+struct Shown {
+    rotation: Cell<u32>,
+    landscape: Cell<Option<bool>>,
+}
+
+thread_local! {
+    static SHOWN: Shown = Shown::default();
+}
+
 impl FrameMailbox {
-    fn post(self: &Arc<Self>, buf: SharedPixelBuffer<Rgba8Pixel>, ui: &slint::Weak<MainWindow>) {
-        *self.latest.lock().unwrap_or_else(|e| e.into_inner()) = Some(buf);
+    fn post(self: &Arc<Self>, frame: Frame, ui: &slint::Weak<MainWindow>) {
+        *self.latest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
         if self.scheduled.swap(true, Ordering::AcqRel) {
             return;
         }
         let me = self.clone();
         let _ = ui.upgrade_in_event_loop(move |ui| {
             me.scheduled.store(false, Ordering::Release);
-            if let Some(buf) = me.latest.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                ui.set_frame(Image::from_rgba8(buf));
+            if let Some(f) = me.latest.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                let landscape = f.pixels.width() > f.pixels.height();
+                SHOWN.with(|s| {
+                    s.rotation.set(f.rotation);
+                    let before = s.landscape.replace(Some(landscape));
+                    if before.is_some() && before != Some(landscape) {
+                        turn_window(&ui, landscape);
+                    }
+                });
+                ui.set_frame(Image::from_rgba8(f.pixels));
                 ui.set_has_frame(true);
             }
         });
     }
 }
 
-fn set_status(ui: &slint::Weak<MainWindow>, status: &str, detail: &str) {
-    let (status, detail) = (status.to_string(), detail.to_string());
-    let _ = ui.upgrade_in_event_loop(move |ui| {
-        ui.set_status(status.into());
-        ui.set_detail(detail.into());
-    });
-}
-
-fn clear_frame(ui: &slint::Weak<MainWindow>) {
-    let _ = ui.upgrade_in_event_loop(|ui| {
-        ui.set_has_frame(false);
-        ui.set_frame(Image::default());
-    });
-}
-
-/// Decodes `NativeVideoEvent`s from the mirror runtime and posts RGBA frames.
-fn run_video_thread(queue: BoundedNativeVideoQueue, ui: slint::Weak<MainWindow>) {
-    let mailbox = Arc::new(FrameMailbox {
-        latest: Mutex::new(None),
-        scheduled: AtomicBool::new(false),
-    });
-    let mut decoder = VtHevcDecoder::new();
-    let mut coded = (0usize, 0usize);
-    let mut last_keyframe_request: Option<Instant> = None;
-    let mut last_error_log: Option<Instant> = None;
-    loop {
-        let Some(event) = queue.recv_timeout(Duration::from_millis(500)) else {
-            continue;
-        };
-        match event {
-            NativeVideoEvent::HevcConfig { width, height, .. } => {
-                coded = (width as usize, height as usize);
-            }
-            NativeVideoEvent::HevcFrame { annex_b, trim, .. } => match decoder.decode(&annex_b) {
-                Ok(Some(frame)) => {
-                    let (bw, bh) = frame.size();
-                    let crop = visible_crop(bw, bh, coded.0, coded.1, trim);
-                    let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(crop.w as u32, crop.h as u32);
-                    if frame.copy_rgba(crop, buf.make_mut_bytes()) {
-                        mailbox.post(buf, &ui);
-                    }
-                }
-                Ok(None) => {}
-                Err(err) => {
-                    let now = Instant::now();
-                    if last_keyframe_request.map_or(true, |t| now - t > Duration::from_secs(1)) {
-                        last_keyframe_request = Some(now);
-                        mirror::request_live_pli();
-                    }
-                    if !matches!(err, DecodeError::NeedKeyframe)
-                        && last_error_log.map_or(true, |t| now - t > Duration::from_secs(5))
-                    {
-                        last_error_log = Some(now);
-                        eprintln!("iphone-link-mac: video decode: {err}");
-                        set_status(&ui, "The video could not be decoded", &err.to_string());
-                    }
-                }
-            },
-            NativeVideoEvent::Stopped => {
-                decoder.reset();
-                clear_frame(&ui);
-            }
-            // H.264 events come from AirPlay, which this front end does not start.
-            NativeVideoEvent::H264Avcc { .. } | NativeVideoEvent::H264Frame { .. } => {}
-        }
+/// Swaps the window between portrait and landscape shape when the picture
+/// turns: the video area's width and height trade places, the toolbar keeps
+/// its height.
+fn turn_window(ui: &MainWindow, landscape: bool) {
+    const TOOLBAR: f32 = 140.0;
+    let win = ui.window();
+    let size = win.size().to_logical(win.scale_factor());
+    let video_w = size.width;
+    let video_h = (size.height - TOOLBAR).max(1.0);
+    if (video_w > video_h) == landscape {
+        return;
     }
-}
-
-/// HID usage for keys that have no text of their own (Slint's key codes).
-fn special_key_usage(text: &str) -> Option<u8> {
-    match text {
-        "\u{8}" => Some(0x2A),      // Backspace
-        "\u{7f}" => Some(0x4C),     // Delete forward
-        "\u{1b}" => Some(0x29),     // Escape
-        "\u{F702}" => Some(0x50),   // Left arrow
-        "\u{F703}" => Some(0x4F),   // Right arrow
-        "\u{F700}" => Some(0x52),   // Up arrow
-        "\u{F701}" => Some(0x51),   // Down arrow
-        _ => None,
-    }
-}
-
-fn send_key_text(text: &str, command_held: bool) -> bool {
-    if command_held || text.is_empty() {
-        return false;
-    }
-    if let Some(usage) = special_key_usage(text) {
-        let steps = [
-            KeyStep {
-                keys: vec![usage],
-                duration_ms: 20,
-            },
-            KeyStep {
-                keys: vec![],
-                duration_ms: 15,
-            },
-        ];
-        hid::dispatch_physical_key_steps(&steps);
-        return true;
-    }
-    let (steps, typed) = hid::generate_key_steps_for_text(text);
-    if typed == 0 {
-        return false;
-    }
-    hid::dispatch_physical_key_steps(&steps);
-    true
+    win.set_size(slint::LogicalSize::new(video_h.max(320.0), video_w.max(200.0) + TOOLBAR));
 }
 
 /// Shows a supervisor snapshot in the window.
@@ -364,11 +317,26 @@ fn show_snapshot(ui: &MainWindow, snap: &Snapshot, rows: &RefCell<Vec<DeviceRow>
         .iter()
         .position(|d| !snap.active_udid.is_empty() && d.udid.eq_ignore_ascii_case(&snap.active_udid))
         .map(|i| i as i32)
-        .unwrap_or(if names.is_empty() { -1 } else { ui.get_device_index().clamp(0, names.len() as i32 - 1) });
-    ui.set_device_names(std::rc::Rc::new(slint::VecModel::from(names)).into());
+        .unwrap_or(if names.is_empty() {
+            -1
+        } else {
+            ui.get_device_index().clamp(0, names.len() as i32 - 1)
+        });
+    ui.set_device_names(Rc::new(slint::VecModel::from(names)).into());
     ui.set_device_index(idx);
     ui.set_address_note(snap.wifi_note.clone().into());
     *rows.borrow_mut() = snap.devices.clone();
+}
+
+fn now_ms() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+fn send_finger(down: bool, nx: f32, ny: f32) {
+    let rot = SHOWN.with(|s| s.rotation.get());
+    let (x, y) = shown_norm_to_hid(nx, ny, rot);
+    hid::dispatch_physical_touch(down, x, y);
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
@@ -402,18 +370,40 @@ pub fn run() -> Result<(), slint::PlatformError> {
     iphone_link_apple::physical_stream::set_auto_wifi_setup_over_usb(true);
 
     let ui = MainWindow::new()?;
+    let rotation = Rotation::new(settings.borrow().auto_rotate);
 
     let queue = BoundedNativeVideoQueue::default();
     let sink: Arc<dyn NativeVideoSink> = Arc::new(queue.clone());
     mirror::register_native_video_sink(Some(sink));
 
     {
-        let weak = ui.as_weak();
-        std::thread::Builder::new()
-            .name("iphone-link-mac-video".into())
-            .spawn(move || run_video_thread(queue, weak))
-            .expect("spawn video thread");
+        let mailbox = Arc::new(FrameMailbox {
+            latest: Mutex::new(None),
+            scheduled: AtomicBool::new(false),
+        });
+        let w_frame = ui.as_weak();
+        let w_err = ui.as_weak();
+        let w_stop = ui.as_weak();
+        video::spawn(
+            queue,
+            rotation.clone(),
+            move |f| mailbox.post(f, &w_frame),
+            move |err| {
+                let err = err.to_string();
+                let _ = w_err.upgrade_in_event_loop(move |ui| {
+                    ui.set_status("The video could not be decoded".into());
+                    ui.set_detail(err.into());
+                });
+            },
+            move || {
+                let _ = w_stop.upgrade_in_event_loop(|ui| {
+                    ui.set_has_frame(false);
+                    ui.set_frame(Image::default());
+                });
+            },
+        );
     }
+
     let controller = {
         let st = settings.borrow();
         Controller::new(Transport::parse(&st.transport), &st.selected_udid, &st.wifi_address)
@@ -422,6 +412,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let st = settings.borrow();
         ui.set_wifi(Transport::parse(&st.transport) == Transport::Wifi);
         ui.set_address(st.wifi_address.clone().into());
+        ui.set_audio_on(st.audio_enabled);
+        ui.set_muted(st.audio_muted);
+        ui.set_volume(f32::from(st.volume));
+        ui.set_auto_rotate(st.auto_rotate);
     }
     {
         let weak = ui.as_weak();
@@ -432,6 +426,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
             });
         });
     }
+
+    // Connection controls.
     {
         let c = controller.clone();
         let settings = settings.clone();
@@ -452,10 +448,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             match c.connect_address(addr.as_str()) {
                 Ok(()) => {
-                    let mut st = settings.borrow_mut();
-                    st.wifi_address = addr.trim().to_string();
-                    st.transport = "wifi".into();
-                    drop(st);
+                    {
+                        let mut st = settings.borrow_mut();
+                        st.wifi_address = addr.trim().to_string();
+                        st.transport = "wifi".into();
+                    }
                     save();
                     ui.set_wifi(true);
                     ui.set_address_note(if addr.trim().is_empty() {
@@ -497,12 +494,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let c = controller.clone();
         ui.on_pair_wifi(move || c.pair_wifi_now());
     }
-    {
-        let st = settings.borrow();
-        ui.set_audio_on(st.audio_enabled);
-        ui.set_muted(st.audio_muted);
-        ui.set_volume(f32::from(st.volume));
-    }
+
+    // Sound.
     {
         let c = controller.clone();
         let settings = settings.clone();
@@ -536,41 +529,133 @@ pub fn run() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // A press that lands on the picture starts a touch; drags clamp to the
-    // picture's edges; release lifts the finger. `touch` holds the last HID
-    // point while a finger is down.
-    let touch: std::rc::Rc<std::cell::Cell<Option<(u16, u16)>>> = Default::default();
+    // Buttons and rotation.
+    {
+        let rot = rotation.clone();
+        ui.on_button(move |name| crate::input::press(name.as_str(), &rot));
+    }
+    {
+        let rot = rotation.clone();
+        ui.on_rotate(move || {
+            rot.toggle_by_hand();
+            mirror::request_live_pli();
+        });
+    }
+    {
+        let rot = rotation.clone();
+        let settings = settings.clone();
+        let save = save_settings.clone();
+        ui.on_set_auto_rotate(move |on| {
+            settings.borrow_mut().auto_rotate = on;
+            save();
+            rot.set_auto(on);
+            mirror::request_live_pli();
+        });
+    }
+
+    // Touch: a press on the picture starts a touch; drags clamp to the
+    // picture's edges; release lifts the finger.
+    let touch: Rc<Cell<Option<(f32, f32)>>> = Default::default();
+    let scroll: Rc<RefCell<ScrollGesture>> = Default::default();
     {
         let weak = ui.as_weak();
+        let touch = touch.clone();
+        let scroll = scroll.clone();
         ui.on_pointer(move |kind, x, y, w, h| {
             let Some(ui) = weak.upgrade() else { return };
             let size = ui.get_frame().size();
             let (fw, fh) = (size.width as f32, size.height as f32);
             match (kind, touch.get()) {
                 (0, _) if ui.get_has_frame() => {
-                    if let Some(p) = view_to_hid(x, y, w, h, fw, fh) {
+                    if let Some(f) = scroll.borrow_mut().cancel() {
+                        send_finger(false, f.nx, f.ny);
+                    }
+                    if let Some(p) = view_to_norm(x, y, w, h, fw, fh) {
                         touch.set(Some(p));
-                        hid::dispatch_physical_touch(true, p.0, p.1);
+                        send_finger(true, p.0, p.1);
                     }
                 }
                 (1, Some(_)) => {
-                    if let Some(p) = view_to_hid_clamped(x, y, w, h, fw, fh) {
+                    if let Some(p) = view_to_norm_clamped(x, y, w, h, fw, fh) {
                         touch.set(Some(p));
-                        hid::dispatch_physical_touch(true, p.0, p.1);
+                        send_finger(true, p.0, p.1);
                     }
                 }
                 (2, Some(last)) => {
                     touch.set(None);
-                    let p = view_to_hid_clamped(x, y, w, h, fw, fh).unwrap_or(last);
-                    hid::dispatch_physical_touch(false, p.0, p.1);
+                    let p = view_to_norm_clamped(x, y, w, h, fw, fh).unwrap_or(last);
+                    send_finger(false, p.0, p.1);
                 }
                 _ => {}
             }
         });
     }
-    ui.on_key_text(|text, command_held| send_key_text(text.as_str(), command_held));
+
+    // Scroll wheel and trackpad: a finger that follows the scroll.
+    {
+        let weak = ui.as_weak();
+        let touch = touch.clone();
+        let scroll = scroll.clone();
+        let settings = settings.clone();
+        ui.on_scrolled(move |x, y, dx, dy, w, h| {
+            let Some(ui) = weak.upgrade() else { return };
+            if !ui.get_has_frame() || touch.get().is_some() {
+                return;
+            }
+            let size = ui.get_frame().size();
+            let (fw, fh) = (size.width as f32, size.height as f32);
+            let Some(r) = crate::geometry::fit_rect(w, h, fw, fh) else { return };
+            let at = view_to_norm_clamped(x, y, w, h, fw, fh).unwrap_or((0.5, 0.5));
+            let speed = settings.borrow().scroll_speed;
+            for f in scroll.borrow_mut().on_scroll(at, dx, dy, r.w, r.h, speed, now_ms()) {
+                send_finger(f.down, f.nx, f.ny);
+            }
+        });
+    }
+    let scroll_timer = slint::Timer::default();
+    {
+        let scroll = scroll.clone();
+        scroll_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+            if let Some(f) = scroll.borrow_mut().on_tick(now_ms()) {
+                send_finger(false, f.nx, f.ny);
+            }
+        });
+    }
+
+    // Keyboard: modifiers go straight through; Cmd+Q / Cmd+W stay with the Mac.
+    {
+        let weak = ui.as_weak();
+        ui.on_key(move |text, command, option, control, shift| {
+            let mods = Mods {
+                command,
+                option,
+                control,
+                shift,
+            };
+            match keys::map_key(text.as_str(), mods) {
+                KeyAction::Send(steps) => {
+                    crate::input::send_key_steps(&steps);
+                    true
+                }
+                KeyAction::Ignore => true,
+                KeyAction::MacQuit => {
+                    let _ = slint::quit_event_loop();
+                    true
+                }
+                KeyAction::MacCloseWindow => {
+                    if let Some(ui) = weak.upgrade() {
+                        let _ = ui.hide();
+                    }
+                    let _ = slint::quit_event_loop();
+                    true
+                }
+                KeyAction::Pass => false,
+            }
+        });
+    }
 
     let result = ui.run();
+    drop(scroll_timer);
     mirror::register_native_video_sink(None);
     let _ = mirror::global_stop_screen();
     result
