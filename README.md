@@ -134,9 +134,13 @@ open "../../target/native/iPhone Link.app"
 
 GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
 
+## Download
+
+Builds for Windows, macOS and the Link Motion iPhone app are on the [releases page](https://github.com/fav-devs/iphone-link/releases/latest). The Mac app is not notarized (right-click, then Open, the first time) and the iPhone app is an unsigned IPA you sideload with your own Apple ID.
+
 ## Status
 
-This fork has no release builds yet. The Windows interface changes are new and the Mac app is young: both are still being tested on real devices. Over Wi-Fi, opening apps through the agent can hang on some phones; a restart of the iPhone cleared it for us.
+The Mac app and the Link Motion app have been tested on a Mac and an iPhone 14. The Windows app builds in CI, but this release has not been run on a real PC yet. Over Wi-Fi, opening apps through the agent can hang on some phones; a restart of the iPhone cleared it for us.
 
 ## Credits
 
