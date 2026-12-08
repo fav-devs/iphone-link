@@ -30,6 +30,27 @@ and after that the phone's screen.
 - To see what the device code is doing, run from a terminal. Errors are
   printed to stderr.
 
+## App bundle
+
+```sh
+cd rust-v4
+apps/iphone-link-mac/bundle.sh              # this Mac's architecture
+apps/iphone-link-mac/bundle.sh --universal  # Apple silicon + Intel
+open "target/bundle/iPhone Link.app"
+```
+
+`bundle.sh` makes `target/bundle/iPhone Link.app`: a release build, an
+`Info.plist` with `NSLocalNetworkUsageDescription` and `NSBonjourServices`
+(`_remotepairing._tcp`, `_remotepairing-manual-pairing._tcp`,
+`_apple-mobdev2._tcp`, `_remoted._tcp`), the icon made from
+`apps/iphone-link-desktop/ui/assets/logo.png` with `sips` and `iconutil`, and
+an ad-hoc signature (`codesign -s -`). Run as an app, the Local Network
+permission belongs to iPhone Link instead of Terminal. To read its log, start
+the binary inside it from Terminal:
+`"target/bundle/iPhone Link.app/Contents/MacOS/iphone-link-mac"`.
+
+The logo is 128x128, so the large icon sizes are scaled up and look soft.
+
 ## Wi-Fi
 
 Mirroring over Wi-Fi uses the same RemotePairing code as the Windows app.
@@ -159,16 +180,16 @@ WebDriverAgent running (USB) it lists the accessibility tree as on Windows.
 - 3D tilt (it needs the Windows DirectComposition video layer). The Link
   Motion sensors work.
 - Pinch (there is no second finger in the HID touch path).
-- An app bundle, an icon and code signing. It runs as a plain binary.
 
 ## Status of testing
 
 This crate was written on Linux. It was checked with
-`cargo check --target aarch64-apple-darwin`, and the pure-Rust parts (Annex-B
-parsing, aspect fit, touch mapping through each rotation, crop, rotated BGRA to
-RGBA, key mapping, scroll gestures, the connection plan and settings) have
-unit tests. These
-run on any host with `cargo test -p iphone-link-mac`.
+`cargo check --target aarch64-apple-darwin` and `x86_64-apple-darwin`, and the
+pure-Rust parts (Annex-B parsing, aspect fit, touch mapping through each
+rotation, crop, rotated BGRA to RGBA, key mapping, scroll gestures, the
+connection plan, settings, the window model, HTTP parsing and PNG decoding)
+have unit tests. These run on any host with `cargo test -p iphone-link-mac`.
+`bundle.sh` was only run with stand-ins for the macOS tools.
 
 None of it has run on a real Mac with a real iPhone yet. The parts most likely
 to need fixes on the first run are:
@@ -181,4 +202,7 @@ to need fixes on the first run are:
 - the direction of auto-rotate (it turns landscape pictures 270 degrees, as
   the Windows app does) and of trackpad scrolling,
 - Cmd+H and Cmd+Q, which the default macOS app menu may take before the
-  window sees them.
+  window sees them,
+- the shared window on the Mac: its size and layout in a framed window, the
+  video hole lining up with the picture, and drawing speed (Slint's software
+  renderer scales every frame on the CPU).
