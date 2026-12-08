@@ -1,8 +1,10 @@
-//! iPhone Link for macOS, stage one: mirror a USB-connected iPhone's screen in
-//! a window and drive it with the mouse (click/drag = touch) and keyboard.
+//! iPhone Link for macOS: mirror an iPhone over USB or Wi-Fi in the Windows
+//! app's window, play its sound, and drive it with the mouse, trackpad and
+//! keyboard.
 //!
-//! The pure helpers (`annexb`, `geometry`) build on every platform so their
-//! tests run anywhere; the app itself only exists on macOS.
+//! The pure helpers (`annexb`, `geometry`, `keys`, `plan`, `scroll`,
+//! `settings`, `ui_model`) build on every platform so their tests run
+//! anywhere; the app itself only exists on macOS.
 
 // Off macOS only the tests use these helpers.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -13,6 +15,7 @@ mod keys;
 mod plan;
 mod scroll;
 mod settings;
+mod ui_model;
 
 #[cfg(target_os = "macos")]
 mod app;

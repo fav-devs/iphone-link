@@ -20,6 +20,9 @@ pub struct Settings {
     pub audio_muted: bool,
     /// 0..=100.
     pub volume: u8,
+    /// Sound buffer: "low", "normal" or "high".
+    pub audio_buffer: String,
+    pub lip_sync: bool,
     /// Turn the picture upright when the phone shows a landscape app.
     pub auto_rotate: bool,
     pub dark_mode: bool,
@@ -43,6 +46,8 @@ impl Default for Settings {
             audio_enabled: true,
             audio_muted: false,
             volume: 100,
+            audio_buffer: "normal".into(),
+            lip_sync: true,
             auto_rotate: true,
             dark_mode: true,
             scroll_speed: 100,
@@ -78,6 +83,9 @@ impl Settings {
         self.scroll_speed = self.scroll_speed.clamp(30, 200);
         if self.transport != "wifi" {
             self.transport = "usb".into();
+        }
+        if !matches!(self.audio_buffer.as_str(), "low" | "normal" | "high") {
+            self.audio_buffer = "normal".into();
         }
         if !matches!(self.tilt_mode.as_str(), "off" | "tilt" | "motion") {
             self.tilt_mode = "off".into();

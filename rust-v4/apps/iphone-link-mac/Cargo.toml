@@ -2,11 +2,14 @@
 name = "iphone-link-mac"
 version = "5.0.2"
 edition = "2021"
-description = "macOS front end for iPhone Link: USB screen mirroring with mouse-as-touch (stage one)."
+description = "macOS front end for iPhone Link: mirror and control an iPhone over USB or Wi-Fi."
 
 [[bin]]
 name = "iphone-link-mac"
 path = "src/main.rs"
+
+[build-dependencies]
+slint-build = "1.19"
 
 [dependencies]
 serde = { workspace = true }

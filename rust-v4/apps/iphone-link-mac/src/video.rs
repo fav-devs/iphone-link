@@ -75,6 +75,17 @@ impl Rotation {
         next
     }
 
+    /// The Windows "cycle rotation" action: a quarter turn clockwise.
+    pub fn cycle_by_hand(&self) -> u32 {
+        let next = (self.current() + 90) % 360;
+        self.current.store(next, Ordering::Relaxed);
+        if let Ok(mut t) = self.tracker.lock() {
+            t.notify_manual_override(self.now_ms(), next != 0);
+        }
+        diag_log::record("rotate", &format!("manual {next}"));
+        next
+    }
+
     /// Home or App Switcher pressed: back to portrait now.
     pub fn notify_home(&self) {
         if let Ok(mut t) = self.tracker.lock() {

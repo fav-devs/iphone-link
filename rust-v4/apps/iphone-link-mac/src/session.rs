@@ -15,18 +15,7 @@ use iphone_link_apple::{diag_log, mirror, physical_stream, wifi};
 
 use crate::plan::{self, Plan, Transport, WifiDevice};
 
-/// One row of the device picker.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct DeviceRow {
-    pub udid: String,
-    pub name: String,
-    pub model: String,
-    pub ios: String,
-    pub usb: bool,
-    pub wifi_paired: bool,
-    pub wifi_online: bool,
-    pub ip: Option<String>,
-}
+pub use crate::ui_model::DeviceRow;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Phase {
@@ -41,17 +30,6 @@ pub enum Phase {
     Streaming,
     /// The last attempt failed; retrying soon.
     Error,
-}
-
-impl Phase {
-    /// The Windows UI's `phase` names.
-    pub fn ui_phase(self) -> &'static str {
-        match self {
-            Phase::Connecting => "starting",
-            Phase::Streaming => "running",
-            _ => "idle",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -86,6 +64,8 @@ struct Shared {
     desired: Mutex<Desired>,
     snapshot: Mutex<Snapshot>,
     kick: AtomicBool,
+    /// Scan for devices now instead of on the next interval.
+    rescan: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -107,6 +87,7 @@ impl Controller {
                 }),
                 snapshot: Mutex::new(Snapshot::default()),
                 kick: AtomicBool::new(false),
+                rescan: AtomicBool::new(false),
             }),
         }
     }
@@ -185,6 +166,12 @@ impl Controller {
         self.change(|d| d.running = true);
     }
 
+    /// Looks for USB and Wi-Fi iPhones now.
+    pub fn rescan(&self) {
+        self.shared.rescan.store(true, Ordering::Release);
+        self.shared.kick.store(true, Ordering::Release);
+    }
+
     /// Creates the Wi-Fi pair record now (the phone must be on the cable).
     pub fn pair_wifi_now(&self) {
         self.change(|d| {
@@ -238,6 +225,8 @@ struct Supervisor {
     last_usb_scan: Option<Instant>,
     last_wifi_probe: Option<Instant>,
     last: Snapshot,
+    /// The desired-state generation the last tick saw.
+    seen_generation: u64,
     title: String,
     detail: String,
     wifi_note: String,
@@ -256,6 +245,7 @@ impl Supervisor {
             wifi: Vec::new(),
             last_usb_scan: None,
             last_wifi_probe: None,
+            seen_generation: 0,
             last: Snapshot::default(),
             title: String::new(),
             detail: String::new(),
@@ -465,6 +455,10 @@ impl Supervisor {
 
     fn tick(&mut self) {
         let (transport, selected, manual, running, generation, pair_now) = self.desired();
+        if self.shared.rescan.swap(false, Ordering::AcqRel) {
+            self.last_usb_scan = None;
+            self.last_wifi_probe = None;
+        }
         self.scan_usb();
         self.scan_wifi(transport);
 
@@ -479,6 +473,13 @@ impl Supervisor {
                 self.state = if running { State::Waiting } else { State::Stopped };
                 self.failures = 0;
             }
+        }
+        // A UI change (Start, Try again, another device) also ends a wait
+        // after an error.
+        let changed = generation != self.seen_generation;
+        self.seen_generation = generation;
+        if changed && matches!(self.state, State::CoolingDown { .. }) {
+            self.state = State::Waiting;
         }
         if !running {
             if !matches!(self.state, State::Stopped) {

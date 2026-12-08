@@ -916,10 +916,12 @@ export component MainWindow inherits Window {
     preferred-height: 832px;
     min-width: 346px;
     min-height: 440px;
-    no-frame: true;
-    // The window background MUST stay transparent: DirectComposition draws the
-    // video on layer 0 and DWM acrylic shows through the translucent shell tokens.
-    background: transparent;
+    // On Windows the window is frameless and its background MUST stay transparent:
+    // DirectComposition draws the video on layer 0 and DWM acrylic shows through the
+    // translucent shell tokens. The macOS app (host-video) has a normal framed,
+    // opaque window and draws the video itself.
+    no-frame: !root.host-video;
+    background: !root.host-video ? transparent : (Theme.dark ? #141414 : #F5F5F6);
     default-font-family: Theme.font;
 
     init => { Theme.dark = root.dark-mode; }
@@ -1267,6 +1269,31 @@ export component MainWindow inherits Window {
     in-out property <bool> auto-dim: false;
     callback set-auto-dim(bool);
     callback recenter-tilt();
+
+    // macOS host (apps/iphone-link-mac). Off on Windows, where none of this exists.
+    // The video is a Slint Image in the hole (video-hole-*) under the UI instead of
+    // a DirectComposition layer, and the hole takes touch, scroll and keyboard input
+    // here instead of through Win32. Positions are in the hole, in logical px.
+    in property <bool> host-video: false;
+    in property <image> host-video-frame;
+    // kind: 0 press, 1 drag, 2 release; x, y, hole width, hole height.
+    callback host-video-pointer(int, length, length, length, length);
+    // x, y, delta-x, delta-y, hole width, hole height.
+    callback host-video-scroll(length, length, length, length, length, length);
+    // text, command, option, control, shift (macOS names). Returns true when used.
+    callback host-video-key(string, bool, bool, bool, bool) -> bool;
+    property <bool> host-video-shown: root.host-video && root.video-layer-active
+        && root.first-frame-ready && !root.anti-blank-visible
+        && root.video-hole-w > 24px && root.video-hole-h > 24px;
+
+    if root.host-video-shown : Image {
+        x: root.video-hole-x;
+        y: root.video-hole-y;
+        width: root.video-hole-w;
+        height: root.video-hole-h;
+        source: root.host-video-frame;
+        image-fit: contain;
+    }
 
     FocusScope {
         width: 100%;
@@ -5350,6 +5377,45 @@ export component MainWindow inherits Window {
             border-radius: parent.border-radius - parent.bezel + 1px;
             border-width: 1.5px;
             border-color: #000000;
+        }
+    }
+
+    // macOS host: input on the video hole (see host-video above).
+    if root.host-video-shown : host-video-keys := FocusScope {
+        x: root.video-hole-x;
+        y: root.video-hole-y;
+        width: root.video-hole-w;
+        height: root.video-hole-h;
+        init => { self.focus(); }
+        key-pressed(event) => {
+            // On macOS Slint reports Command as `control` and Control as `meta`.
+            if (root.phase == "running" && root.host-video-key(event.text, event.modifiers.control,
+                    event.modifiers.alt, event.modifiers.meta, event.modifiers.shift)) {
+                return accept;
+            }
+            return reject;
+        }
+        TouchArea {
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left) {
+                    if (event.kind == PointerEventKind.down) {
+                        host-video-keys.focus();
+                        root.host-video-pointer(0, self.mouse-x, self.mouse-y, self.width, self.height);
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        root.host-video-pointer(2, self.mouse-x, self.mouse-y, self.width, self.height);
+                    }
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.host-video-pointer(1, self.mouse-x, self.mouse-y, self.width, self.height);
+                }
+            }
+            scroll-event(event) => {
+                root.host-video-scroll(self.mouse-x, self.mouse-y, event.delta-x, event.delta-y,
+                                       self.width, self.height);
+                return accept;
+            }
         }
     }
 

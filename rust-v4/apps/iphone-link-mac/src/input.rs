@@ -21,11 +21,17 @@ pub fn send_key_steps(steps: &[Step]) -> bool {
 }
 
 /// Presses a hardware button or runs a system gesture by name: "home",
-/// "recent" (App Switcher), "lock", "volume-up", "volume-down", "mute",
-/// "notifications", "control_center". Runs on its own thread because some
+/// "recent" (App Switcher), "lock", "wake", "volume-up", "volume-down",
+/// "mute", "notifications", "control_center", "back" (edge swipe) and
+/// "right". Runs on its own thread because some
 /// of these hold the button for a while.
 pub fn press(name: &str, rotation: &Arc<Rotation>) {
-    let name = name.trim().to_ascii_lowercase();
+    let name = match name.trim().to_ascii_lowercase().as_str() {
+        // The shared UI's names for the volume keys.
+        "volume_up" => "volume-up".to_string(),
+        "volume_down" => "volume-down".to_string(),
+        other => other.to_string(),
+    };
     if matches!(name.as_str(), "home" | "recent" | "app-switcher") {
         rotation.notify_home();
     }
@@ -45,8 +51,8 @@ pub fn press(name: &str, rotation: &Arc<Rotation>) {
                 let r = hid::lock_iphone_screen_with_hold(true);
                 Ok(r.ok)
             }
-            "notifications" | "control_center" => hid::dispatch_physical_swipe_direction(&name),
-            "volume-up" | "volume-down" | "mute" => hid::dispatch_physical_button_name(&name, "press"),
+            "notifications" | "control_center" | "back" | "right" => hid::dispatch_physical_swipe_direction(&name),
+            "volume-up" | "volume-down" | "mute" | "wake" => hid::dispatch_physical_button_name(&name, "press"),
             other => Err(format!("unknown button {other}")),
         };
         if matches!(name.as_str(), "home" | "recent" | "app-switcher" | "notifications" | "control_center") {

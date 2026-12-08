@@ -17,9 +17,10 @@ cd rust-v4
 cargo run -p iphone-link-mac --release
 ```
 
-Then plug in the iPhone with a USB cable and unlock it. The window says
-"Plug in and unlock your iPhone" until usbmuxd reports a USB device. Then it
-shows the connection steps, and after that the phone's screen.
+Then plug in the iPhone with a USB cable and unlock it. The launch screen says
+"Plug in a cable" until usbmuxd reports a USB device. Then it connects on its
+own (Start mirroring does the same after Stop), shows the connection steps,
+and after that the phone's screen.
 
 - The Mac must trust the iPhone. If the window says that pairing failed, open
   Finder, select the iPhone in the sidebar, tap **Trust** on the phone, then
@@ -35,11 +36,12 @@ Mirroring over Wi-Fi uses the same RemotePairing code as the Windows app.
 
 1. Mirror once over the cable. The first time a phone is mirrored over USB,
    iPhone Link pairs it for Wi-Fi in the background (the same as on Windows).
-   "Set up Wi-Fi" in the Wi-Fi bar does the same on demand.
-2. Choose **Wi-Fi**. The app finds the phone with mDNS
-   (`_remotepairing._tcp`), with the address macOS's usbmuxd knows, or with
-   the last address it used. To connect through Tailscale or a VPN, type the
-   phone's address (an IP or a host name) and press **Connect**.
+   **Set up Wi-Fi** (Settings > Connect) does the same on demand.
+2. Choose **Wi-Fi** (on the launch screen or in Settings > Connect). The app
+   finds the phone with mDNS (`_remotepairing._tcp`), with the address
+   macOS's usbmuxd knows, or with the last address it used. To connect
+   through Tailscale or a VPN, type the phone's address (an IP or a host
+   name) in Settings > Connect and press **Connect**.
 
 macOS asks once for permission to find devices on the local network. Allow it
 (System Settings > Privacy & Security > Local Network), or discovery finds
@@ -54,9 +56,38 @@ written to `~/.pymobiledevice3`, as on Windows.
 The phone's sound plays on the Mac (iOS 27 sends it with the screen stream as
 AAC-ELD). It is decoded with AudioToolbox's `AudioConverter` and played with an
 `AudioQueue` (`crates/iphone-link-apple/src/airplay/mac_audio.rs`), with the
-same jitter buffer and volume ramp as Windows. "Sound on this Mac" turns it off
-(the phone keeps its sound; this restarts the session), and Mute and the slider
-act at once.
+same jitter buffer and volume ramp as Windows. Settings > Audio chooses this
+Mac or the iPhone (switching restarts the session); mute, volume, buffer and
+lip sync act at once.
+
+## The window
+
+The Mac app uses the Windows app's window as is:
+`apps/iphone-link-desktop/ui/main_window.slint`, compiled by this crate's
+`build.rs`. The Mac turns on its `host-video` property, which changes three
+things and nothing on Windows:
+
+- the window gets a normal macOS title bar and an opaque background (Windows
+  draws a frameless, see-through window over DirectComposition and acrylic),
+- the video is a Slint `Image` in the video hole (`video-hole-*`, worked out
+  in `src/ui_model.rs` from the window size, as `native_ui.rs` does on
+  Windows),
+- touch, scrolling and the keyboard on the video come to this app through
+  `host-video-pointer`, `host-video-scroll` and `host-video-key`.
+
+Wired on the Mac: the launch screen (device cards, Cable / Wi-Fi, Start,
+Try again, Dismiss), the top bar (Stop, mute, rotate, full screen, settings),
+the quick nav (Back, Home, App Switcher, swipe right), and in Settings:
+Controls (mute, volume, rotate, auto-rotate, trackpad speed, hardware keys),
+Display (theme, auto-rotate, window size), Audio (this Mac / iPhone, volume,
+buffer, lip sync), Input (trackpad speed, paste the Mac clipboard as typing),
+iPhone (wake, lock), Connect (Cable / Wi-Fi, typed address, set up Wi-Fi,
+scan, diagnostics, copy log) and About.
+
+Not on the Mac (the controls are there but do nothing, or switch back off):
+immersive mirroring, phone window, zoom to fill, edge crop, fit modes other
+than fit, Bluetooth audio, AirPlay, OCR and link grabbing, stealth, unlock
+PIN, the updater, driver repair, the tray.
 
 ## Mirroring
 
@@ -73,8 +104,9 @@ act at once.
   `HevcAutoRotateTracker` (`crates/iphone-link-video`) decides whether a
   landscape app is showing. The picture is then turned upright and the window
   swaps its width and height. Home and App Switcher go back to portrait at
-  once. **Rotate** turns the picture by hand (auto-rotate then leaves it alone
-  for a while, as on Windows), and **Auto** turns auto-rotate off.
+  once. The rotate button turns the picture by hand (auto-rotate then leaves
+  it alone for a while, as on Windows), and Auto-rotate in Settings turns it
+  off.
 - **Touch.** A left-button press, drag and release on the picture is one
   finger (`hid::dispatch_physical_touch`). Points are mapped back through the
   rotation, so touch lines up with what you see in portrait and landscape. A
@@ -84,17 +116,20 @@ act at once.
   follows the way it follows a finger. The finger lifts after a short pause
   and iOS adds its own momentum. Long scrolls lift at the edge and start
   again.
-- **Buttons.** Home, Apps (App Switcher: Home pressed twice, as on Windows),
-  Lock, Vol - and Vol +.
+- **Buttons.** Back, Home, App Switcher (Home pressed twice, as on Windows)
+  and swipe right in the quick nav; Alerts, Control Center, Lock, Mute and
+  volume in Settings > Controls; wake and lock in Settings > iPhone.
 - **Keyboard.** Keys go to the phone as a hardware keyboard. Command, Option,
   Control and Shift go straight through, so shortcuts such as Cmd+Space, Cmd+C/V/Z and
   Option+arrows work as they do with a keyboard on the iPhone. Cmd+Q and
-  Cmd+W stay with the Mac and quit the app. Click the picture to
-  give it the keyboard back after typing in the address field.
+  Cmd+W stay with the Mac and quit the app. Click the picture to give it the
+  keyboard back after typing in a text field.
 
 ## Not done yet
 
-- AirPlay, OCR, tray, updater, recording and the Developer page.
+- AirPlay, OCR, tray, updater and recording (see "The window" for the
+  controls that do nothing on the Mac).
+- The Developer page.
 - Pinch (there is no second finger in the HID touch path).
 - An app bundle, an icon and code signing. It runs as a plain binary.
 
