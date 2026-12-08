@@ -1,6 +1,6 @@
 [package]
 name = "iphone-link-mac"
-version = "5.0.2"
+version = "5.1.0"
 edition = "2021"
 description = "macOS front end for iPhone Link: mirror and control an iPhone over USB or Wi-Fi."
 

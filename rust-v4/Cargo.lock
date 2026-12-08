@@ -2450,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "iphone-link-apple"
-version = "5.0.2"
+version = "5.1.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -2468,11 +2468,11 @@ dependencies = [
 
 [[package]]
 name = "iphone-link-audio"
-version = "5.0.2"
+version = "5.1.0"
 
 [[package]]
 name = "iphone-link-desktop"
-version = "5.0.2"
+version = "5.1.0"
 dependencies = [
  "iphone-link-apple",
  "iphone-link-audio",
@@ -2486,7 +2486,7 @@ dependencies = [
 
 [[package]]
 name = "iphone-link-mac"
-version = "5.0.2"
+version = "5.1.0"
 dependencies = [
  "idevice",
  "iphone-link-apple",
@@ -2504,7 +2504,7 @@ dependencies = [
 
 [[package]]
 name = "iphone-link-mac-core"
-version = "5.0.2"
+version = "5.1.0"
 dependencies = [
  "idevice",
  "iphone-link-apple",
@@ -2520,7 +2520,7 @@ dependencies = [
 
 [[package]]
 name = "iphone-link-video"
-version = "5.0.2"
+version = "5.1.0"
 
 [[package]]
 name = "itertools"

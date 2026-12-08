@@ -1,6 +1,6 @@
 [package]
 name = "iphone-link-mac-core"
-version = "5.0.2"
+version = "5.1.0"
 edition = "2021"
 description = "The Rust engine behind the native (SwiftUI) iPhone Link for Mac, as a static library with a small C interface."
 
