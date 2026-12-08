@@ -291,7 +291,7 @@ private struct PhoneSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { hasPin = !PasscodeStore.load().isEmpty }
+        .onAppear { hasPin = PasscodeStore.exists() }
     }
 
     private func savePin() {

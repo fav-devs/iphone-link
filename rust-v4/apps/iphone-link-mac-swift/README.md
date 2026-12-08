@@ -78,20 +78,25 @@ the phone):
 
 - **Window styles** (Settings → General, or the View menu): Standard;
   Immersive, without the toolbar; and Phone, a phone with a bezel floating on
-  the desktop (drag the bezel to move it). Zoom to fill and edge cropping
+  the desktop (drag the bezel to move it; clicks on the clear space around
+  it go to whatever is behind). In the two styles without a toolbar, the
+  dock's … menu has Standard Window and Stop Mirroring. Zoom to fill and edge cropping
   (0–20 % per edge) work in all of them, and taps still land where you click.
 - **3D tilt**: follow the mouse, or follow the iPhone through the Link
   Motion app, which opens on its own when mirroring starts and goes to the
   background once it connects. Recenter from the menu or Settings.
 - **Privacy screen** (Settings → iPhone): dim the iPhone's own screen while
   you keep using it here, by hand or whenever mirroring starts.
-- **Wake & Unlock**: the passcode is saved in this Mac's keychain.
+- **Wake & Unlock**: the passcode is saved in this Mac's login keychain and
+  only sent to the iPhone. Because the app is signed ad hoc, macOS may ask
+  once per build whether iPhone Link may use it; choose Always Allow.
 - **Developer Mode**: Settings → iPhone → Unlock Developer Mode (cable).
 - **Siri and Shortcuts** (Settings → Shortcuts): an iPhone Shortcut sends a
   link to `http://<this Mac>:8765/c?u=...` and the Mac copies it. Off until
   you turn it on; other devices on the network only reach this one address.
 - **Keyboard**: ⌘V pastes the Mac clipboard (on by default); "Control works
-  as Command" sends Control-C and friends as Command for Windows habits.
+  as Command" sends Control-C and friends as Command for Windows habits
+  (Control-Q and Control-W never quit or close the app).
 - **Menu bar item** with the common actions; while it is on, closing the
   window keeps the app running.
 - **Try Audio Switch** (Settings → Sound) asks the iPhone whether it can
@@ -140,9 +145,18 @@ The command list is in `engine.rs` (`Engine::command`).
 
 ## Status
 
-This app was written without a Mac. The Rust engine was built for
-`aarch64-apple-darwin` and its tests pass (`cargo test -p iphone-link-mac-core`),
-but the Swift code has not been compiled or run yet. Expect a few compile
-fixes on the first Xcode build, and check on a real iPhone: the picture's
-orientation and crop, touch and scroll directions, keyboard focus, window
-sizing, and sound.
+This app was written without a Mac. The Rust engine is built for
+`aarch64-apple-darwin` and its tests pass (`cargo test -p iphone-link-mac-core`).
+The Swift code has been checked for syntax and reviewed by hand against the
+macOS 26 SDK, but it has not been compiled or run yet. Expect a few compile
+fixes on the first Xcode build, then check on a real iPhone:
+
+- the picture's orientation and crop, touch and scroll directions, keyboard
+  focus and window sizing;
+- 3D tilt: which way it turns, and that clicks still land under the pointer
+  while tilted;
+- Phone style: the clear window, the shadow and dragging by the bezel;
+- Dim iPhone Screen, Wake & Unlock and the on-screen keyboard;
+- Copy Text and Grab Link, and a link sent from the Shortcut reaching the
+  Mac's clipboard;
+- sound.

@@ -73,11 +73,17 @@ enum TextReader {
 /// malloc'ed JSON array out. Runs on the engine's threads.
 let engineOCRProvider: IplOcrCallback = { rgba, width, height in
     guard let rgba, width > 0, height > 0 else { return nil }
+    // A CGImage's first row is its top, as in the engine's buffer.
     let data = Data(bytes: rgba, count: width * height * 4)
-    let image = CIImage(
-        bitmapData: data, bytesPerRow: width * 4,
-        size: CGSize(width: width, height: height), format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB()
-    )
+    guard let provider = CGDataProvider(data: data as CFData),
+          let cg = CGImage(
+              width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+              space: CGColorSpaceCreateDeviceRGB(),
+              bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+              provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+          )
+    else { return nil }
+    let image = CIImage(cgImage: cg)
     let items: [[String: Any]] = TextReader.lines(in: image).map {
         ["text": $0.text, "x1": $0.box.minX, "y1": $0.box.minY, "x2": $0.box.maxX, "y2": $0.box.maxY]
     }

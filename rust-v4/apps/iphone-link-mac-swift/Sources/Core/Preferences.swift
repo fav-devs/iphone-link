@@ -81,6 +81,15 @@ enum PasscodeStore {
          kSecAttrAccount as String: account]
     }
 
+    /// Whether a passcode is saved, without reading it (no keychain prompt).
+    static func exists() -> Bool {
+        var q = query
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess
+    }
+
     static func load() -> String {
         var q = query
         q[kSecReturnData as String] = true
@@ -95,9 +104,10 @@ enum PasscodeStore {
     /// Saves 4 to 8 digits; an empty string deletes it. Returns whether it worked.
     @discardableResult
     static func save(_ pin: String) -> Bool {
+        // Check first, so a bad entry keeps the saved passcode.
+        guard pin.isEmpty || ((4...8).contains(pin.count) && pin.allSatisfy(\.isASCIIDigit)) else { return false }
         SecItemDelete(query as CFDictionary)
         guard !pin.isEmpty else { return true }
-        guard (4...8).contains(pin.count), pin.allSatisfy(\.isASCIIDigit) else { return false }
         var q = query
         q[kSecValueData as String] = Data(pin.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked

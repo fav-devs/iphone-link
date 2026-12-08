@@ -49,7 +49,7 @@ final class VideoSurfaceView: NSView {
     private var tilt = CGPoint.zero
     private var tiltTarget = CGPoint.zero
     private var motionBase: (roll: Float, pitch: Float)?
-    private var displayLink: CADisplayLink?
+    private var tiltLink: CADisplayLink?
     private var mouseIsDown = false
     private var tracking: NSTrackingArea?
 
@@ -216,7 +216,7 @@ final class VideoSurfaceView: NSView {
         let visible = config.crop.visible(in: shown)
 
         // Room for the phone's shadow and bezel in phone style.
-        let margin: CGFloat = config.phone ? 18 : 0
+        let margin: CGFloat = config.phone ? 28 : 0
         let bezel: CGFloat = config.phone ? max(6, (min(bounds.width, bounds.height) - 2 * margin) * 0.035) : 0
         let availW = max(bounds.width - 2 * (margin + bezel), 1)
         let availH = max(bounds.height - 2 * (margin + bezel), 1)
@@ -291,13 +291,13 @@ final class VideoSurfaceView: NSView {
 
     private func updateDisplayLink() {
         let wanted = window != nil && (config.tiltMode != "off" || tilt != .zero)
-        if wanted, displayLink == nil {
+        if wanted, tiltLink == nil {
             let link = displayLink(target: self, selector: #selector(step(_:)))
             link.add(to: .main, forMode: .common)
-            displayLink = link
-        } else if !wanted, let link = displayLink {
+            tiltLink = link
+        } else if !wanted, let link = tiltLink {
             link.invalidate()
-            displayLink = nil
+            tiltLink = nil
         }
     }
 
@@ -342,7 +342,6 @@ final class VideoSurfaceView: NSView {
         guard let root = layer else { return }
         guard tilt != .zero else {
             phone.transform = CATransform3DIdentity
-            root.sublayerTransform = CATransform3DIdentity
             return
         }
         let down = yDown(inside: root)
@@ -355,10 +354,12 @@ final class VideoSurfaceView: NSView {
         // the +y edge closer: the bottom where y grows down, the top otherwise.
         t = CATransform3DConcat(t, CATransform3DMakeRotation(yaw, 0, 1, 0))
         t = CATransform3DConcat(t, CATransform3DMakeRotation(down ? pitch : -pitch, 1, 0, 0))
-        phone.transform = t
+        // The perspective goes in the phone's own transform, which applies
+        // about its centre. (The view's backing layer has its anchor at a
+        // corner, so a sublayerTransform there would pull towards it.)
         var perspective = CATransform3DIdentity
         perspective.m34 = -1 / (1.8 * max(phoneSize.width, phoneSize.height, 1))
-        root.sublayerTransform = perspective
+        phone.transform = CATransform3DConcat(t, perspective)
     }
 
     // MARK: Mouse and trackpad
@@ -377,7 +378,9 @@ final class VideoSurfaceView: NSView {
         // Relative to the centre, in the root layer's directions.
         let rx = Double(p.x - bounds.width / 2)
         let ry = Double(down ? p.y - bounds.height / 2 : bounds.height / 2 - p.y)
-        let m = CATransform3DConcat(phone.transform, root.sublayerTransform)
+        // The phone sits at the view's centre; its transform (tilt and
+        // perspective) applies about that centre.
+        let m = phone.transform
         // A point (x, y, 0) of the phone lands at (X/W, Y/W): a homography.
         let h = [
             [Double(m.m11), Double(m.m12), Double(m.m14)],
@@ -428,7 +431,8 @@ final class VideoSurfaceView: NSView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         let hit = pictureNorm(event, clamped: false)
-        // In phone style the bezel and the space around the phone move the window.
+        // In phone style the bezel moves the window. (Clicks on the clear
+        // space around it go to whatever is behind the window.)
         if config.phone, hit?.1 != true {
             window?.performDrag(with: event)
             return
@@ -529,10 +533,17 @@ final class VideoSurfaceView: NSView {
             return true
         }
         let result = chars.withCString { ipl_key($0, bits) }
+        // Quit and Close only for a real Command key, not Control working as
+        // Command.
+        let realCommand = event.modifierFlags.contains(.command)
         switch result {
         case 1: return true
-        case 2: NSApp.terminate(nil); return true
-        case 3: window?.performClose(nil); return true
+        case 2:
+            if realCommand { NSApp.terminate(nil) }
+            return true
+        case 3:
+            if realCommand { window?.performClose(nil) }
+            return true
         default: return false
         }
     }
