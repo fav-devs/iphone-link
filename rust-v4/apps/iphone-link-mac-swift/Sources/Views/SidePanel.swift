@@ -12,6 +12,7 @@ struct SidePanel: View {
         ("connection", "Connection", "cable.connector"),
         ("sound", "Sound", "speaker.wave.2"),
         ("shortcuts", "Shortcuts", "keyboard"),
+        ("simulator", "Simulator", "macbook.and.iphone"),
         ("developer", "Developer", "hammer"),
         ("about", "About", "info.circle"),
     ]
@@ -55,6 +56,7 @@ struct SidePanel: View {
                 case "connection": ConnectionSettings()
                 case "sound": SoundSettings()
                 case "shortcuts": ShortcutsSettings()
+                case "simulator": SimulatorSettings()
                 case "developer": DeveloperSettings()
                 case "about": AboutSettings()
                 default: ControlsPanel()

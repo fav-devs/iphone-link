@@ -7,7 +7,7 @@
 - iOS 17 to 26: AirPlay mirroring (H.264) with sound; view only, no PC control.
 - Built with Rust, Slint and Windows DirectComposition; the Mac app is native SwiftUI on the same Rust engine.
 - AI agents: MCP server on 127.0.0.1:8765/mcp (screenshot, describe_screen, tap, swipe, type_text, press_button, open_app, get_logs and more), with WebDriverAgent for the accessibility tree.
-- Link Motion iPhone app streams motion sensors for a 3D tilt; Sim Link shows the Mac's Simulator on the iPhone.
+- Link Motion iPhone app streams motion sensors for a 3D tilt; the Mac app shares its Simulator with the iPhone (Simulator tab of Link Motion).
 - Fork changes: English-only interface; new home screen, settings panel and mirroring dock; optional immersive mirroring and zoom to fill; new connecting and error screens; new logo.
 - Status: no release builds of this fork yet.
 - License: GPL-3.0.

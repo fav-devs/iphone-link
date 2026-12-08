@@ -1,11 +1,11 @@
 # XcodeGen spec: `brew install xcodegen && xcodegen` creates MotionLink.xcodeproj
-# with two apps: Link Motion (iPhone) and Sim Link (Mac).
+# with the Link Motion iPhone app. The Mac side of the Simulator link lives in
+# iPhone Link for Mac (rust-v4/apps/iphone-link-mac-swift/Sources/SimLink).
 name: MotionLink
 options:
   bundleIdPrefix: com.example.iphonelink
   deploymentTarget:
     iOS: "17.0"
-    macOS: "14.0"
 targets:
   MotionLink:
     type: application
@@ -33,24 +33,3 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
-  SimHost:
-    type: application
-    platform: macOS
-    sources: [SimHost, Shared]
-    info:
-      path: SimHost/Info.plist
-      properties:
-        CFBundleDisplayName: Sim Link
-        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
-        NSLocalNetworkUsageDescription: Sim Link streams the Simulator to your iPhone on the same network.
-        NSBonjourServices: [_iplsim._tcp]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonelink.simhost
-        PRODUCT_NAME: Sim Link
-        SWIFT_VERSION: "5.0"
-        GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_STYLE: Automatic
-        # Not sandboxed: it posts mouse and keyboard events to the Simulator.
-        ENABLE_APP_SANDBOX: NO
-        ENABLE_HARDENED_RUNTIME: NO

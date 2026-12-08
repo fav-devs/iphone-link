@@ -65,6 +65,17 @@ final class SimServer: ObservableObject {
         }
     }
 
+    /// Stops sharing: closes the listener and the phone, ends the capture.
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        listener?.cancel()
+        listener = nil
+        dropClient()
+        windows = []
+        status = "Off"
+    }
+
     private func tick() {
         accessibilityOK = SimInput.trusted
         let n = streamer.framesEncoded
@@ -308,4 +319,9 @@ final class SendState: @unchecked Sendable {
         send(data, droppable: true)
         return true
     }
+}
+
+extension SimServer {
+    /// The one server of the app.
+    static let shared = SimServer()
 }

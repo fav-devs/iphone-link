@@ -46,6 +46,7 @@ final class Core {
         guard !started else { return }
         started = true
         ipl_set_ocr_provider(engineOCRProvider)
+        if UserDefaults.standard.bool(forKey: Pref.simLink) { SimServer.shared.start() }
         ipl_start(nil, coreEventCallback, coreFrameCallback)
         fpsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated {

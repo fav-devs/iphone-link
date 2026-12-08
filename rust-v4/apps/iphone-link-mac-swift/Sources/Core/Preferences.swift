@@ -19,6 +19,8 @@ enum Pref {
     static let pasteMacClipboard = "pasteMacClipboard"
     /// The iPhone Link item in the menu bar.
     static let menuBarExtra = "menuBarExtra"
+    /// Share the Mac's Simulator with the Link Motion app on the iPhone.
+    static let simLink = "simLink"
     /// How far the picture tilts, in degrees.
     static let tiltAngle = "tiltAngle"
 

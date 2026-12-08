@@ -93,8 +93,8 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
 - The mirrored phone tilts in 3D, following the mouse or the real iPhone.
 - **Link Motion** is a small iPhone app (source in [`ios-companion/`](ios-companion/README.md)) that streams the gyroscope, accelerometer, barometer, compass and battery to the PC or Mac. The app opens it on the phone when mirroring starts. Agents read the same data with `get_sensors`.
 
-**Sim Link: the Simulator on your iPhone**
-- A Mac app (`SimHost` in `ios-companion/`) streams a Simulator window to the Simulator tab of Link Motion, and plays your touches and buttons back on it.
+**The Mac's Simulator on your iPhone**
+- Turn on Share the Simulator in the Mac app's Simulator tab, and the Simulator tab of Link Motion on the iPhone shows a Simulator window and plays your touches and buttons back on it. It is part of the Mac app, not a separate one.
 
 **Developer tools**
 - A Developer page with the system log, simulated location, installed apps and processes, and connect-by-IP.
@@ -130,7 +130,7 @@ cd rust-v4/apps/iphone-link-mac-swift
 open "../../target/native/iPhone Link.app"
 ```
 
-**iPhone apps (Link Motion and Sim Link).** See [`ios-companion/README.md`](ios-companion/README.md): `xcodegen`, then run the `MotionLink` target on your iPhone with your own team.
+**iPhone apps (Link Motion and the Simulator link).** See [`ios-companion/README.md`](ios-companion/README.md): `xcodegen`, then run the `MotionLink` target on your iPhone with your own team.
 
 GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
 

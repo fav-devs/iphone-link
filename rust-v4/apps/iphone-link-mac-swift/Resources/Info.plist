@@ -27,13 +27,14 @@
     <key>NSHumanReadableCopyright</key>
     <string>iPhone Link by Favour (github.com/fav-devs)</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>iPhone Link finds your iPhone on the local network to mirror it over Wi-Fi.</string>
+    <string>iPhone Link finds your iPhone on the local network to mirror it over Wi-Fi, and shares the Simulator with your iPhone.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_remotepairing._tcp</string>
         <string>_remotepairing-manual-pairing._tcp</string>
         <string>_apple-mobdev2._tcp</string>
         <string>_remoted._tcp</string>
+        <string>_iplsim._tcp</string>
     </array>
 </dict>
 </plist>

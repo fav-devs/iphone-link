@@ -7,6 +7,9 @@
 #   ./build.sh               # this Mac's architecture, Release
 #   ./build.sh --universal   # Apple silicon + Intel
 #   ./build.sh --open        # open the Xcode project instead of building
+#   DEVELOPMENT_TEAM=ABCDE12345 ./build.sh   # sign with your team, so macOS keeps
+#                            # the Screen Recording and Accessibility permissions
+#                            # (the Simulator link) between builds
 #
 # The app ends up in rust-v4/target/native/iPhone Link.app.
 
@@ -51,12 +54,18 @@ if [[ "$UNIVERSAL" == 1 ]]; then
     ARCHS_ARG=(ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO)
 fi
 
+SIGN_ARGS=()
+if [[ -n "${DEVELOPMENT_TEAM:-}" ]]; then
+    SIGN_ARGS=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM")
+fi
+
 xcodebuild \
     -project iPhoneLink.xcodeproj \
     -scheme iPhoneLink \
     -configuration Release \
     -derivedDataPath "$HERE/build/DerivedData" \
     ${ARCHS_ARG[@]+"${ARCHS_ARG[@]}"} \
+    ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} \
     build
 
 BUILT="$HERE/build/DerivedData/Build/Products/Release/$APP_NAME.app"

@@ -73,18 +73,20 @@ TCP port 47800. One JSON object per line:
 Angles are radians, `kpa` kilopascals, `alt` metres since the app started,
 `hdg` degrees from north. Fields the phone cannot measure are left out.
 
-## Sim Link: use the Mac's Simulator on the iPhone
+## Use the Mac's Simulator on the iPhone
 
-The same project has a second app, **Sim Link**, for the Mac. It streams a
-Simulator window to the **Simulator** tab of Link Motion as H.264 video, and
+This is part of **iPhone Link for Mac** (there is no separate app). It streams
+a Simulator window to the **Simulator** tab of Link Motion as H.264 video, and
 your touches and buttons on the phone are played back on the Simulator.
 
-1. On the Mac (macOS 14 or later), pick the **SimHost** scheme in Xcode and run
-   it (it is not sandboxed, because it sends mouse and keyboard events).
+1. On the Mac, open iPhone Link, then the side panel's **Simulator** tab, and
+   turn on **Share the Simulator with the iPhone**. Build the app with
+   `DEVELOPMENT_TEAM=<your team> ./build.sh` so macOS keeps the permissions
+   between builds (a plain `./build.sh` signs ad hoc and asks again).
 2. Open a Simulator (Xcode → Open Developer Tool → Simulator, or
    `xcrun simctl boot "iPhone 17 Pro" && open -a Simulator`).
-3. Allow Sim Link under System Settings → Privacy & Security → **Screen
-   Recording** (to see the window) and **Accessibility** (to touch it). The app
+3. Allow iPhone Link under System Settings → Privacy & Security → **Screen
+   Recording** (to see the window) and **Accessibility** (to touch it). The tab
    has a button for each.
 4. On the iPhone, open Link Motion → **Simulator**. Your Mac shows up when both
    are on the same Wi-Fi (Bonjour `_iplsim._tcp`). Otherwise type its address

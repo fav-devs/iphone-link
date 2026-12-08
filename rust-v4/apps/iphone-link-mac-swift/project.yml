@@ -20,6 +20,8 @@ targets:
     platform: macOS
     sources:
       - path: Sources
+      # The Simulator link protocol, shared with the Link Motion iPhone app.
+      - path: ../../../ios-companion/Shared
       - path: Resources
         excludes:
           - Info.plist
