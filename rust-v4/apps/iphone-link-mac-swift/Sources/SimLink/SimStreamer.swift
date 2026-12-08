@@ -24,13 +24,20 @@ final class SimStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
     /// Pixel size of the stream, known once capture starts.
     private(set) var pixelSize = CGSize.zero
 
+    /// The Simulator window's title bar and toolbar, in points. It is cut from
+    /// the picture (and from touch mapping), so the phone only sees the device.
+    static let topInset: CGFloat = 52
+
     func start(window: SCWindow) async throws {
         await stop()
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let config = SCStreamConfiguration()
         let scale = CGFloat(filter.pointPixelScale)
-        var w = filter.contentRect.width * scale
-        var h = filter.contentRect.height * scale
+        let inset = filter.contentRect.height > 300 ? Self.topInset : 0
+        let crop = CGRect(x: 0, y: inset, width: filter.contentRect.width, height: filter.contentRect.height - inset)
+        if inset > 0 { config.sourceRect = crop }
+        var w = crop.width * scale
+        var h = crop.height * scale
         // Keep within what a phone decodes comfortably.
         let maxSide: CGFloat = 2400
         if max(w, h) > maxSide {

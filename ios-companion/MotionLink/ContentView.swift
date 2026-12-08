@@ -1,12 +1,18 @@
 import SwiftUI
 
 struct ContentView: View {
+    // An explicit selection: without one, the Simulator tab swapping its picker
+    // for the stream threw the person back to the Motion tab.
+    @State private var tab = 0
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             MotionView()
                 .tabItem { Label("Motion", systemImage: "gyroscope") }
+                .tag(0)
             SimulatorView()
                 .tabItem { Label("Simulator", systemImage: "iphone") }
+                .tag(1)
         }
     }
 }

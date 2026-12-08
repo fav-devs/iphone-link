@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Simulator tab: pick a Mac running Sim Link, then use its Simulator
+/// The Simulator tab: pick a Mac running iPhone Link, then use its Simulator
 /// with touch.
 struct SimulatorView: View {
     @EnvironmentObject private var client: SimClient
@@ -36,7 +36,7 @@ struct SimulatorView: View {
                         }
                     }
                 } footer: {
-                    Text("Run the Sim Link app on your Mac (in ios-companion/SimHost) with a Simulator open. Both need the same Wi-Fi.")
+                    Text("On your Mac, open iPhone Link, then its Simulator tab, and turn on Share the Simulator. Open a Simulator. Both need the same Wi-Fi.")
                 }
                 Section("Or type the Mac's address") {
                     HStack {

@@ -33,6 +33,7 @@ enum SimInput {
     private static var dragging = false
     private static var savedCursor: CGPoint?
     private static var bounds = CGRect.zero
+    private static var downAt: Date?
 
     /// `x` and `y` are 0...1 across the captured window.
     static func touch(phase: String, x: Double, y: Double, windowID: CGWindowID, pid: pid_t) {
@@ -43,8 +44,22 @@ enum SimInput {
             activate(pid: pid)
         }
         guard bounds.width > 0 else { return }
+        // The captured picture starts below the window's title bar.
+        let inset: CGFloat = bounds.height > 300 ? SimStreamer.topInset : 0
         let p = CGPoint(x: bounds.minX + min(max(x, 0), 1) * bounds.width,
-                        y: bounds.minY + min(max(y, 0), 1) * bounds.height)
+                        y: bounds.minY + inset + min(max(y, 0), 1) * (bounds.height - inset))
+        if phase == "down" {
+            // Move first and let the Simulator see the pointer arrive: system
+            // alerts ignore a click that comes with no hover before it.
+            CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+            usleep(25_000)
+            downAt = Date()
+        } else if phase == "up", let t = downAt {
+            // A click needs a moment between press and release.
+            let held = Date().timeIntervalSince(t)
+            if held < 0.06 { usleep(UInt32((0.06 - held) * 1_000_000)) }
+        }
         let type: CGEventType
         switch phase {
         case "down":
