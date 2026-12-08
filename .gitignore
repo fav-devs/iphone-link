@@ -57,3 +57,4 @@ rust-v4/vendor/
 
 !ios-companion/MotionLink/Info.plist
 !ios-companion/SimHost/Info.plist
+!rust-v4/apps/iphone-link-mac-swift/Resources/Info.plist
