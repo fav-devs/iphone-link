@@ -29,7 +29,7 @@ use iphone_link_video::video_hwnd::{FitMode, StageKeyEvent, StagePointerEvent};
 use serde_json::{json, Value};
 
 use crate::events::{self, json_str, StartOutcome};
-use crate::native_input::{stage_norm_to_ios_hid, GlobalShortcutAction, NativeInputRouter};
+use crate::native_input::{GlobalShortcutAction, NativeInputRouter};
 use crate::native_video_pipeline::LiveVideoPipeline;
 use crate::server_v4::{self, AppState, HttpRequest, NativeServer};
 use crate::window_dwm;
@@ -55,6 +55,10 @@ pub struct Engine {
     /// Clockwise turn of the picture, as the iPhone's touch sees it.
     rotation: AtomicU32,
     auto_rotate: AtomicBool,
+    /// The crop setting (top, bottom, left, right), as the Slint app keeps it.
+    crop: Mutex<(u32, u32, u32, u32)>,
+    /// The upright picture's size, for touch under a crop.
+    dims: Mutex<(u32, u32)>,
     /// The last event of each kind, so unchanged ones are not sent again.
     last: Mutex<HashMap<&'static str, String>>,
     shut_down: AtomicBool,
@@ -95,6 +99,8 @@ impl Engine {
             *prof = st.device_profile.clone();
         }
         let auto_rotate = st.auto_rotate;
+        let c = |v: i32| v.clamp(0, 24) as u32;
+        let crop = (c(st.crop_top), c(st.crop_bottom), c(st.crop_left), c(st.crop_right));
         let speed = st.trackpad_speed.clamp(10, 400) as u32;
         let state = Arc::new(Mutex::new(st));
 
@@ -116,11 +122,11 @@ impl Engine {
             .and_then(|gpu| LiveVideoPipeline::new_composition(gpu, 16, 16, 0))
         {
             Ok(p) => {
-                // The app sizes the panel to the picture and crops it
-                // itself, so the swap chain always holds the whole picture.
+                // The app sizes the panel to the picture's shape, so the
+                // swap chain shows it whole; the crop is the pipeline's.
                 p.set_fit_mode(FitMode::AutoFit);
                 p.set_auto_rotate_enabled(auto_rotate);
-                p.set_crop(0, 0, 0, 0);
+                p.set_crop(crop.0, crop.1, crop.2, crop.3);
                 (Some(Pipe(p)), String::new())
             }
             Err(e) => (None, format!("Video could not start: {e}")),
@@ -137,6 +143,8 @@ impl Engine {
             router,
             rotation: AtomicU32::new(0),
             auto_rotate: AtomicBool::new(auto_rotate),
+            crop: Mutex::new(crop),
+            dims: Mutex::new((0, 0)),
             last: Mutex::new(HashMap::new()),
             shut_down: AtomicBool::new(false),
         };
@@ -277,10 +285,21 @@ impl Engine {
         });
     }
 
+    /// A point on the shown picture as the iPhone's touch.
+    fn to_hid(&self, nx: f32, ny: f32) -> (u16, u16) {
+        events::shown_norm_to_hid(
+            f64::from(nx),
+            f64::from(ny),
+            self.rotation.load(Ordering::Acquire),
+            *lock(&self.dims),
+            *lock(&self.crop),
+        )
+    }
+
     /// The mouse on the picture: `kind` 0 down, 1 drag, 2 up; the point is
     /// 0..1 from the shown picture's top-left.
     pub fn pointer(&self, kind: i32, nx: f32, ny: f32) {
-        let (hid_x, hid_y) = stage_norm_to_ios_hid(nx as f64, ny as f64, self.rotation.load(Ordering::Acquire));
+        let (hid_x, hid_y) = self.to_hid(nx, ny);
         let ev = match kind {
             0 => StagePointerEvent::Down { hid_x, hid_y },
             1 => StagePointerEvent::Move { hid_x, hid_y },
@@ -292,7 +311,7 @@ impl Engine {
     /// A wheel or touchpad scroll at a point on the picture. Deltas in wheel
     /// units (120 a notch), positive up and right; Ctrl pinches.
     pub fn wheel(&self, nx: f32, ny: f32, dx: i32, dy: i32, ctrl: bool) {
-        let (hid_x, hid_y) = stage_norm_to_ios_hid(nx as f64, ny as f64, self.rotation.load(Ordering::Acquire));
+        let (hid_x, hid_y) = self.to_hid(nx, ny);
         self.router.handle_pointer_event(StagePointerEvent::Wheel { hid_x, hid_y, delta_y: dy, delta_x: dx, ctrl });
     }
 
@@ -391,10 +410,14 @@ impl Engine {
                     Some(Value::Null) | None => String::new(),
                     Some(v) => v.to_string(),
                 };
+                let req_body = body.clone();
                 let (status, text) = self.api(method, path, &body);
                 let body = serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text));
                 // Settings changed here show at once in the app.
                 if path.starts_with("/api/settings") && method.eq_ignore_ascii_case("POST") {
+                    if let Ok(patch) = serde_json::from_str::<Value>(&req_body) {
+                        self.apply_settings(&patch);
+                    }
                     self.emit_settings();
                 }
                 Ok(json!({"status": status, "body": body}))
@@ -596,6 +619,14 @@ impl Engine {
             self.with_pipe(|p| p.set_auto_rotate_enabled(ar));
             let _ = mirror::global_apply_orientation(None, Some(ar), None, None);
         }
+        if let Some(c) = patch.get("crop").and_then(Value::as_object) {
+            let mut crop = lock(&self.crop);
+            let side = |k: &str, cur: u32| c.get(k).and_then(Value::as_i64).map_or(cur, |v| v.clamp(0, 24) as u32);
+            *crop = (side("top", crop.0), side("bottom", crop.1), side("left", crop.2), side("right", crop.3));
+            let (t, b, l, r) = *crop;
+            drop(crop);
+            self.with_pipe(|p| p.set_crop(t, b, l, r));
+        }
         if let Some(speed) = patch.get("trackpadSpeed").and_then(Value::as_i64) {
             let s = speed.clamp(10, 400) as u32;
             self.router.update_config(|c| c.trackpad_speed_pct = s);
@@ -733,7 +764,9 @@ fn tick_loop() {
 
         if let Some((t, trim)) = &tel {
             let rot = e.rotation.load(Ordering::Acquire);
-            let (w, h) = events::shown_size(t.width, t.height, *trim, rot);
+            let upright = events::shown_size(t.width, t.height, *trim, 0);
+            *lock(&e.dims) = upright;
+            let (w, h) = events::shown_size_cropped(t.width, t.height, *trim, rot, *lock(&e.crop));
             e.emit_changed(
                 "video",
                 json!({

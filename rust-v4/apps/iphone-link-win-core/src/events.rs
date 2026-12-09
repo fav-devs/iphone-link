@@ -37,13 +37,60 @@ impl Phase {
 /// The picture's size as shown: the decoded size less the encoder's padding,
 /// turned for landscape.
 pub fn shown_size(width: u32, height: u32, pad_trim: (u32, u32), rotation: u32) -> (u32, u32) {
+    shown_size_cropped(width, height, pad_trim, rotation, (0, 0, 0, 0))
+}
+
+/// The crop setting (top, bottom, left, right; 0..24 points of a 390-point
+/// wide iPhone, as in the Slint app) in pixels of a picture `width` wide.
+fn crop_px(width: f64, crop: (u32, u32, u32, u32)) -> (f64, f64, f64, f64) {
+    let s = (width / 390.0).max(1.0);
+    let c = |v: u32| f64::from(v.min(24)) * s;
+    (c(crop.0), c(crop.1), c(crop.2), c(crop.3))
+}
+
+/// [`shown_size`] less the crop, which applies to the upright picture.
+pub fn shown_size_cropped(
+    width: u32,
+    height: u32,
+    pad_trim: (u32, u32),
+    rotation: u32,
+    crop: (u32, u32, u32, u32),
+) -> (u32, u32) {
     let w = width.saturating_sub(pad_trim.0).max(1);
     let h = height.saturating_sub(pad_trim.1).max(1);
+    let (t, b, l, r) = crop_px(f64::from(w), crop);
+    let w = (f64::from(w) - l - r).round().max(1.0) as u32;
+    let h = (f64::from(h) - t - b).round().max(1.0) as u32;
     if rotation % 180 == 90 {
         (h, w)
     } else {
         (w, h)
     }
+}
+
+/// A point on the shown (turned, cropped) picture, 0..1 from its top-left,
+/// as the iPhone's touch (0..65535), the Slint app's
+/// `map_client_px_to_ios_hid_from_rect_with_crop`. `dims` is the upright
+/// picture's size.
+pub fn shown_norm_to_hid(nx: f64, ny: f64, rotation: u32, dims: (u32, u32), crop: (u32, u32, u32, u32)) -> (u16, u16) {
+    let (nx, ny) = (nx.clamp(0.0, 1.0), ny.clamp(0.0, 1.0));
+    let (ux, uy) = match rotation % 360 {
+        270 => (1.0 - ny, nx),
+        90 => (ny, 1.0 - nx),
+        180 => (1.0 - nx, 1.0 - ny),
+        _ => (nx, ny),
+    };
+    let (aw, ah) = if dims.0 > 0 && dims.1 > 0 {
+        (f64::from(dims.0), f64::from(dims.1))
+    } else {
+        (1202.0, 2598.0)
+    };
+    let (t, b, l, r) = crop_px(aw, crop);
+    let vis_w = (aw - l - r).max(1.0);
+    let vis_h = (ah - t - b).max(1.0);
+    let x = ((l + ux * vis_w) / aw).clamp(0.0, 1.0);
+    let y = ((t + uy * vis_h) / ah).clamp(0.0, 1.0);
+    ((x * 65535.0).round() as u16, (y * 65535.0).round() as u16)
 }
 
 /// Gives up on a connection that is stuck (the Slint app's watchdog): DDI
@@ -208,5 +255,18 @@ mod tests {
     #[test]
     fn json_strings_escape() {
         assert_eq!(json_str("a\"b"), r#""a\"b""#);
+    }
+
+    #[test]
+    fn crop_shrinks_the_shown_picture_and_moves_touch() {
+        // 1170 wide: 3 px a point; 10 points top and bottom.
+        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 0, (10, 10, 0, 0)), (1170, 2472));
+        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 90, (10, 10, 0, 0)), (2472, 1170));
+        let (x, y) = shown_norm_to_hid(0.0, 0.0, 0, (1170, 2532), (10, 10, 0, 0));
+        assert_eq!(x, 0);
+        assert_eq!(y, (30.0 / 2532.0 * 65535.0_f64).round() as u16);
+        // No crop: the corners map to the corners, turned with the picture.
+        assert_eq!(shown_norm_to_hid(1.0, 1.0, 0, (1170, 2532), (0, 0, 0, 0)), (65535, 65535));
+        assert_eq!(shown_norm_to_hid(0.0, 0.0, 90, (1170, 2532), (0, 0, 0, 0)), (0, 65535));
     }
 }
