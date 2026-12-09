@@ -1,0 +1,18 @@
+[package]
+name = "iphone-link-win-core"
+version = "5.1.0"
+edition = "2021"
+description = "The Windows engine as a DLL for the WinUI 3 app: the Windows app's server, video pipeline and input, without Slint."
+
+[lib]
+# cdylib: iphone_link_win_core.dll for the C# app. rlib: tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1.0"
+png = "0.17"
+
+[target.'cfg(windows)'.dependencies]
+iphone-link-apple = { path = "../../crates/iphone-link-apple" }
+iphone-link-video = { path = "../../crates/iphone-link-video" }
+iphone-link-audio = { path = "../../crates/iphone-link-audio" }

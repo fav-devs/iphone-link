@@ -8,6 +8,7 @@ members = [
     "apps/iphone-link-desktop",
     "apps/iphone-link-mac",
     "apps/iphone-link-mac-core",
+    "apps/iphone-link-win-core",
 ]
 
 [workspace.dependencies]

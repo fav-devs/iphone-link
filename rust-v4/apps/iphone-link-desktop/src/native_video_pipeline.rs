@@ -367,6 +367,20 @@ pub struct LiveVideoPipeline {
     shut_down: bool,
 }
 
+/// The WinUI app shows the swap chain in a SwapChainPanel, which takes each
+/// Present on its own: there is no DirectComposition tree to commit.
+#[cfg(winui_host)]
+fn schedule_coalesced_dcomp_commit(_pending: &Arc<AtomicBool>) {}
+
+#[cfg(winui_host)]
+fn commit_active_dcomp_now() {}
+
+#[cfg(not(winui_host))]
+fn commit_active_dcomp_now() {
+    crate::dcomp_presenter::commit_active_dcomp();
+}
+
+#[cfg(not(winui_host))]
 fn schedule_coalesced_dcomp_commit(pending: &Arc<AtomicBool>) {
     if !pending.swap(true, Ordering::AcqRel) {
         let flag = pending.clone();
@@ -1912,7 +1926,7 @@ impl LiveVideoPipeline {
         if repainted {
             self.present_calls.fetch_add(1, Ordering::Relaxed);
             self.redraw_requested.store(false, Ordering::Release);
-            crate::dcomp_presenter::commit_active_dcomp();
+            commit_active_dcomp_now();
             airplay::inc_trace_dcomp_commits();
         }
         repainted

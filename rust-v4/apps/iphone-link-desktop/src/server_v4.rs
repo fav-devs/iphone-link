@@ -12061,7 +12061,11 @@ pub fn handle_request(req: &HttpRequest, state: &Arc<Mutex<AppState>>, web_dir: 
     }
 
     if path == "/api/debug/ui-action-log" && req.method.eq_ignore_ascii_case("GET") {
+        #[cfg(not(winui_host))]
         return HttpResponse::ok_json(&crate::native_ui::ui_action_log_json());
+        // The WinUI app has no Slint action log.
+        #[cfg(winui_host)]
+        return HttpResponse::ok_json("[]");
     }
 
     if path == "/api/debug/lock-trace" && req.method.eq_ignore_ascii_case("GET") {
@@ -20772,9 +20776,13 @@ mod tests {
         assert!(report.contains("usb_hevc_diagnostics:"));
 
         // Zero-Poll audio poller check: `"device"` (Device only) MUST NOT poll every 1.2s
+        #[cfg(not(winui_host))]
         assert!(!crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "device", false));
+        #[cfg(not(winui_host))]
         assert!(!crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "pc", true));
+        #[cfg(not(winui_host))]
         assert!(crate::native_ui::should_poll_running_status_for_audio(true, false, false, false, "pc", false));
+        #[cfg(not(winui_host))]
         assert!(!crate::native_ui::should_poll_running_status_for_audio(true, true, false, false, "pc", false));
 
         let _ = iphone_link_apple::mirror::global_stop_screen();

@@ -2523,6 +2523,17 @@ name = "iphone-link-video"
 version = "5.1.0"
 
 [[package]]
+name = "iphone-link-win-core"
+version = "5.1.0"
+dependencies = [
+ "iphone-link-apple",
+ "iphone-link-audio",
+ "iphone-link-video",
+ "png 0.17.16",
+ "serde_json",
+]
+
+[[package]]
 name = "itertools"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
