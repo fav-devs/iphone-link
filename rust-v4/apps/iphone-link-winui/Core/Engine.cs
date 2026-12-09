@@ -46,7 +46,7 @@ public sealed unsafe class Engine
         Native.Start(0, &OnEvent);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void OnEvent(nint ctx, byte* json)
     {
         string? text = Marshal.PtrToStringUTF8((nint)json);

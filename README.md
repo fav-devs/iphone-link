@@ -109,6 +109,10 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
 | Windows 11, 64-bit | Supported |
 | Windows 10, 64-bit | Supported; needs the HEVC Video Extension for USB / Wi-Fi mirroring (AirPlay works without it) |
 
+## iPhone Link for Windows (WinUI 3)
+
+A WinUI 3 version of the Windows app on the same engine, for the Windows 11 look: Mica, the system title bar, Fluent controls and Settings cards, with the custom UI's blue accent, Outfit titles, graphite cards, pill Start button, status pill, device cards, connect steps, phone bezel, tilt and dock. It is in `rust-v4/apps/iphone-link-winui` (see its README); build it with `build.ps1`. It has not been run on a real PC yet.
+
 ## Building from source
 
 **Windows.** You need Windows 10 or 11 (64-bit) and a stable Rust toolchain for MSVC.
@@ -131,6 +135,13 @@ open "../../target/native/iPhone Link.app"
 ```
 
 **iPhone apps (Link Motion and the Simulator link).** See [`ios-companion/README.md`](ios-companion/README.md): `xcodegen`, then run the `MotionLink` target on your iPhone with your own team.
+
+**Windows, WinUI 3.** You also need the .NET 10 SDK.
+
+```powershell
+cd rust-v4/apps/iphone-link-winui
+./build.ps1
+```
 
 GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
 

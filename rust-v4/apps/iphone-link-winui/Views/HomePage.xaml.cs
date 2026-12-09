@@ -248,7 +248,7 @@ public sealed partial class HomePage : Page
 
     private static Brush Brand(string key) => (Brush)Application.Current.Resources[key];
 
-    private static readonly Brush Muted = new SolidColorBrush(Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush Muted = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
 
     /// <summary>0 waiting, 1 now, 2 done: as the custom UI's ConnectStep.</summary>
     private static void SetStep(Border dot, FontIcon icon, TextBlock label, int state)

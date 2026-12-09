@@ -1,0 +1,85 @@
+# iPhone Link for Windows (WinUI 3)
+
+A WinUI 3 version of the Windows app, so it looks like Windows 11: Mica, the
+system title bar, Fluent controls and Settings cards. It keeps the custom
+UI's own look where it counts:
+
+- the blue accent `#007CF7` and the Outfit typeface for titles
+- graphite cards with hairline borders, and the light pill for the main action
+- the status pill with its coloured dot in the title bar
+- device cards, the USB / Wi-Fi switch, and the connect steps (Pair, Prepare,
+  Start video)
+- the iPhone in its bezel, 3D tilt, and the floating dock of phone buttons
+
+It has two parts:
+
+- **C#** (this folder) draws the windows: the launch screen, the stage with
+  the video, the toolbar and menus, and Settings.
+- **Rust** (`../iphone-link-win-core`, built as `iphone_link_win_core.dll`)
+  is the Slint Windows app's own engine, compiled from
+  `../iphone-link-desktop/src` without Slint: the in-process API, finding and
+  pairing iPhones over USB and Wi-Fi, Media Foundation decoding into Direct3D 11,
+  sound, touch, scroll, keyboard, auto-rotate, copy text, copy link,
+  screenshots, recording, the Developer tools and the MCP server for AI agents.
+
+The video is not copied through C#. The engine renders into a DXGI swap
+chain that the app puts in a `SwapChainPanel`, sized to the screen's pixels.
+Touch goes back to the engine as a point on the picture.
+
+C# talks to the engine through a few C functions (see
+`../iphone-link-win-core/include/IPhoneLinkWinCore.h`): JSON commands in,
+JSON events back on one callback. Any route of the Windows app's API works
+through the `api` command, so the two apps share their settings file.
+
+## Build
+
+Needs Windows 10 (1809) or later, Rust (<https://rustup.rs>), the .NET 10 SDK
+and Visual Studio 2022's C++ build tools (for the Rust MSVC target).
+
+```powershell
+cd rust-v4/apps/iphone-link-winui
+./build.ps1                  # x64, Release
+./build.ps1 -Platform ARM64
+./build.ps1 -Zip             # also dist/iPhone-Link-WinUI-<platform>-v<version>.zip
+```
+
+The app is in `bin/publish/<platform>`: `iPhoneLink.exe` with the engine,
+`zlaac.dll` and `playfair.dll` (AirPlay sound) and `web/`. It is unpackaged
+and self-contained, so the folder runs as it is; no installer and no .NET or
+Windows App SDK to install.
+
+To work on it in Visual Studio, run `./build.ps1` once (it puts the engine in
+`native/<platform>`), then open `IPhoneLink.WinUI.csproj`.
+
+The **WinUI build** workflow (`.github/workflows/winui-build.yml`) builds it
+for x64 and ARM64 on every push to this branch and keeps the zips.
+
+## Using it
+
+- **Start**: pick the iPhone, USB cable or Wi-Fi, then Start mirroring. Wi-Fi
+  needs Set up Wi-Fi once with the cable plugged in; after that the iPhone
+  shows up on the same network, or type its address (a LAN, VPN or Tailscale
+  IP).
+- **Control**: click, drag and scroll on the picture. Click it, then type;
+  Alt shortcuts are listed in Settings > Shortcuts. F11 is full screen.
+- **Dock**: back, Home, open apps, rotate, the iPhone's keyboard, lock.
+- **Toolbar**: screenshot, record, copy the text on the screen, more (paste,
+  copy link, dim the iPhone, wake and unlock, mute, keep on top), stop.
+- **AirPlay**: for iOS before 27, Mirror over AirPlay instead (view and sound
+  only).
+- Screenshots go to `Pictures\iPhone Link`, recordings to `Videos\iPhone Link`.
+
+## Status
+
+The engine is the Windows app's and compiles in CI; the C# app compiles in CI.
+Neither has been tried on a PC with an iPhone yet. Check on a real PC:
+
+- the video shows, sharp, at 100% and 150% display scale, and in full screen
+- a click lands where it should, in portrait, landscape and with edge crop
+- typing, Alt shortcuts and Ctrl+V reach the iPhone; Tab does not move focus
+- the tilt turns the right way (flip the signs in `HomePage.OnRendering` if not)
+- Wi-Fi, AirPlay, sound, copy text, copy link, recording
+- Repair the Apple driver (it starts `iPhoneLink.exe --repair-amds-elevated`)
+
+The Slint app (`../iphone-link-desktop`) stays as it is; both read the same
+settings.

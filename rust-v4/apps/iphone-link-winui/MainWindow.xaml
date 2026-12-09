@@ -57,7 +57,7 @@
                         <Button Style="{StaticResource BrandToolButtonStyle}" Click="OnStop" ToolTipService.ToolTip="Stop mirroring">
                             <FontIcon Glyph="&#xE71A;" FontSize="15" />
                         </Button>
-                        <AppBarSeparator Height="20" Padding="2,0" />
+                        <Rectangle Width="1" Height="16" Margin="4,0" Fill="{ThemeResource BrandBorderStrongBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button x:Name="SettingsButton" Style="{StaticResource BrandToolButtonStyle}" Click="OnSettings" ToolTipService.ToolTip="Settings">
                         <FontIcon Glyph="&#xE713;" FontSize="15" />

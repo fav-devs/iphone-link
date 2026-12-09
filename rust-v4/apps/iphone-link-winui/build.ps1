@@ -29,8 +29,9 @@ $rid = if ($Platform -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
 
 Write-Host "Engine ($triple)..."
 rustup target add $triple | Out-Null
-$profileArgs = if ($Configuration -eq 'Release') { @('--release') } else { @() }
-cargo build @profileArgs --locked -p iphone-link-win-core --target $triple --manifest-path (Join-Path $rust 'Cargo.toml')
+$cargoArgs = @('build', '--locked', '-p', 'iphone-link-win-core', '--target', $triple, '--manifest-path', (Join-Path $rust 'Cargo.toml'))
+if ($Configuration -eq 'Release') { $cargoArgs += '--release' }
+cargo @cargoArgs
 if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 
 $profileDir = if ($Configuration -eq 'Release') { 'release' } else { 'debug' }

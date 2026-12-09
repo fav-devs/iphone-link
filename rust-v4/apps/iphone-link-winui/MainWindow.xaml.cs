@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
         var tb = AppWindow.TitleBar;
         tb.ButtonForegroundColor = dark ? Colors.White : Colors.Black;
         tb.ButtonHoverForegroundColor = dark ? Colors.White : Colors.Black;
-        tb.ButtonHoverBackgroundColor = dark ? Windows.UI.Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : Windows.UI.Color.FromArgb(0x10, 0, 0, 0);
+        tb.ButtonHoverBackgroundColor = dark ? Microsoft.UI.ColorHelper.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : Microsoft.UI.ColorHelper.FromArgb(0x10, 0, 0, 0);
         tb.ButtonBackgroundColor = Colors.Transparent;
         tb.ButtonInactiveBackgroundColor = Colors.Transparent;
     }
