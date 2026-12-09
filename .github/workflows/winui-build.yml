@@ -17,6 +17,35 @@ permissions:
   contents: read
 
 jobs:
+  # All of the engine crate's tests. It compiles the Slint app's sources, so
+  # this includes that app's tests too, some of which need a real iPhone,
+  # HEVC and a sound device. Its own job, so the app build below still runs
+  # and shows whether the C# compiles.
+  engine-tests:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-v4/target
+          key: winui-cargo-tests-${{ hashFiles('rust-v4/Cargo.lock') }}
+
+      - name: Engine tests
+        working-directory: rust-v4
+        run: cargo test --locked -p iphone-link-win-core
+
   build:
     runs-on: windows-latest
     strategy:
@@ -45,11 +74,6 @@ jobs:
             ~/.cargo/git
             rust-v4/target
           key: winui-cargo-${{ matrix.platform }}-${{ hashFiles('rust-v4/Cargo.lock') }}
-
-      - name: Engine tests
-        if: matrix.platform == 'x64'
-        working-directory: rust-v4
-        run: cargo test --locked -p iphone-link-win-core
 
       - name: Build
         run: ./rust-v4/apps/iphone-link-winui/build.ps1 -Platform ${{ matrix.platform }} -Zip
