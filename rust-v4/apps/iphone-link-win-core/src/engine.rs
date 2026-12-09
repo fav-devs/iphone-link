@@ -74,7 +74,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn str_arg<'a>(v: &'a Value, k: &str) -> &'a str {
+pub(crate) fn str_arg<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -152,6 +152,7 @@ impl Engine {
             return;
         }
         let Some(e) = ENGINE.get() else { return };
+        crate::dev::init();
         if !e.pipeline_error.is_empty() {
             e.notice(&e.pipeline_error, true);
         }
@@ -206,7 +207,7 @@ impl Engine {
     }
 
     /// Runs `f` off the app's thread and shows its result.
-    fn background(&'static self, busy: &str, f: impl FnOnce() -> Result<String, String> + Send + 'static) {
+    pub(crate) fn background_job(&'static self, busy: &str, f: impl FnOnce() -> Result<String, String> + Send + 'static) {
         if !busy.is_empty() {
             self.busy(busy);
         }
@@ -349,7 +350,7 @@ impl Engine {
         self.emit(json!({"type": "shortcut", "action": name}));
     }
 
-    fn press(&self, name: &str) -> Result<(), String> {
+    pub(crate) fn press(&self, name: &str) -> Result<(), String> {
         let name = name.trim().to_ascii_lowercase();
         if matches!(name.as_str(), "home" | "recent" | "app-switcher") {
             self.with_pipe(|p| p.notify_autorotate_nav_home_recent());
@@ -426,9 +427,7 @@ impl Engine {
                 let udid = str_arg(req, "udid").to_string();
                 let transport = str_arg(req, "transport").to_string();
                 let mode = str_arg(req, "mode").to_string();
-                self.with_pipe(|p| p.reset_for_new_session());
-                self.apply_rotation(0);
-                self.router.cancel_active_touch();
+                self.prepare_start();
                 std::thread::Builder::new()
                     .name("winui-start".into())
                     .spawn(move || self.start_mirroring(udid, transport, mode))
@@ -484,7 +483,7 @@ impl Engine {
             }
             "copy_text" => {
                 let bmp = self.with_pipe(|p| p.capture_lossless_bmp().ok()).flatten();
-                self.background("Reading the screen...", move || {
+                self.background_job("Reading the screen...", move || {
                     let body = match bmp {
                         Some(b) => format!(
                             r#"{{"action":"copy","frameDataUrl":{}}}"#,
@@ -504,7 +503,7 @@ impl Engine {
             }
             "grab_link" => {
                 let bmp = self.with_pipe(|p| p.capture_lossless_bmp().ok()).flatten();
-                self.background("Looking for a link...", move || {
+                self.background_job("Looking for a link...", move || {
                     let body = match bmp {
                         Some(b) => {
                             let url = json_str(&format!("data:image/bmp;base64,{}", mirror::base64_encode(&b)));
@@ -535,7 +534,7 @@ impl Engine {
                 if text.is_empty() {
                     return Err("The clipboard has no text.".into());
                 }
-                self.background("", move || {
+                self.background_job("", move || {
                     let v = self.api_value("POST", "/api/keyboard/paste", &format!(r#"{{"text":{}}}"#, json_str(&text)));
                     let (ok, msg) = Self::api_message(&v);
                     if ok {
@@ -548,7 +547,7 @@ impl Engine {
             }
             "screenshot" => {
                 let rgba = self.with_pipe(|p| p.capture_rgba_thumbnail(8192, 8192)).flatten();
-                self.background("Taking a screenshot...", move || {
+                self.background_job("Taking a screenshot...", move || {
                     let png = match rgba {
                         Some((px, w, h)) => encode_png(&px, w, h)?,
                         None => devtools::screenshot_png().map_err(|e| format!("Screenshot failed: {e}"))?,
@@ -564,7 +563,7 @@ impl Engine {
             }
             "record" => {
                 if recorder::is_recording() {
-                    self.background("Saving the recording...", || {
+                    self.background_job("Saving the recording...", || {
                         let s = recorder::stop()?;
                         Ok(format!("Saved {} ({}, {} frames)", s.path.display(), fmt_clock(s.duration_ms), s.frames))
                     });
@@ -608,8 +607,15 @@ impl Engine {
                 self.shutdown();
                 Ok(Value::Null)
             }
-            other => Err(format!("unknown command {other:?}")),
+            other => crate::dev::command(self, other, req).unwrap_or_else(|| Err(format!("unknown command {other:?}"))),
         }
+    }
+
+    /// A new session: the pipeline forgets the last one, the picture is upright.
+    pub(crate) fn prepare_start(&self) {
+        self.with_pipe(|p| p.reset_for_new_session());
+        self.apply_rotation(0);
+        self.router.cancel_active_touch();
     }
 
     /// What a settings change means for the pipeline and the router.
@@ -731,6 +737,7 @@ fn tick_loop() {
     let mut starting_since: Option<Instant> = None;
     let mut stage_since = (String::new(), Instant::now());
     let mut audio_gen: u64 = 0;
+    let mut was_running = false;
     loop {
         std::thread::sleep(Duration::from_millis(40));
         let Some(e) = engine() else { continue };
@@ -749,6 +756,10 @@ fn tick_loop() {
         let tel = e.with_pipe(|p| (p.telemetry(), p.detected_pad_trim()));
         let presented = tel.as_ref().map(|t| t.0.presented_frames).unwrap_or(0);
         let running = sphase == "running";
+        if running && !was_running {
+            crate::dev::on_mirroring_started(e);
+        }
+        was_running = running;
         let has_frame = running && presented > 0;
 
         // Auto-rotate (HEVC); back upright when the session ends.

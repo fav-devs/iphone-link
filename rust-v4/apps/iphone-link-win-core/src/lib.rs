@@ -24,10 +24,12 @@ mod windows_app;
 // The shared sources name these modules as `crate::...`.
 #[cfg(windows)]
 use windows_app::{
-    agent_api, i18n, link_grabber, native_input, native_video_pipeline, ocr_engine, server_v4, updater,
+    agent_api, i18n, link_grabber, native_input, native_video_pipeline, ocr_engine, server_v4, tilt, updater,
     window_dwm,
 };
 
+#[cfg(windows)]
+mod dev;
 #[cfg(windows)]
 mod engine;
 #[cfg(windows)]

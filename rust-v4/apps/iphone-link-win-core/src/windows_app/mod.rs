@@ -14,6 +14,8 @@ pub mod native_video_pipeline;
 pub mod ocr_engine;
 #[path = "../../../iphone-link-desktop/src/server_v4.rs"]
 pub mod server_v4;
+#[path = "../../../iphone-link-desktop/src/tilt.rs"]
+pub mod tilt;
 #[path = "../../../iphone-link-desktop/src/updater.rs"]
 pub mod updater;
 #[path = "../../../iphone-link-desktop/src/window_dwm.rs"]
