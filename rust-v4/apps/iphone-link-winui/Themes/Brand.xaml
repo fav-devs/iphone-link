@@ -106,4 +106,34 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
     </Style>
+
+    <!-- Small borderless buttons for the title bar and the stage. -->
+    <Style x:Key="BrandToolButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="MinWidth" Value="36" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style x:Key="BrandToolToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="MinWidth" Value="36" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <!-- The status pill in the title bar: a dot and a word, as the custom UI. -->
+    <Style x:Key="BrandStatusPillStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BrandCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource BrandPillRadius}" />
+        <Setter Property="Padding" Value="10,3,12,4" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- The iPhone around the video: a black bezel with a hairline edge. -->
+    <SolidColorBrush x:Key="BrandBezelBrush" Color="#FF0B0B0C" />
+    <SolidColorBrush x:Key="BrandBezelEdgeBrush" Color="#33FFFFFF" />
 </ResourceDictionary>

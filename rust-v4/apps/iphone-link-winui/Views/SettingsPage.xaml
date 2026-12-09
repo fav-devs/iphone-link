@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="IPhoneLink.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    Background="Transparent">
+
+    <Page.Resources>
+        <Style x:Key="SectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BrandSubtitleStyle}">
+            <Setter Property="Margin" Value="2,22,0,6" />
+        </Style>
+        <x:Double x:Key="SettingsCardSpacing">4</x:Double>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" Margin="16,4,16,48" Spacing="{StaticResource SettingsCardSpacing}">
+            <TextBlock Text="Settings" Style="{StaticResource BrandTitleStyle}" Margin="2,4,0,0" />
+
+            <!-- ============ Display ============ -->
+            <TextBlock Text="Display" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsCard Header="Theme" Description="The custom UI's dark graphite, or light.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE790;" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="ThemeBox" SelectionChanged="OnTheme" MinWidth="140">
+                    <ComboBoxItem Content="Dark" Tag="dark" />
+                    <ComboBoxItem Content="Light" Tag="light" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Device" Description="The window's shape before the first frame.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8EA;" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="ProfileBox" SelectionChanged="OnProfile" MinWidth="140">
+                    <ComboBoxItem Content="Automatic" Tag="auto" />
+                    <ComboBoxItem Content="iPhone" Tag="iphone" />
+                    <ComboBoxItem Content="iPad" Tag="ipad" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Game auto-rotate" Description="Games and full-screen video turn the window by themselves.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7AD;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AutoRotateSwitch" Toggled="OnAutoRotate" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Immersive mirroring" Description="The dock hides until the mouse comes near it.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE740;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="ImmersiveSwitch" Toggled="OnImmersive" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Zoom to fill" Description="Landscape video fills the width; the black bars are cut.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE71E;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="ZoomSwitch" Toggled="OnZoom" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Tilt" Description="The iPhone in the window turns towards the mouse, or with the real iPhone (Link Motion app).">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE809;" /></toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Recenter" Click="OnRecenter" />
+                    <ComboBox x:Name="TiltBox" SelectionChanged="OnTilt" MinWidth="140">
+                        <ComboBoxItem Content="Off" Tag="off" />
+                        <ComboBoxItem Content="Follow the mouse" Tag="mouse" />
+                        <ComboBoxItem Content="Follow the iPhone" Tag="motion" />
+                    </ComboBox>
+                </StackPanel>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsExpander Header="Edge crop" Description="Cut the picture's edges, in points of the iPhone's screen (0 to 24).">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE7A8;" /></toolkit:SettingsExpander.HeaderIcon>
+                <Button Content="Reset" Click="OnCropReset" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Header="Top"><Slider x:Name="CropTop" Minimum="0" Maximum="24" Width="200" ValueChanged="OnCrop" /></toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Bottom"><Slider x:Name="CropBottom" Minimum="0" Maximum="24" Width="200" ValueChanged="OnCrop" /></toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Left"><Slider x:Name="CropLeft" Minimum="0" Maximum="24" Width="200" ValueChanged="OnCrop" /></toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Right"><Slider x:Name="CropRight" Minimum="0" Maximum="24" Width="200" ValueChanged="OnCrop" /></toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <!-- ============ Sound ============ -->
+            <TextBlock Text="Sound" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsCard Header="Play the iPhone's sound on">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE767;" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="AudioOutBox" SelectionChanged="OnAudioOut" MinWidth="140">
+                    <ComboBoxItem Content="This PC" Tag="pc" />
+                    <ComboBoxItem Content="The iPhone" Tag="device" />
+                    <ComboBoxItem Content="Bluetooth" Tag="bluetooth" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Volume on this PC" Description="Alt+M mutes.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE995;" /></toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ToggleButton x:Name="MuteToggle" Click="OnMute" ToolTipService.ToolTip="Mute">
+                        <FontIcon Glyph="&#xE74F;" FontSize="14" />
+                    </ToggleButton>
+                    <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Width="180" ValueChanged="OnVolume" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Audio buffer" Description="Lower is quicker; higher holds up on busy Wi-Fi.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9E9;" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="BufferBox" SelectionChanged="OnBuffer" MinWidth="140">
+                    <ComboBoxItem Content="Low" Tag="low" />
+                    <ComboBoxItem Content="Normal" Tag="normal" />
+                    <ComboBoxItem Content="High" Tag="high" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Lip sync" Description="Holds the video back to match the sound.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE714;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="LipSyncSwitch" Toggled="OnLipSync" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Play the sound here now" Description="If it didn't start with mirroring." IsClickEnabled="True" Click="OnStartAudio">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE768;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+
+            <!-- ============ Keyboard and mouse ============ -->
+            <TextBlock Text="Keyboard and mouse" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsCard Header="Trackpad and scroll speed">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE962;" /></toolkit:SettingsCard.HeaderIcon>
+                <Slider x:Name="SpeedSlider" Minimum="30" Maximum="200" StepFrequency="5" Width="200" ValueChanged="OnSpeed" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Cross-platform shortcuts" Description="Ctrl works as Command on the iPhone (Ctrl+C, Ctrl+A...).">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE92E;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="CrossSwitch" Toggled="OnCross" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Ctrl+V pastes this PC's clipboard" Description="Types it on the iPhone.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE77F;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="CtrlVSwitch" Toggled="OnCtrlV" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsExpander Header="Shortcuts" Description="Click the iPhone, then type.">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE765;" /></toolkit:SettingsExpander.HeaderIcon>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard ContentAlignment="Left">
+                        <TextBlock TextWrapping="Wrap" LineHeight="22" FontSize="13"
+                                   Text="Alt+V  paste this PC's clipboard&#x0a;Alt+C  copy the text on the screen&#x0a;Alt+B  copy the link on the screen&#x0a;Alt+M  mute&#x0a;Alt+H  rotate&#x0a;Alt+D  dim the iPhone's screen&#x0a;Alt+U  wake and unlock&#x0a;Alt+L  lock&#x0a;Alt+R  clear the copy cache&#x0a;Alt+Left  back&#x0a;Ctrl+K  the iPhone's keyboard&#x0a;F11  full screen" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <!-- ============ iPhone ============ -->
+            <TextBlock Text="iPhone" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsCard Header="Dim the iPhone when mirroring starts" Description="Its own screen goes dark (Alt+D) while you control it. The PC view stays bright.">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE793;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AutoDimSwitch" Toggled="OnAutoDim" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsExpander x:Name="PinExpander" Header="Auto-unlock passcode" Description="Wake and unlock (Alt+U) types it. Kept on this PC, encrypted for your Windows account.">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE785;" /></toolkit:SettingsExpander.HeaderIcon>
+                <TextBlock x:Name="PinState" Foreground="{ThemeResource BrandMutedTextBrush}" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Header="Passcode" Description="4 or 6 digits.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PasswordBox x:Name="PinBox" Width="140" MaxLength="6" InputScope="NumericPin" />
+                            <Button Content="Save" Click="OnPinSave" />
+                            <Button Content="Remove" Click="OnPinRemove" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+            <toolkit:SettingsCard Header="Turn on Developer Mode" Description="Needed once for full control on iOS 17 and later." IsClickEnabled="True" Click="OnDeveloperMode">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEC7A;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Clear copied text" Description="Forgets the text and pictures kept for copy and links." IsClickEnabled="True" Click="OnWipe">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE74D;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+
+            <!-- ============ Connection ============ -->
+            <TextBlock Text="Connection" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsCard Header="Check the connection" Description="Five checks: driver, service, cable, trust and video." IsClickEnabled="True" Click="OnDiagnostics">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9D9;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Repair the Apple driver" Description="Reinstalls Apple's USB driver and restarts its service. Asks for administrator rights." IsClickEnabled="True" Click="OnRepair">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE90F;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Install HEVC video" Description="Microsoft's HEVC Video Extension, for full-quality mirroring." IsClickEnabled="True" Click="OnHevc">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE714;" /></toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+
+            <!-- ============ Developer ============ -->
+            <TextBlock Text="Developer and AI agents" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsExpander Header="MCP server" Description="AI agents see and control the iPhone through this app." IsExpanded="True">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE99A;" /></toolkit:SettingsExpander.HeaderIcon>
+                <Button Content="Copy setup" Click="OnCopyMcp" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard ContentAlignment="Left">
+                        <TextBlock x:Name="AgentText" TextWrapping="Wrap" FontSize="13" IsTextSelectionEnabled="True" LineHeight="20" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Over Tailscale" Description="Agents on your other machines connect with a token.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="New token" Click="OnNewToken" />
+                            <ToggleSwitch x:Name="RemoteSwitch" Toggled="OnRemote" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="WebDriverAgent" Description="Gives agents the screen's accessibility tree.">
+                        <Button Content="Start" Click="OnStartWda" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+            <toolkit:SettingsExpander Header="Device tools" Description="While mirroring.">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xEC7A;" /></toolkit:SettingsExpander.HeaderIcon>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Header="Turn the iPhone">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="OnDeviceRotateLeft" ToolTipService.ToolTip="Left"><FontIcon Glyph="&#xE7A7;" FontSize="14" /></Button>
+                            <Button Click="OnDeviceRotateRight" ToolTipService.ToolTip="Right"><FontIcon Glyph="&#xE7A6;" FontSize="14" /></Button>
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Location" Description="Latitude, longitude.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="LocationBox" Width="190" PlaceholderText="51.5072, -0.1276" />
+                            <Button Content="Set" Click="OnSetLocation" />
+                            <Button Content="Real" Click="OnClearLocation" ToolTipService.ToolTip="Use the real location again" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Open an app" Description="Its name or bundle ID.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="AppBox" Width="190" PlaceholderText="Safari" />
+                            <Button Content="Open" Click="OnOpenApp" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Sound check" Description="Asks the iPhone whether it can send its sound (startaudiooutput).">
+                        <Button Content="Ask" Click="OnProbeAudio" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+            <toolkit:SettingsExpander x:Name="LogsExpander" Header="iPhone log" Description="The iPhone's system log, live.">
+                <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE9F9;" /></toolkit:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="LogsSwitch" Toggled="OnLogs" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard ContentAlignment="Left">
+                        <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBox x:Name="LogFilter" Width="200" PlaceholderText="Filter" TextChanged="OnLogFilter" />
+                                <Button Content="Copy" Click="OnLogsCopy" />
+                                <Button Content="Clear" Click="OnLogsClear" />
+                            </StackPanel>
+                            <TextBox x:Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Height="260"
+                                     FontFamily="Cascadia Mono, Consolas" FontSize="11" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <!-- ============ About ============ -->
+            <TextBlock Text="About" Style="{StaticResource SectionHeaderStyle}" />
+            <toolkit:SettingsExpander x:Name="AboutExpander" Header="iPhone Link" IsExpanded="True">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <BitmapIcon UriSource="ms-appx:///Assets/logo.png" ShowAsMonochrome="False" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <Button Content="Check for updates" Click="OnCheckUpdate" />
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard x:Name="UpdateCard" Header="Up to date" Visibility="Collapsed">
+                        <Button x:Name="DownloadButton" Content="Download" Click="OnDownload" Style="{StaticResource AccentButtonStyle}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Check on launch">
+                        <ToggleSwitch x:Name="AutoUpdateSwitch" Toggled="OnAutoUpdate" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Update channel">
+                        <ComboBox x:Name="ChannelBox" SelectionChanged="OnChannel" MinWidth="140">
+                            <ComboBoxItem Content="Stable" Tag="stable" />
+                            <ComboBoxItem Content="Beta" Tag="beta" />
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard ContentAlignment="Left">
+                        <StackPanel Spacing="4">
+                            <TextBlock>
+                                <Run x:Name="VersionRun" Text="iPhone Link" /><Run Text=" by " /><Hyperlink NavigateUri="https://github.com/fav-devs">Favour</Hyperlink><Run Text=" · GPL-3.0" />
+                            </TextBlock>
+                            <TextBlock Foreground="{ThemeResource BrandMutedTextBrush}" FontSize="12">
+                                <Run Text="Based on iPhone Link by Kelvin Daniyar." />
+                            </TextBlock>
+                            <HyperlinkButton Content="Source on GitHub" NavigateUri="https://github.com/fav-devs/iphone-link" Padding="0,4" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

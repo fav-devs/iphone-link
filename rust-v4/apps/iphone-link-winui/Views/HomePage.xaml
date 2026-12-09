@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="IPhoneLink.Views.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:IPhoneLink.Core"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    NavigationCacheMode="Required"
+    Background="Transparent">
+
+    <Grid x:Name="PageRoot" PointerMoved="OnPagePointerMoved">
+
+        <!-- ============ Launch: pick the iPhone and how to connect ============ -->
+        <ScrollViewer x:Name="LaunchView" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="420" Margin="24,8,24,96" Spacing="14">
+                <Image Source="ms-appx:///Assets/logo.png" Width="60" Height="60" Margin="0,12,0,0" HorizontalAlignment="Center" />
+                <StackPanel Spacing="4">
+                    <TextBlock Style="{StaticResource BrandTitleStyle}" Text="Connect your iPhone" HorizontalAlignment="Center" TextAlignment="Center" />
+                    <TextBlock Text="See it, hear it and control it from this PC." Foreground="{ThemeResource BrandMutedTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <toolkit:Segmented x:Name="TransportSegmented" HorizontalAlignment="Stretch" SelectionChanged="OnTransportChanged">
+                    <toolkit:SegmentedItem Tag="usb" Content="USB cable">
+                        <toolkit:SegmentedItem.Icon>
+                            <FontIcon Glyph="&#xECF0;" />
+                        </toolkit:SegmentedItem.Icon>
+                    </toolkit:SegmentedItem>
+                    <toolkit:SegmentedItem Tag="wifi" Content="Wi-Fi">
+                        <toolkit:SegmentedItem.Icon>
+                            <FontIcon Glyph="&#xE701;" />
+                        </toolkit:SegmentedItem.Icon>
+                    </toolkit:SegmentedItem>
+                </toolkit:Segmented>
+
+                <Grid>
+                    <TextBlock Text="Devices" Style="{StaticResource BrandSubtitleStyle}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource BrandToolButtonStyle}" HorizontalAlignment="Right" Click="OnRefresh" ToolTipService.ToolTip="Look again">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    </Button>
+                </Grid>
+
+                <ListView
+                    x:Name="DeviceList"
+                    SelectionMode="Single"
+                    SelectionChanged="OnDeviceSelected"
+                    Padding="0"
+                    Margin="-4,-6,-4,0">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="Padding" Value="4,3" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="core:DeviceCard">
+                            <Border Style="{StaticResource BrandCardStyle}" Padding="12,10">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" CornerRadius="19" Background="{ThemeResource BrandCardSelectedBrush}">
+                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="17" Foreground="{StaticResource BrandAccentBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource BrandFontMedium}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Line}" FontSize="12" Foreground="{ThemeResource BrandMutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="999" Padding="8,2,8,3"
+                                            BorderThickness="1" BorderBrush="{ThemeResource BrandBorderStrongBrush}">
+                                        <TextBlock Text="{x:Bind Badge}" FontSize="11" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <Border x:Name="NoDevices" Style="{StaticResource BrandCardStyle}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="No iPhone yet" FontFamily="{StaticResource BrandFontMedium}" FontSize="15" />
+                        <TextBlock x:Name="NoDevicesHint" TextWrapping="Wrap" Foreground="{ThemeResource BrandMutedTextBrush}" FontSize="13"
+                                   Text="Plug it in with a cable, unlock it and tap Trust." />
+                    </StackPanel>
+                </Border>
+
+                <!-- Wi-Fi: set up once over USB, find it on the network, or type its address. -->
+                <Border x:Name="WifiCard" Style="{StaticResource BrandCardStyle}" Visibility="Collapsed">
+                    <StackPanel Spacing="10">
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{ThemeResource BrandMutedTextBrush}"
+                                   Text="Set up Wi-Fi once with the cable plugged in. After that the iPhone shows up here on the same network." />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="OnWifiSetup">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE71B;" FontSize="14" />
+                                    <TextBlock Text="Set up Wi-Fi" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnWifiScan">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE721;" FontSize="14" />
+                                    <TextBlock Text="Scan" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="IpBox" PlaceholderText="Or its IP address (Tailscale, VPN)" KeyDown="OnIpKeyDown" />
+                            <Button Grid.Column="1" Content="Connect" Click="OnConnectIp" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="StartButton" Style="{StaticResource BrandPillButtonStyle}" Click="OnStart" Margin="0,4,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE768;" FontSize="13" />
+                        <TextBlock Text="Start mirroring" />
+                    </StackPanel>
+                </Button>
+                <HyperlinkButton HorizontalAlignment="Center" Click="OnAirPlay" Content="Mirror over AirPlay instead" />
+
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Opacity="0.7">
+                    <FontIcon Glyph="&#xE785;" FontSize="12" />
+                    <TextBlock Text="Keep your iPhone unlocked" FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ============ Stage: the iPhone ============ -->
+        <Grid x:Name="StageView" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="StageHost" SizeChanged="OnStageSizeChanged">
+                <Grid.Transform3D>
+                    <PerspectiveTransform3D Depth="1100" />
+                </Grid.Transform3D>
+
+                <Grid x:Name="PhoneFrame" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid.Transform3D>
+                        <CompositeTransform3D x:Name="Tilt" />
+                    </Grid.Transform3D>
+                    <Border x:Name="Bezel" Background="{StaticResource BrandBezelBrush}" BorderBrush="{StaticResource BrandBezelEdgeBrush}" BorderThickness="1" />
+
+                    <!-- The screen: clipped to the iPhone's rounded corners in code. -->
+                    <Grid x:Name="Screen" Background="Black">
+                        <ContentControl
+                            x:Name="StageInput"
+                            IsTabStop="True"
+                            UseSystemFocusVisuals="False"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            KeyDown="OnStageKeyDown"
+                            KeyUp="OnStageKeyUp"
+                            CharacterReceived="OnStageChar"
+                            LosingFocus="OnStageLosingFocus">
+                            <SwapChainPanel
+                                x:Name="VideoPanel"
+                                Loaded="OnVideoPanelLoaded"
+                                SizeChanged="OnVideoPanelSizeChanged"
+                                CompositionScaleChanged="OnVideoPanelScaleChanged"
+                                PointerPressed="OnVideoPointerPressed"
+                                PointerMoved="OnVideoPointerMoved"
+                                PointerReleased="OnVideoPointerReleased"
+                                PointerCanceled="OnVideoPointerEnded"
+                                PointerCaptureLost="OnVideoPointerEnded"
+                                PointerWheelChanged="OnVideoWheel" />
+                        </ContentControl>
+
+                        <!-- Connecting, waiting for AirPlay, or what went wrong. -->
+                        <Grid x:Name="Overlay" Background="#F20B0B0C" RequestedTheme="Dark">
+                            <StackPanel VerticalAlignment="Center" Margin="22,0" Spacing="6">
+                                <Grid Width="64" Height="64" HorizontalAlignment="Center" Margin="0,0,0,8">
+                                    <ProgressRing x:Name="OverlayRing" Width="64" Height="64" IsActive="True" />
+                                    <FontIcon x:Name="OverlayIcon" Glyph="&#xE8EA;" FontSize="22" />
+                                </Grid>
+                                <TextBlock x:Name="OverlayKicker" Text="Connecting to" HorizontalAlignment="Center" Opacity="0.7" FontSize="13" />
+                                <TextBlock x:Name="OverlayTitle" Text="iPhone" Style="{StaticResource BrandTitleStyle}" HorizontalAlignment="Center" TextAlignment="Center" />
+
+                                <!-- Pair, Prepare, Start video: as the custom UI. -->
+                                <Grid x:Name="StepsRow" HorizontalAlignment="Center" Margin="0,14,0,0" ColumnSpacing="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="28" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="28" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="6">
+                                        <Border x:Name="Step1Dot" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5" HorizontalAlignment="Center">
+                                            <FontIcon x:Name="Step1Icon" Glyph="&#xE73E;" FontSize="11" />
+                                        </Border>
+                                        <TextBlock x:Name="Step1Label" Text="Pair" FontSize="12" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <Rectangle x:Name="Step1Line" Grid.Column="1" Height="1.5" VerticalAlignment="Top" Margin="0,11,0,0" />
+                                    <StackPanel Grid.Column="2" Spacing="6">
+                                        <Border x:Name="Step2Dot" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5" HorizontalAlignment="Center">
+                                            <FontIcon x:Name="Step2Icon" Glyph="&#xE73E;" FontSize="11" />
+                                        </Border>
+                                        <TextBlock x:Name="Step2Label" Text="Prepare" FontSize="12" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <Rectangle x:Name="Step2Line" Grid.Column="3" Height="1.5" VerticalAlignment="Top" Margin="0,11,0,0" />
+                                    <StackPanel Grid.Column="4" Spacing="6">
+                                        <Border x:Name="Step3Dot" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5" HorizontalAlignment="Center">
+                                            <FontIcon x:Name="Step3Icon" Glyph="&#xE73E;" FontSize="11" />
+                                        </Border>
+                                        <TextBlock x:Name="Step3Label" Text="Start video" FontSize="12" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- AirPlay: how to start it on the iPhone. -->
+                                <Border x:Name="AirPlaySteps" Margin="0,14,0,0" Padding="14,10" CornerRadius="12" Background="#12FFFFFF" MaxWidth="280" Visibility="Collapsed">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="1   Open Control Center on your iPhone" TextWrapping="Wrap" FontSize="13" />
+                                        <TextBlock Text="2   Tap Screen Mirroring" TextWrapping="Wrap" FontSize="13" />
+                                        <TextBlock Text="3   Choose iPhone Link" TextWrapping="Wrap" FontSize="13" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock x:Name="OverlayDetail" Margin="0,10,0,0" FontSize="12" Opacity="0.7" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+
+                                <StackPanel x:Name="ErrorActions" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed">
+                                    <Button Style="{StaticResource BrandPillButtonStyle}" Content="Try again" Click="OnRetry" HorizontalAlignment="Center" />
+                                    <Button Content="Back" Click="OnCancel" CornerRadius="999" MinHeight="38" Padding="18,0" />
+                                </StackPanel>
+                                <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" HorizontalAlignment="Center" Margin="0,14,0,0" CornerRadius="999" Padding="18,6" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26" Opacity="0.55">
+                                <FontIcon Glyph="&#xE785;" FontSize="12" />
+                                <TextBlock Text="Keep your iPhone unlocked" FontSize="12" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- The phone dock, as the custom UI: back, Home, apps, turn, keyboard, lock. -->
+            <Border
+                x:Name="Dock"
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                Margin="0,8,0,14"
+                Padding="6,4"
+                CornerRadius="999"
+                Background="{ThemeResource BrandDockBrush}"
+                BorderBrush="{ThemeResource BrandBorderBrush}"
+                BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockBack" ToolTipService.ToolTip="Back (swipe from the left edge)">
+                        <FontIcon Glyph="&#xE72B;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockHome" ToolTipService.ToolTip="Home">
+                        <FontIcon Glyph="&#xE80F;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockApps" ToolTipService.ToolTip="Open apps">
+                        <FontIcon Glyph="&#xE7C4;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockRotate" ToolTipService.ToolTip="Rotate (Alt+H)">
+                        <FontIcon Glyph="&#xE7AD;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockKeyboard" ToolTipService.ToolTip="The iPhone's keyboard (Ctrl+K)">
+                        <FontIcon Glyph="&#xE765;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="OnDockLock" ToolTipService.ToolTip="Lock (Alt+L)">
+                        <FontIcon Glyph="&#xE72E;" FontSize="15" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

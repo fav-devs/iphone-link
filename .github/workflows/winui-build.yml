@@ -1,0 +1,60 @@
+name: WinUI build
+
+# The WinUI 3 app (rust-v4/apps/iphone-link-winui) on its Rust engine DLL.
+# Builds on Windows, where the XAML compiler runs, and keeps the zip.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/winui3-port
+    paths:
+      - "rust-v4/**"
+      - "handset/web/**"
+      - ".github/workflows/winui-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, ARM64]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-v4/target
+          key: winui-cargo-${{ matrix.platform }}-${{ hashFiles('rust-v4/Cargo.lock') }}
+
+      - name: Engine tests
+        if: matrix.platform == 'x64'
+        working-directory: rust-v4
+        run: cargo test --locked -p iphone-link-win-core
+
+      - name: Build
+        run: ./rust-v4/apps/iphone-link-winui/build.ps1 -Platform ${{ matrix.platform }} -Zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-Link-WinUI-${{ matrix.platform }}
+          path: dist/*.zip
