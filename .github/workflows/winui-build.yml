@@ -46,6 +46,33 @@ jobs:
         working-directory: rust-v4
         run: cargo test --locked -p iphone-link-win-core
 
+  # The Slint app's own tests on the same runner: the baseline for the
+  # engine tests above, which compile the same sources.
+  slint-app-tests:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-v4/target
+          key: winui-cargo-slint-tests-${{ hashFiles('rust-v4/Cargo.lock') }}
+
+      - name: Slint app tests
+        working-directory: rust-v4
+        run: cargo test --locked -p iphone-link-desktop
+
   build:
     runs-on: windows-latest
     strategy:
