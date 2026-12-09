@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The parts of the custom iPhone Link look that the WinUI app keeps, on top of
+  the system's Fluent controls and Mica: the single blue accent, the Outfit
+  type for titles, the graphite cards with hairline borders, the light pill
+  primary action, and the status colours. Values match ui/theme.slint.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <FontFamily x:Key="BrandFont">ms-appx:///Assets/Fonts/Outfit-SemiBold.ttf#Outfit</FontFamily>
+    <FontFamily x:Key="BrandFontMedium">ms-appx:///Assets/Fonts/Outfit-Medium.ttf#Outfit</FontFamily>
+
+    <Color x:Key="BrandAccent">#FF007CF7</Color>
+    <Color x:Key="BrandSuccess">#FF31CF76</Color>
+    <Color x:Key="BrandWarning">#FFFF9412</Color>
+    <Color x:Key="BrandDanger">#FFE5484D</Color>
+    <Color x:Key="BrandIdle">#FF8E8E93</Color>
+
+    <SolidColorBrush x:Key="BrandAccentBrush" Color="{StaticResource BrandAccent}" />
+    <SolidColorBrush x:Key="BrandSuccessBrush" Color="{StaticResource BrandSuccess}" />
+    <SolidColorBrush x:Key="BrandWarningBrush" Color="{StaticResource BrandWarning}" />
+    <SolidColorBrush x:Key="BrandDangerBrush" Color="{StaticResource BrandDanger}" />
+    <SolidColorBrush x:Key="BrandIdleBrush" Color="{StaticResource BrandIdle}" />
+
+    <!-- The app's accent replaces the system accent, as in the custom UI. -->
+    <Color x:Key="SystemAccentColor">#FF007CF7</Color>
+    <Color x:Key="SystemAccentColorLight1">#FF1F8FFF</Color>
+    <Color x:Key="SystemAccentColorLight2">#FF42A0FF</Color>
+    <Color x:Key="SystemAccentColorLight3">#FF7ABDFF</Color>
+    <Color x:Key="SystemAccentColorDark1">#FF006AD4</Color>
+    <Color x:Key="SystemAccentColorDark2">#FF0064C8</Color>
+    <Color x:Key="SystemAccentColorDark3">#FF004A94</Color>
+
+    <x:Double x:Key="BrandCardRadiusValue">14</x:Double>
+    <CornerRadius x:Key="BrandCardRadius">14</CornerRadius>
+    <CornerRadius x:Key="BrandPillRadius">999</CornerRadius>
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="BrandCardBrush" Color="#E6212121" />
+            <SolidColorBrush x:Key="BrandCardSelectedBrush" Color="#29007CF7" />
+            <SolidColorBrush x:Key="BrandBorderBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="BrandBorderStrongBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="BrandActionBrush" Color="#FFF0F0F0" />
+            <SolidColorBrush x:Key="BrandActionHoverBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandMutedTextBrush" Color="#FF979797" />
+            <SolidColorBrush x:Key="BrandDockBrush" Color="#C2141414" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="BrandCardBrush" Color="#F2FFFFFF" />
+            <SolidColorBrush x:Key="BrandCardSelectedBrush" Color="#1F007CF7" />
+            <SolidColorBrush x:Key="BrandBorderBrush" Color="#1A141414" />
+            <SolidColorBrush x:Key="BrandBorderStrongBrush" Color="#2E141414" />
+            <SolidColorBrush x:Key="BrandActionBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandActionHoverBrush" Color="#FF2A2A2A" />
+            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandMutedTextBrush" Color="#FF6B6B70" />
+            <SolidColorBrush x:Key="BrandDockBrush" Color="#CCF5F5F6" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Titles in Outfit, like the custom UI's hero and device names. -->
+    <Style x:Key="BrandTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="TextWrapping" Value="WrapWholeWords" />
+    </Style>
+    <Style x:Key="BrandSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+
+    <!-- A graphite card with a hairline border. -->
+    <Style x:Key="BrandCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BrandCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource BrandCardRadius}" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- The primary action: a light pill on dark, a dark pill on light. Its
+         hover and pressed colours are set where it is used (Resources
+         cannot be set from a style). -->
+    <Style x:Key="BrandPillButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource BrandActionBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandActionTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource BrandPillRadius}" />
+        <Setter Property="Padding" Value="22,9" />
+        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- The phone dock's round buttons. -->
+    <Style x:Key="DockButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+</ResourceDictionary>
