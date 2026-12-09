@@ -9,7 +9,7 @@ namespace IPhoneLink.Core;
 /// <summary>
 /// The Rust engine: commands in, events out on the UI thread. One per app.
 /// </summary>
-public sealed unsafe class Engine
+public sealed class Engine
 {
     public static Engine Shared { get; } = new();
 
@@ -35,7 +35,7 @@ public sealed unsafe class Engine
 
     private Engine() { }
 
-    public void Start(DispatcherQueue queue)
+    public unsafe void Start(DispatcherQueue queue)
     {
         if (_started)
         {
@@ -47,7 +47,7 @@ public sealed unsafe class Engine
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static void OnEvent(nint ctx, byte* json)
+    private static unsafe void OnEvent(nint ctx, byte* json)
     {
         string? text = Marshal.PtrToStringUTF8((nint)json);
         if (text is null)
