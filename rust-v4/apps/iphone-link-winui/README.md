@@ -71,8 +71,19 @@ for x64 and ARM64 on every push to this branch and keeps the zips.
 
 ## Status
 
-The engine is the Windows app's and compiles in CI; the C# app compiles in CI.
-Neither has been tried on a PC with an iPhone yet. Check on a real PC:
+Both the engine and the C# app compile in CI for x64 and ARM64. Neither has
+been tried on a PC with an iPhone yet.
+
+The engine crate runs the Slint app's tests too, as it compiles the same
+sources. On a GitHub runner (no iPhone, no HEVC decoder, no sound device)
+the Slint app's own crate fails 19 of them. The engine fails the same ones,
+apart from the Slint-only UI tests, plus
+`test_tahap278_three_consecutive_airplay_reconnects_zero_pre_decoder_packet_loss`,
+which counts DirectComposition commits. The WinUI build makes none, as the
+SwapChainPanel presents the swap chain itself. The CI workflow runs both
+suites so the difference stays visible.
+
+Check on a real PC:
 
 - the video shows, sharp, at 100% and 150% display scale, and in full screen
 - a click lands where it should, in portrait, landscape and with edge crop
