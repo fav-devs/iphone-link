@@ -1010,6 +1010,28 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
+                            <TextBlock Text="Live output" Style="{StaticResource BrandCaptionStyle}" />
+                            <Border Style="{StaticResource BrandCardStyle}">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="LiveButton" Style="{StaticResource BrandButtonStyle}" Click="OnLiveOutput">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE7F4;" FontSize="13" /><TextBlock x:Name="LiveText" Text="Live output: Off" /></StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource BrandButtonStyle}" Click="OnCopyLiveLink">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" /><TextBlock Text="Copy link" /></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource BrandHintStyle}" FontSize="10.5"
+                                               Text="Sends the mirrored video to a web page on this PC (a slide deck, say), without re-encoding. The link has its key; only this PC can connect." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
                             <TextBlock Text="AI agent (MCP)" Style="{StaticResource BrandCaptionStyle}" />
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="8">

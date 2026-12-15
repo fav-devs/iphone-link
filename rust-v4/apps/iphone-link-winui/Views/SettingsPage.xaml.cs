@@ -35,6 +35,7 @@ public sealed partial class SettingsPage : Page
     private bool _keyboardShown;
     private bool _logsOn;
     private bool _remoteOn;
+    private bool _liveOn;
     private bool _autoDim;
     private readonly DispatcherTimer _cropTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _volumeTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
@@ -230,6 +231,8 @@ public sealed partial class SettingsPage : Page
         _autoDim = prefs.Bool("autoDim");
         AutoDimText.Text = $"Dim when mirroring starts: {(_autoDim ? "On" : "Off")}";
         _remoteOn = prefs.Bool("remoteMcp");
+        _liveOn = prefs.Bool("liveOutput");
+        LiveText.Text = $"Live output: {(_liveOn ? "On" : "Off")}";
         RemoteText.Text = $"Tailscale: {(_remoteOn ? "On" : "Off")}";
         _logsOn = r.Bool("logs");
         ShowLogsButton();
@@ -748,6 +751,34 @@ public sealed partial class SettingsPage : Page
     {
         var r = E.Run(new { cmd = "new_mcp_token" });
         Notice(r.Str("message"));
+    }
+
+    private void OnLiveOutput(object sender, RoutedEventArgs e)
+    {
+        var r = E.Run(new { cmd = "live_output", on = !_liveOn });
+        if (r["ok"]?.GetValue<bool>() == false)
+        {
+            Notice(r.Str("error"), true);
+            _liveOn = false;
+        }
+        else
+        {
+            _liveOn = r.Bool("on");
+            Notice(r.Str("message"));
+        }
+        LiveText.Text = $"Live output: {(_liveOn ? "On" : "Off")}";
+    }
+
+    private void OnCopyLiveLink(object sender, RoutedEventArgs e)
+    {
+        var r = E.Run(new { cmd = "live_link" });
+        if (r["ok"]?.GetValue<bool>() == false)
+        {
+            Notice(r.Str("error"), true);
+            return;
+        }
+        CopyToClipboard(r.Str("text"));
+        Notice("Copied the live output link. Paste it into the page that shows the phone; it contains its key.");
     }
 
     private void OnStartWda(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "start_wda" });

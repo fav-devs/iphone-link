@@ -76,6 +76,9 @@ for x64 and ARM64 on every push to this branch and keeps the zips.
   copy link, dim the iPhone, wake and unlock, mute, keep on top), stop.
 - **AirPlay**: for iOS before 27, Mirror over AirPlay instead (view and sound
   only).
+- **Live output** (Settings > Developer): the mirrored video over a local
+  WebSocket for a web page on this PC, as in the Slint app. Copy link gives
+  the page its address and key.
 - Screenshots go to `Pictures\iPhone Link`, recordings to `Videos\iPhone Link`.
 
 ## Status

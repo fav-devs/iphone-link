@@ -80,6 +80,10 @@ fn apply_remote_mcp(on: bool) {
 /// follows the iPhone.
 pub fn init() {
     apply_remote_mcp(pref_bool("remote_mcp"));
+    // Live output as last chosen (the same pref as the Slint app).
+    if pref_bool("live_output") && iphone_link_apple::live_output::start().is_err() {
+        save_pref("live_output", json!(false));
+    }
     motion::set_enabled(tilt_mode() == "motion");
 }
 
@@ -89,6 +93,7 @@ fn prefs_json() -> Value {
         "tiltMode": tilt_mode(),
         "autoDim": pref_bool("autoDim"),
         "remoteMcp": pref_bool("remote_mcp"),
+        "liveOutput": iphone_link_apple::live_output::is_enabled(),
     })
 }
 
@@ -333,6 +338,23 @@ pub fn command(e: &'static Engine, cmd: &str, req: &Value) -> Option<Result<Valu
             };
             Ok(json!({"message": msg}))
         }
+        // Live output: the mirrored video over a local WebSocket for a web
+        // page on this PC (the Slint app's Developer card of the same name).
+        "live_output" => {
+            let on = req.get("on").and_then(Value::as_bool).unwrap_or(false);
+            if on {
+                iphone_link_apple::live_output::start().map(|_| {
+                    iphone_link_apple::mirror::request_live_pli();
+                    save_pref("live_output", json!(true));
+                    json!({"on": true, "message": "Live output is on. Copy the link into the page that shows the phone."})
+                })
+            } else {
+                iphone_link_apple::live_output::stop();
+                save_pref("live_output", json!(false));
+                Ok(json!({"on": false, "message": "Live output is off."}))
+            }
+        }
+        "live_link" => iphone_link_apple::live_output::link().map(|link| json!({"text": link})),
         "new_mcp_token" => {
             let token = agent_api::new_remote_token();
             save_pref("remote_mcp_token", json!(token));
