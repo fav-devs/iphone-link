@@ -14,13 +14,19 @@
     font: 14px/1.4 system-ui, sans-serif; color: #9a9aa0; text-align: center; padding: 16px;
   }
   #note b { color: #e8e8ea; font-weight: 600; }
+  #info {
+    position: absolute; left: 8px; top: 8px; display: none; white-space: pre;
+    font: 12px/1.4 ui-monospace, monospace; color: #e8e8ea; background: #000a; padding: 6px 8px; border-radius: 6px;
+  }
 </style>
 </head>
 <body>
 <canvas id="screen" width="0" height="0"></canvas>
 <div id="note">Connecting…</div>
+<div id="info"></div>
 <script>
-// The iPhone Link live output, shown full window. Double-click for full screen.
+// The iPhone Link live output, shown full window. Double-click for full screen;
+// D shows the stream's sizes.
 // ?bg=transparent leaves the page clear around the phone (OBS browser source).
 "use strict";
 const params = new URLSearchParams(location.search);
@@ -29,7 +35,9 @@ if (params.get("bg") === "transparent") document.body.classList.add("clear");
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
 const note = document.getElementById("note");
-let decoder = null, crop = { left: 0, top: 0, right: 0, bottom: 0 }, waitKey = true, retry = 500;
+const info = document.getElementById("info");
+let decoder = null, codec = "", crop = { left: 0, top: 0, right: 0, bottom: 0 }, waitKey = true, retry = 500, frames = 0;
+addEventListener("keydown", e => { if (e.key === "d" || e.key === "D") info.style.display = info.style.display === "block" ? "none" : "block"; });
 
 function say(html) { note.innerHTML = html; note.style.display = html ? "" : "none"; }
 
@@ -42,12 +50,20 @@ function fit() {
 addEventListener("resize", fit);
 addEventListener("dblclick", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
+// The decoder hands back the visible picture: the stream's cropping window
+// (the config's "crop") is already taken off, so the whole frame is drawn.
 function draw(frame) {
-  const w = frame.displayWidth - crop.left - crop.right, h = frame.displayHeight - crop.top - crop.bottom;
+  const w = frame.displayWidth, h = frame.displayHeight;
   if (w > 0 && h > 0) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fit(); }
-    ctx.drawImage(frame, crop.left, crop.top, w, h, 0, 0, w, h);
+    ctx.drawImage(frame, 0, 0, w, h);
     say("");
+  }
+  if (info.style.display === "block" && ++frames % 15 === 1) {
+    const v = frame.visibleRect;
+    info.textContent = `${codec}\ndisplay ${w}×${h}\ncoded ${frame.codedWidth}×${frame.codedHeight}` +
+      `\nvisible ${v ? `${v.x},${v.y} ${v.width}×${v.height}` : "?"}\nstream crop ${crop.left},${crop.top},${crop.right},${crop.bottom}` +
+      `\nwindow ${innerWidth}×${innerHeight}, canvas ${canvas.style.width} × ${canvas.style.height}`;
   }
   frame.close();
 }
@@ -58,6 +74,7 @@ async function configure(msg) {
     return;
   }
   crop = msg.crop || crop;
+  codec = msg.codec;
   const description = Uint8Array.from(atob(msg.description), c => c.charCodeAt(0));
   const config = { codec: msg.codec, description, optimizeForLatency: true };
   const ok = await VideoDecoder.isConfigSupported(config).then(r => r.supported, () => false);
