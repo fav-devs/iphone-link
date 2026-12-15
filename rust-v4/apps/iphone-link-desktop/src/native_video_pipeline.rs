@@ -1958,6 +1958,17 @@ impl LiveVideoPipeline {
         }
     }
 
+    /// The size of the source rectangle the last present drew (after the
+    /// aperture, the encoder padding and the crop), in picture pixels before
+    /// rotation; `None` before the first present.
+    pub fn presented_src_size(&self) -> Option<(u32, u32)> {
+        let view = self.view.as_ref()?;
+        let v = view.lock().ok()?;
+        let (l, t, r, b) = v.last_presented_src_rect();
+        let (w, h) = ((r - l).max(0) as u32, (b - t).max(0) as u32);
+        (w > 16 && h > 16).then_some((w, h))
+    }
+
     pub fn detected_pad_trim(&self) -> (u32, u32) {
         unpack_edge_pad(self.detected_pad_packed.load(Ordering::Acquire))
     }

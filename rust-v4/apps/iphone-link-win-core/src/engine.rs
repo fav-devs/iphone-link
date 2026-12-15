@@ -9,7 +9,8 @@
 //! - `start {udid?, transport?, mode?}`, `stop`, `button {name}`,
 //!   `rotate {how}`, `copy_text`, `grab_link`, `paste {text}`, `screenshot`,
 //!   `record`, `media_dir {folder}`, `settings`, `set {patch}`,
-//!   `swapchain`, `video_resize {width, height}`, `video_corner {radius}`, `refresh`, `shutdown`.
+//!   `swapchain`, `video_resize {width, height}`, `video_corner {radius}`, `refresh`, `shutdown`,
+//!   `diagnostic_log`, `logs_folder` (the folder of `winui.log`).
 //!
 //! Events (`{"type": ...}`): `state` (phase, stage, error), `video` (the
 //! picture's size and rotation, first frame), `devices`, `status` (sound,
@@ -78,6 +79,11 @@ pub(crate) fn str_arg<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
+/// Where the log files are: `%LOCALAPPDATA%\iPhoneLink\logs`.
+fn logs_dir() -> Option<std::path::PathBuf> {
+    iphone_link_apple::app_paths::unified_localappdata_dir().map(|d| d.join("logs"))
+}
+
 impl Engine {
     /// Starts the engine once; later calls send the current state again.
     pub fn start(ctx: *mut c_void, cb: EventCallback) {
@@ -85,6 +91,19 @@ impl Engine {
             e.resend();
             return;
         }
+        // The log file, %LOCALAPPDATA%\iPhoneLink\logs\winui.log (the lines are
+        // sanitized: no UDIDs, LAN addresses or user names). A Rust panic is
+        // written there too before the process goes down.
+        if let Some(dir) = logs_dir() {
+            let _ = iphone_link_apple::diag_log::set_file_sink(&dir.join("winui.log"));
+        }
+        let default_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            iphone_link_apple::diag_log::record("panic", &info.to_string());
+            default_hook(info);
+        }));
+        iphone_link_apple::diag_log::record("app", &format!("WinUI engine {} starting", env!("CARGO_PKG_VERSION")));
+
         // The same start as the Slint app (main.rs, NativeRustUi).
         server_v4::set_headless_mode(true);
         let web_dir = server_v4::resolve_web_root();
@@ -607,6 +626,7 @@ impl Engine {
             }
             // The Slint app's "Copy log": the report without personal data.
             "diagnostic_log" => Ok(json!({"text": server_v4::build_zero_pii_diagnostic_report(&self.state)})),
+            "logs_folder" => Ok(json!({"path": logs_dir().map(|d| d.display().to_string()).unwrap_or_default()})),
             "settings" => {
                 lock(&self.last).remove("settings");
                 self.emit_settings();
@@ -744,6 +764,8 @@ impl Engine {
             let _ = recorder::stop();
         }
         let _ = mirror::global_stop_screen();
+        // As the Slint app's close: the iPhone's sound stops with the app.
+        iphone_link_audio::stop_global_pc_audio_bridge();
         if let Some(s) = lock(&self.server).take() {
             s.0.stop();
         }
@@ -757,8 +779,7 @@ impl Engine {
 /// and (every 240 ms) the phase, the stuck-connection watchdog and sound.
 fn tick_loop() {
     let mut n: u64 = 0;
-    let mut starting_since: Option<Instant> = None;
-    let mut stage_since = (String::new(), Instant::now());
+    let mut watch = events::ConnectWatch::default();
     let mut audio_gen: u64 = 0;
     let mut was_running = false;
     loop {
@@ -776,7 +797,7 @@ fn tick_loop() {
         let standalone = mirror::is_airplay_standalone_no_hid_active();
         e.router.update_config(|c| c.airplay_no_hid = standalone);
 
-        let tel = e.with_pipe(|p| (p.telemetry(), p.detected_pad_trim()));
+        let tel = e.with_pipe(|p| (p.telemetry(), p.detected_pad_trim(), p.presented_src_size()));
         let presented = tel.as_ref().map(|t| t.0.presented_frames).unwrap_or(0);
         let running = sphase == "running";
         if running && !was_running {
@@ -796,11 +817,16 @@ fn tick_loop() {
             e.apply_rotation(0);
         }
 
-        if let Some((t, trim)) = &tel {
+        if let Some((t, trim, drawn)) = &tel {
             let rot = e.rotation.load(Ordering::Acquire);
             let upright = events::shown_size(t.width, t.height, *trim, 0);
             *lock(&e.dims) = upright;
-            let (w, h) = events::shown_size_cropped(t.width, t.height, *trim, rot, *lock(&e.crop));
+            // The rectangle the pipeline drew, when it has drawn one: the
+            // window's screen takes exactly that shape, so the picture fills it.
+            let (w, h) = match drawn {
+                Some(d) if has_frame => events::turned(*d, rot),
+                _ => events::shown_size_cropped(t.width, t.height, *trim, rot, *lock(&e.crop)),
+            };
             e.emit_changed(
                 "video",
                 json!({
@@ -838,26 +864,26 @@ fn tick_loop() {
             }),
         );
 
-        // The Slint app's watchdog: give up on a connection that hangs.
-        if sphase == "starting" {
-            let since = *starting_since.get_or_insert_with(Instant::now);
-            if stage_since.0 != stage {
-                stage_since = (stage.clone(), Instant::now());
-            }
-            let stagnant = stage_since.1.elapsed().as_millis() as u64;
-            if let Some(reason) = events::connecting_watchdog(&sphase, airplay, &stage, stagnant, since.elapsed().as_millis() as u64) {
-                starting_since = None;
-                let _ = mirror::global_stop_screen();
-                e.notice(
-                    &format!(
-                        "Connecting took too long ({}). Unlock the iPhone, check the cable or Wi-Fi, and try again.",
-                        if reason == "total_timeout" { "no picture" } else { "stuck" }
-                    ),
-                    true,
-                );
-            }
-        } else {
-            starting_since = None;
+        // The Slint app's watchdog: give up on a connection that hangs. Its
+        // clocks start afresh with each connection and each new step.
+        let reason = watch.observe(
+            mirror::current_live_session_gen(),
+            &sphase,
+            airplay,
+            &stage,
+            str_arg(&screen, "stageDetail"),
+            Instant::now(),
+        );
+        if let Some(reason) = reason {
+            iphone_link_apple::diag_log::record("watchdog", &format!("aborted reason={reason} stage={stage}"));
+            let _ = mirror::global_stop_screen();
+            e.notice(
+                &format!(
+                    "Connecting took too long ({}). Unlock the iPhone, check the cable or Wi-Fi, and try again.",
+                    if reason == "total_timeout" { "no picture" } else { "stuck" }
+                ),
+                true,
+            );
         }
 
         // The iPhone's sound on this PC once the first frame shows (the

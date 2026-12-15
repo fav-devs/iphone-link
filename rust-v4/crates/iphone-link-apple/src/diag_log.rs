@@ -25,6 +25,74 @@ pub fn set_echo_to_stderr(enabled: bool) {
 }
 static RING_BUFFER: OnceLock<Mutex<VecDeque<(String, String)>>> = OnceLock::new();
 
+/// A log file that every recorded (sanitized) line is also appended to.
+struct FileSink {
+    path: std::path::PathBuf,
+    file: std::fs::File,
+    written: u64,
+}
+
+/// When the log file passes this size it becomes `<name>.old` (replacing the
+/// previous one) and a new file starts, so the two never pass twice this.
+const FILE_SINK_MAX_BYTES: u64 = 2 * 1024 * 1024;
+
+static FILE_SINK: OnceLock<Mutex<Option<FileSink>>> = OnceLock::new();
+
+fn file_sink() -> &'static Mutex<Option<FileSink>> {
+    FILE_SINK.get_or_init(|| Mutex::new(None))
+}
+
+/// Also appends every recorded (sanitized) line to `path`, after a line that
+/// marks the start. The lines already in memory are written first, so the file
+/// has the start-up too.
+pub fn set_file_sink(path: &std::path::Path) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    let mut written = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut head = String::from("---- start ----\n");
+    for line in snapshot() {
+        head.push_str(&line);
+        head.push('\n');
+    }
+    file.write_all(head.as_bytes())?;
+    written += head.len() as u64;
+    if let Ok(mut g) = file_sink().lock() {
+        *g = Some(FileSink { path: path.to_path_buf(), file, written });
+    }
+    Ok(())
+}
+
+fn write_to_file_sink(line: &str) {
+    use std::io::Write;
+    let Ok(mut g) = file_sink().lock() else {
+        return;
+    };
+    let Some(sink) = g.as_mut() else {
+        return;
+    };
+    if sink.written > FILE_SINK_MAX_BYTES {
+        let old = sink.path.with_extension("old");
+        let _ = std::fs::remove_file(&old);
+        let _ = std::fs::rename(&sink.path, &old);
+        match std::fs::OpenOptions::new().create(true).append(true).open(&sink.path) {
+            Ok(f) => {
+                sink.file = f;
+                sink.written = 0;
+            }
+            Err(_) => {
+                *g = None;
+                return;
+            }
+        }
+    }
+    if sink.file.write_all(line.as_bytes()).and_then(|_| sink.file.write_all(b"\n")).is_ok() {
+        sink.written += line.len() as u64 + 1;
+    }
+}
+
 fn boot_instant() -> Instant {
     *BOOT_INSTANT.get_or_init(Instant::now)
 }
@@ -282,6 +350,7 @@ pub fn record(category: &str, msg: &str) {
     if ECHO_TO_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
         eprintln!("iphone-link {line}");
     }
+    write_to_file_sink(&line);
     if let Ok(mut g) = ring_buffer().lock() {
         if g.len() >= MAX_RING_ENTRIES {
             evict_one(&mut g);
@@ -316,6 +385,27 @@ pub fn snapshot() -> Vec<String> {
         .lock()
         .map(|g| g.iter().map(|(_, l)| l.clone()).collect())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod file_sink_tests {
+    use super::*;
+
+    #[test]
+    fn file_sink_gets_each_line_sanitized() {
+        let dir = std::env::temp_dir().join(format!("ipl-diag-{}", std::process::id()));
+        let path = dir.join("test.log");
+        let _ = std::fs::remove_dir_all(&dir);
+        set_file_sink(&path).unwrap();
+        record("filesink", "hello from the sink test");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("---- start ----"));
+        assert!(text.contains("[filesink] hello from the sink test"));
+        if let Ok(mut g) = file_sink().lock() {
+            *g = None;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// Clears the ring buffer for isolated unit tests.

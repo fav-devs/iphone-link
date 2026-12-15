@@ -1,5 +1,7 @@
 //! Pure helpers for the engine's events, tested on any host.
 
+use std::time::Instant;
+
 use serde_json::{json, Value};
 
 /// The mirroring phase the app shows, from the mirror runtime's screen status.
@@ -40,12 +42,27 @@ pub fn shown_size(width: u32, height: u32, pad_trim: (u32, u32), rotation: u32) 
     shown_size_cropped(width, height, pad_trim, rotation, (0, 0, 0, 0))
 }
 
-/// The crop setting (top, bottom, left, right; 0..24 points of a 390-point
-/// wide iPhone, as in the Slint app) in pixels of a picture `width` wide.
+/// The width in points of the video view's portrait stage, which the
+/// pipeline counts the crop in (`video_hwnd::NORMAL_PORTRAIT_STAGE_W`; a test
+/// on Windows keeps the two the same).
+pub const CROP_STAGE_W: f64 = 346.0;
+
+/// The crop setting (top, bottom, left, right; 0..24 points of the
+/// [`CROP_STAGE_W`] stage, as the pipeline counts them) in pixels of a picture
+/// `width` wide.
 fn crop_px(width: f64, crop: (u32, u32, u32, u32)) -> (f64, f64, f64, f64) {
-    let s = (width / 390.0).max(1.0);
+    let s = (width / CROP_STAGE_W).max(1.0);
     let c = |v: u32| f64::from(v.min(24)) * s;
     (c(crop.0), c(crop.1), c(crop.2), c(crop.3))
+}
+
+/// An upright size as shown at `rotation`.
+pub fn turned(size: (u32, u32), rotation: u32) -> (u32, u32) {
+    if rotation % 180 == 90 {
+        (size.1, size.0)
+    } else {
+        size
+    }
 }
 
 /// [`shown_size`] less the crop, which applies to the upright picture.
@@ -107,6 +124,51 @@ pub fn connecting_watchdog(phase: &str, airplay: bool, stage: &str, stagnant_ms:
         Some("stage_stagnant")
     } else {
         None
+    }
+}
+
+/// The watchdog's clocks, as the Slint app keeps them (`connecting_started_at`,
+/// `last_stage_key`, `last_stage_change_at`): they start afresh with every
+/// connection (a new session generation, or any tick that is not
+/// connecting), and a new step (stage or detail) restarts the stuck clock.
+#[derive(Debug, Default)]
+pub struct ConnectWatch {
+    gen: u64,
+    started: Option<Instant>,
+    key: String,
+    changed: Option<Instant>,
+}
+
+impl ConnectWatch {
+    /// One tick; `Some(reason)` when the connection should be given up.
+    pub fn observe(
+        &mut self,
+        gen: u64,
+        phase: &str,
+        airplay: bool,
+        stage: &str,
+        detail: &str,
+        now: Instant,
+    ) -> Option<&'static str> {
+        if phase != "starting" || airplay || stage == "waiting_airplay" || gen != self.gen {
+            *self = ConnectWatch { gen, ..ConnectWatch::default() };
+            if phase != "starting" || airplay || stage == "waiting_airplay" {
+                return None;
+            }
+        }
+        let started = *self.started.get_or_insert(now);
+        let key = format!("{stage}|{}", detail.trim());
+        if self.changed.is_none() || self.key != key {
+            self.key = key;
+            self.changed = Some(now);
+        }
+        let stagnant = now.saturating_duration_since(self.changed.unwrap_or(now)).as_millis() as u64;
+        let total = now.saturating_duration_since(started).as_millis() as u64;
+        let reason = connecting_watchdog(phase, airplay, stage, stagnant, total);
+        if reason.is_some() {
+            *self = ConnectWatch { gen, ..ConnectWatch::default() };
+        }
+        reason
     }
 }
 
@@ -206,6 +268,20 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    fn crop_stage_is_the_pipelines() {
+        assert_eq!(CROP_STAGE_W, f64::from(iphone_link_video::video_hwnd::NORMAL_PORTRAIT_STAGE_W));
+    }
+
+    #[test]
+    fn turned_swaps_sideways() {
+        assert_eq!(turned((1170, 2532), 0), (1170, 2532));
+        assert_eq!(turned((1170, 2532), 90), (2532, 1170));
+        assert_eq!(turned((1170, 2532), 180), (1170, 2532));
+        assert_eq!(turned((1170, 2532), 270), (2532, 1170));
+    }
+
+    #[test]
     fn shown_size_trims_and_turns() {
         assert_eq!(shown_size(1184, 2560, (0, 4), 0), (1184, 2556));
         assert_eq!(shown_size(1184, 2560, (0, 0), 90), (2560, 1184));
@@ -219,6 +295,27 @@ mod tests {
         assert_eq!(connecting_watchdog("starting", false, "x", 0, 91_000), Some("total_timeout"));
         assert_eq!(connecting_watchdog("running", false, "x", 99_000, 99_000), None);
         assert_eq!(connecting_watchdog("starting", true, "x", 99_000, 99_000), None);
+    }
+
+    #[test]
+    fn watchdog_starts_afresh_for_each_connection() {
+        use std::time::Duration;
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let mut w = ConnectWatch::default();
+        assert_eq!(w.observe(1, "starting", false, "connecting", "tunnel", at(0)), None);
+        assert_eq!(w.observe(1, "starting", false, "connecting", "tunnel", at(25_000)), Some("stage_stagnant"));
+        // The session failed in "connecting"; minutes later the next one
+        // starts in the same stage and must get its own 25 s.
+        assert_eq!(w.observe(2, "error", false, "", "", at(60_000)), None);
+        assert_eq!(w.observe(3, "starting", false, "connecting", "tunnel", at(300_000)), None);
+        assert_eq!(w.observe(3, "starting", false, "connecting", "tunnel", at(310_000)), None);
+        // A new session between two ticks (no idle tick seen) starts afresh too.
+        assert_eq!(w.observe(5, "starting", false, "connecting", "tunnel", at(330_000)), None);
+        // A new step (detail) restarts the stuck clock, as in the Slint app.
+        assert_eq!(w.observe(5, "starting", false, "connecting", "DisplayService", at(350_000)), None);
+        assert_eq!(w.observe(5, "starting", false, "connecting", "DisplayService", at(370_000)), None);
+        assert_eq!(w.observe(5, "starting", false, "connecting", "DisplayService", at(375_000)), Some("stage_stagnant"));
     }
 
     #[test]
@@ -259,12 +356,13 @@ mod tests {
 
     #[test]
     fn crop_shrinks_the_shown_picture_and_moves_touch() {
-        // 1170 wide: 3 px a point; 10 points top and bottom.
-        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 0, (10, 10, 0, 0)), (1170, 2472));
-        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 90, (10, 10, 0, 0)), (2472, 1170));
+        // 1170 wide on the 346-point stage: 3.38 px a point; 10 points top and
+        // bottom are 33.8 px each.
+        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 0, (10, 10, 0, 0)), (1170, 2464));
+        assert_eq!(shown_size_cropped(1170, 2532, (0, 0), 90, (10, 10, 0, 0)), (2464, 1170));
         let (x, y) = shown_norm_to_hid(0.0, 0.0, 0, (1170, 2532), (10, 10, 0, 0));
         assert_eq!(x, 0);
-        assert_eq!(y, (30.0 / 2532.0 * 65535.0_f64).round() as u16);
+        assert_eq!(y, (10.0 * 1170.0 / 346.0 / 2532.0 * 65535.0_f64).round() as u16);
         // No crop: the corners map to the corners, turned with the picture.
         assert_eq!(shown_norm_to_hid(1.0, 1.0, 0, (1170, 2532), (0, 0, 0, 0)), (65535, 65535));
         assert_eq!(shown_norm_to_hid(0.0, 0.0, 90, (1170, 2532), (0, 0, 0, 0)), (0, 65535));
