@@ -9,7 +9,7 @@ the system title bar) around the custom UI's own layout and look:
   with the device picker and the Cable / Wi-Fi switch
 - errors on the phone screen, with Copy log and Dismiss
 - the status pill with its coloured dot in the title bar
-- Settings as the 360 px drawer on the right with its icon rail (Controls,
+- Settings as the drawer on the right with its icon rail (Controls,
   Display, Audio, Input, iPhone, Connect, Developer, About), control tiles,
   pill sliders and segmented switches
 - the iPhone in its bezel while mirroring, 3D tilt, and the floating dock of

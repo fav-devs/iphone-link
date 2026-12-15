@@ -166,7 +166,7 @@ public sealed partial class MainWindow : Window
             if (canResize)
             {
                 var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-                int add = (int)Math.Round(360 * Scale);
+                int add = (int)Math.Round(Drawer.Width * Scale);
                 var size = AppWindow.Size;
                 var pos = AppWindow.Position;
                 int w = Math.Min(size.Width + add, area.Width);

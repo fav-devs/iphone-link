@@ -634,7 +634,7 @@ public sealed partial class HomePage : Page
             Island.CornerRadius = new CornerRadius(w * 0.085 / 2);
             Island.Margin = new Thickness(0, bezel + h * 0.022, 0, 0);
             Island.Visibility = ipad ? Visibility.Collapsed : Visibility.Visible;
-            ClipScreen(sw, sh, radius);
+            ClipScreen(sw, sh, radius, sw, sh);
             UpdateStandby();
             return;
         }
@@ -668,24 +668,29 @@ public sealed partial class HomePage : Page
 
         radius = fullScreen ? 0 : Math.Min(sw, sh) * (ipad ? 0.06 : 0.13);
         Bezel.CornerRadius = new CornerRadius(radius + bezel);
-        ClipScreen(sw, sh, radius);
+        ClipScreen(sw, sh, radius, vw, vh);
     }
 
-    /// <summary>Rounds the screen: the panel's own corners and a clip for the video.</summary>
-    private void ClipScreen(double w, double h, double radius)
+    /// <summary>
+    /// Rounds the screen. XAML's CornerRadius rounds the standby and connecting
+    /// screens but not a SwapChainPanel's picture, so the video panel gets
+    /// its own composition clip: the screen's rounded rectangle, in the
+    /// panel's coordinates (the panel is centred, and larger when zoomed).
+    /// </summary>
+    private void ClipScreen(double w, double h, double radius, double vw, double vh)
     {
         var corners = new CornerRadius(radius);
         Screen.CornerRadius = corners;
         Standby.CornerRadius = corners;
         Overlay.CornerRadius = corners;
 
-        var visual = ElementCompositionPreview.GetElementVisual(Screen);
-        var c = visual.Compositor;
+        var visual = ElementCompositionPreview.GetElementVisual(VideoPanel);
         if (_screenClip is null)
         {
-            _screenClip = c.CreateRoundedRectangleGeometry();
-            visual.Clip = c.CreateGeometricClip(_screenClip);
+            _screenClip = visual.Compositor.CreateRoundedRectangleGeometry();
+            visual.Clip = visual.Compositor.CreateGeometricClip(_screenClip);
         }
+        _screenClip.Offset = new Vector2((float)((vw - w) / 2), (float)((vh - h) / 2));
         _screenClip.Size = new Vector2((float)w, (float)h);
         _screenClip.CornerRadius = new Vector2((float)radius, (float)radius);
     }

@@ -85,7 +85,7 @@
             <Border
                 x:Name="Drawer"
                 Grid.Column="1"
-                Width="360"
+                Width="420"
                 Visibility="Collapsed"
                 Background="{ThemeResource BrandChromeBrush}"
                 BorderBrush="{ThemeResource BrandBorderBrush}"

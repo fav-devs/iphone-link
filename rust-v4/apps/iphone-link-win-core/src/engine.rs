@@ -125,6 +125,11 @@ impl Engine {
                 // The app sizes the panel to the picture's shape, so the
                 // swap chain shows it whole; the crop is the pipeline's.
                 p.set_fit_mode(FitMode::AutoFit);
+                // The pipeline starts hidden, and its render thread then
+                // presents only the first frame. The Slint app shows it when
+                // the stage appears; here the SwapChainPanel is the stage
+                // (XAML hides it when not mirroring), so it always presents.
+                p.set_visible(true);
                 p.set_auto_rotate_enabled(auto_rotate);
                 p.set_crop(crop.0, crop.1, crop.2, crop.3);
                 (Some(Pipe(p)), String::new())
