@@ -45,18 +45,28 @@ cd rust-v4/apps/iphone-link-winui
 ./build.ps1                  # x64, Release
 ./build.ps1 -Platform ARM64
 ./build.ps1 -Zip             # also dist/iPhone-Link-WinUI-<platform>-v<version>.zip
+./build.ps1 -Installer       # also dist/iPhone-Link-WinUI-<platform>-v<version>-Installer.exe
 ```
 
 The app is in `bin/publish/<platform>`: `iPhoneLink.exe` with the engine,
 `zlaac.dll` and `playfair.dll` (AirPlay sound) and `web/`. It is unpackaged
-and self-contained, so the folder runs as it is; no installer and no .NET or
-Windows App SDK to install.
+and self-contained, so the folder runs as it is, with no .NET or Windows App
+SDK to install.
+
+`-Installer` wraps that folder in an installer with Inno Setup 6.3 or later
+(`installer/iPhoneLink.iss`). It installs to Program Files with a Start menu
+shortcut and an uninstaller, and a newer installer updates the installed copy.
+Settings and pairing records stay in `%LOCALAPPDATA%\iPhoneLink`. It is named
+`...-Installer.exe`, not `...-Setup.exe`, because the original Windows app's
+updater (5.1.0 and earlier) takes any release file with "setup" in its name as
+its own update.
 
 To work on it in Visual Studio, run `./build.ps1` once (it puts the engine in
 `native/<platform>`), then open `IPhoneLink.WinUI.csproj`.
 
 The **WinUI build** workflow (`.github/workflows/winui-build.yml`) builds it
-for x64 and ARM64 on every push to this branch and keeps the zips.
+for x64 and ARM64 on every push to this branch and to main, and keeps the zips
+and installers. On a `v*` tag it also adds them to the tag's release.
 
 ## Using it
 

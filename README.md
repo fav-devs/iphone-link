@@ -148,7 +148,9 @@ cd rust-v4/apps/iphone-link-winui
 ./build.ps1
 ```
 
-GitHub Actions builds the Windows zips: `.github/workflows/windows-build.yml` builds the original app and `.github/workflows/winui-build.yml` builds the WinUI app for x64 and ARM64. Run them by hand from the Actions tab, or push a `v*` tag to attach the zips to a draft release.
+`./build.ps1 -Installer` also makes the installer (it needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later).
+
+GitHub Actions builds the Windows zips: `.github/workflows/windows-build.yml` builds the original app and `.github/workflows/winui-build.yml` builds the WinUI app's zips and installers for x64 and ARM64. Run them by hand from the Actions tab, or push a `v*` tag to attach them to the tag's release.
 
 ## Download
 
@@ -157,12 +159,14 @@ Builds are on the [releases page](https://github.com/fav-devs/iphone-link/releas
 | File | What it is |
 |---|---|
 | `iPhone-Link-Win64-Native-Rust-v<version>.zip` | The Windows app with the original custom UI (x64) |
-| `iPhone-Link-WinUI-x64-v<version>.zip` | The WinUI 3 Windows app, x64 |
-| `iPhone-Link-WinUI-ARM64-v<version>.zip` | The WinUI 3 Windows app, ARM64 |
+| `iPhone-Link-WinUI-x64-v<version>-Installer.exe` | The WinUI 3 Windows app's installer, x64 |
+| `iPhone-Link-WinUI-ARM64-v<version>-Installer.exe` | The WinUI 3 Windows app's installer, ARM64 |
+| `iPhone-Link-WinUI-x64-v<version>.zip` | The WinUI 3 Windows app, x64, portable |
+| `iPhone-Link-WinUI-ARM64-v<version>.zip` | The WinUI 3 Windows app, ARM64, portable |
 | `iPhone-Link-<version>-mac.zip` | The Mac app |
 | `LinkMotion-<version>-unsigned.ipa` | The Link Motion iPhone app |
 
-The Mac app is not notarized (right-click, then Open, the first time) and the iPhone app is an unsigned IPA you sideload with your own Apple ID. Release 5.2.0 is a Windows release: the Mac app and the iPhone app are the ones in [5.1.0](https://github.com/fav-devs/iphone-link/releases/tag/v5.1.0).
+The WinUI installer is not code-signed, so SmartScreen warns the first time (More info, then Run anyway). The Mac app is not notarized (right-click, then Open, the first time) and the iPhone app is an unsigned IPA you sideload with your own Apple ID. Release 5.2.0 is a Windows release: the Mac app and the iPhone app are the ones in [5.1.0](https://github.com/fav-devs/iphone-link/releases/tag/v5.1.0).
 
 ## Status
 

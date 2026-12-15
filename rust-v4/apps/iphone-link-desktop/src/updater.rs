@@ -846,6 +846,11 @@ pub fn parse_github_releases_json(raw_json: &str, channel: &str) -> Result<Updat
                 continue;
             }
             let nl = name.to_ascii_lowercase();
+            // The WinUI app's zips and installers share the release; they are
+            // a different app, never this one's update.
+            if nl.contains("winui") {
+                continue;
+            }
             if first_asset_url.is_empty() {
                 first_asset_url = dl.to_string();
             }
@@ -1059,7 +1064,7 @@ mod tests {
             concat!(
                 r#"[{{"tag_name":"v5.3.0","draft":true,"prerelease":false,"html_url":"{rel}/tag/v5.3.0","body":"Draft","assets":[{{"name":"iPhone-Link-Win64-Native-Rust-v5.3.0.zip","browser_download_url":"{rel}/download/v5.3.0/iPhone-Link-Win64-Native-Rust-v5.3.0.zip"}}]}},"#,
                 r#"{{"tag_name":"v5.2.0-beta.1","draft":false,"prerelease":true,"html_url":"{rel}/tag/v5.2.0-beta.1","body":"Beta channel release","assets":[{{"name":"iPhone-Link-v5.2.0-beta.1-Setup.exe","browser_download_url":"{rel}/download/v5.2.0-beta.1/iPhone-Link-v5.2.0-beta.1-Setup.exe"}},{{"name":"iPhone-Link-Win64-Native-Rust-v5.2.0-beta.1.zip","browser_download_url":"{rel}/download/v5.2.0-beta.1/iPhone-Link-Win64-Native-Rust-v5.2.0-beta.1.zip"}}]}},"#,
-                r#"{{"tag_name":"v5.1.0","draft":false,"prerelease":false,"html_url":"{rel}/tag/v5.1.0","body":"Stable v5.1.0 release","assets":[{{"name":"iPhone-Link-v5.1.0-Setup.exe","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-v5.1.0-Setup.exe"}},{{"name":"iPhone-Link-Win64-Native-Rust-v5.1.0.zip","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-Win64-Native-Rust-v5.1.0.zip"}}]}},"#,
+                r#"{{"tag_name":"v5.1.0","draft":false,"prerelease":false,"html_url":"{rel}/tag/v5.1.0","body":"Stable v5.1.0 release","assets":[{{"name":"iPhone-Link-WinUI-x64-v5.1.0.zip","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-WinUI-x64-v5.1.0.zip"}},{{"name":"iPhone-Link-WinUI-x64-v5.1.0-Setup.exe","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-WinUI-x64-v5.1.0-Setup.exe"}},{{"name":"iPhone-Link-v5.1.0-Setup.exe","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-v5.1.0-Setup.exe"}},{{"name":"iPhone-Link-Win64-Native-Rust-v5.1.0.zip","browser_download_url":"{rel}/download/v5.1.0/iPhone-Link-Win64-Native-Rust-v5.1.0.zip"}}]}},"#,
                 r#"{{"tag_name":"v5.0.0","draft":false,"prerelease":false,"html_url":"{rel}/tag/v5.0.0","body":"Baseline v5.0.0","assets":[{{"name":"iPhone-Link-Win64-Native-Rust-v5.0.0.zip","browser_download_url":"{rel}/download/v5.0.0/iPhone-Link-Win64-Native-Rust-v5.0.0.zip"}}]}}]"#
             ),
             rel = rel_base
@@ -1090,6 +1095,7 @@ mod tests {
         assert_eq!(stable_res.status, "update_available");
         assert!(!stable_res.offline_fallback);
         assert!(stable_res.download_url.contains("Win64-Native-Rust-v5.1.0.zip") || stable_res.download_url.contains("v5.1.0-Setup.exe"));
+        assert!(!stable_res.download_url.contains("WinUI"), "the WinUI app's files are never this app's update");
         assert!(is_allowed_github_release_url(&stable_res.release_url));
 
         let beta_res = check_github_updates_native("beta", Some(&api_url));

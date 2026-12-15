@@ -106,7 +106,7 @@ jobs:
 
   build:
     runs-on: windows-latest
-    # Writes the zips to the release of a v* tag (beside the Slint app's).
+    # Writes the zips and installers to the release of a v* tag (beside the Slint app's).
     permissions:
       contents: write
     strategy:
@@ -136,36 +136,51 @@ jobs:
             rust-v4/target
           key: winui-cargo-${{ matrix.platform }}-${{ hashFiles('rust-v4/Cargo.lock') }}
 
+      # 6.3 or later, for the installer's x64compatible architecture.
+      - name: Install Inno Setup
+        run: choco upgrade innosetup -y --no-progress
+
       - name: Build
-        run: ./rust-v4/apps/iphone-link-winui/build.ps1 -Platform ${{ matrix.platform }} -Zip
+        run: ./rust-v4/apps/iphone-link-winui/build.ps1 -Platform ${{ matrix.platform }} -Zip -Installer
 
       - uses: actions/upload-artifact@v4
         with:
           name: iPhone-Link-WinUI-${{ matrix.platform }}
           path: dist/*.zip
 
-      # The Slint workflow (windows-build.yml) makes the tag's draft release.
-      # Wait for it, so the two workflows never make two drafts for one tag.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-Link-WinUI-${{ matrix.platform }}-Installer
+          path: dist/*-Installer.exe
+
+      # The Slint workflow (windows-build.yml) makes the tag's draft release
+      # with its zip. Wait for that zip, so the two workflows never make two
+      # drafts for one tag, and the Slint zip is the release's first file: the
+      # Slint app's updater in 5.1.0 and earlier takes the first zip with
+      # "win" in its name.
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          $files = @(Get-ChildItem dist/*.zip, dist/*-Installer.exe | ForEach-Object FullName)
           $found = $false
           for ($i = 0; $i -lt 60; $i++) {
-            gh release view $tag --json tagName 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { $found = $true; break }
+            $names = gh release view $tag --json assets --jq '.assets[].name' 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              $found = $true
+              if ($names -match '^iPhone-Link-Win64-Native-Rust-') { break }
+            }
             Start-Sleep -Seconds 30
           }
           if (-not $found) {
             gh release create $tag --draft --title $tag --notes "Builds of $tag."
           }
-          gh release upload $tag $zip.FullName --clobber
+          gh release upload $tag @files --clobber
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-  # Publishes the tag's release once every Windows zip is on it, with the notes
+  # Publishes the tag's release once every Windows file is on it, with the notes
   # in .github/release-notes/<tag>.md. With no notes file it stays a draft.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -183,7 +198,9 @@ jobs:
           notes=".github/release-notes/$TAG.md"
           if [ ! -f "$notes" ]; then echo "No $notes: the release stays a draft."; exit 0; fi
           version="${TAG#v}"
-          want=("iPhone-Link-Win64-Native-Rust-$TAG.zip" "iPhone-Link-WinUI-x64-$TAG.zip" "iPhone-Link-WinUI-ARM64-$TAG.zip")
+          want=("iPhone-Link-Win64-Native-Rust-$TAG.zip"
+                "iPhone-Link-WinUI-x64-$TAG.zip" "iPhone-Link-WinUI-ARM64-$TAG.zip"
+                "iPhone-Link-WinUI-x64-$TAG-Installer.exe" "iPhone-Link-WinUI-ARM64-$TAG-Installer.exe")
           for i in $(seq 1 60); do
             have=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
             missing=0
@@ -191,5 +208,5 @@ jobs:
             [ "$missing" = 0 ] && break
             sleep 30
           done
-          if [ "$missing" != 0 ]; then echo "Not every zip is on the release:"; echo "$have"; exit 1; fi
+          if [ "$missing" != 0 ]; then echo "Not every file is on the release:"; echo "$have"; exit 1; fi
           gh release edit "$TAG" --title "iPhone Link $version" --notes-file "$notes" --draft=false
