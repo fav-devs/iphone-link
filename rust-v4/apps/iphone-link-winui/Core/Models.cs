@@ -70,7 +70,7 @@ public sealed record DeviceCard(
         o.Str("udid"), o.Str("name"), o.Str("model"), o.Str("title"), o.Str("line"), o.Str("badge"),
         o.Bool("usb"), o.Bool("wifi"), o.Str("ip"), o.Bool("online"), o.Bool("selected"));
 
-    public string Glyph => Model.Contains("iPad", StringComparison.OrdinalIgnoreCase) ? "" : "";
+    public string Glyph => Model.Contains("iPad", StringComparison.OrdinalIgnoreCase) ? "\uE70A" : "\uE8EA";
 }
 
 /// <summary>The engine's "status" event: recording, sound, the dimmed screen.</summary>

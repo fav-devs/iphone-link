@@ -5,27 +5,40 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Core;
 
 namespace IPhoneLink.Views;
 
 /// <summary>
-/// The launch screen (pick the iPhone, USB or Wi-Fi, start) and the stage
-/// (the iPhone in its frame, the connect steps, the dock).
+/// The Slint app's home and stage on one phone frame. Idle (or after an
+/// error) the screen shows the start button and the dock picks the iPhone
+/// and cable or Wi-Fi; connecting, the orb and the steps; mirroring, the
+/// video and the phone dock.
 /// </summary>
 public sealed partial class HomePage : Page
 {
     private static Engine E => Engine.Shared;
 
+    private enum View { Home, Connecting, Mirroring }
+
+    private View _view = View.Home;
     private nint _swapChain;
-    private bool _syncingDevices;
+    private bool _syncing;
     private bool _pointerDown;
     private Windows.Foundation.Point _lastPoint;
     private char _highSurrogate;
+    private string _dismissedError = "";
+    private DateTime _startedAt = DateTime.MinValue;
+    private readonly DispatcherTimer _startCheck = new() { Interval = TimeSpan.FromSeconds(4.5) };
 
     // Tilt (off, mouse or motion), eased towards its target every frame.
     private string _tiltMode = "off";
@@ -35,11 +48,20 @@ public sealed partial class HomePage : Page
     private Windows.Foundation.Point _pagePointer;
 
     private CompositionRoundedRectangleGeometry? _screenClip;
+    private Storyboard? _orbPulse;
 
     public HomePage()
     {
         InitializeComponent();
-        TransportSegmented.SelectedIndex = E.Settings.Str("transport") == "wifi" ? 1 : 0;
+        _orbPulse = Resources["OrbPulse"] as Storyboard;
+        PickerFlyout.Closed += (_, _) => DeviceChevron.Glyph = "\uE76C";
+        // If the engine still says idle a moment after Start, go back home.
+        _startCheck.Tick += (_, _) =>
+        {
+            _startCheck.Stop();
+            OnState(E.State);
+        };
+        SetTransportTab(E.Settings.Str("transport") == "wifi" ? "wifi" : "usb");
 
         Loaded += (_, _) =>
         {
@@ -50,7 +72,6 @@ public sealed partial class HomePage : Page
             OnSettings(E.Settings);
             OnDevices(E.Devices);
             OnState(E.State);
-            OnVideo(E.Video);
             RefreshTiltMode();
         };
         Unloaded += (_, _) =>
@@ -63,216 +84,499 @@ public sealed partial class HomePage : Page
         };
     }
 
-    // ================= launch =================
+    // ================= the iPhone, cable or Wi-Fi =================
 
-    private string Transport => TransportSegmented.SelectedIndex == 1 ? "wifi" : "usb";
+    private string Transport => WifiTab.IsChecked == true ? "wifi" : "usb";
+
+    private void SetTransportTab(string transport)
+    {
+        _syncing = true;
+        if (transport == "wifi")
+        {
+            WifiTab.IsChecked = true;
+        }
+        else
+        {
+            CableTab.IsChecked = true;
+        }
+        _syncing = false;
+    }
 
     private void OnSettings(JsonObject s)
     {
-        int index = s.Str("transport") == "wifi" ? 1 : 0;
-        if (TransportSegmented.SelectedIndex != index)
+        if (s.ContainsKey("transport"))
         {
-            TransportSegmented.SelectedIndex = index;
+            SetTransportTab(s.Str("transport") == "wifi" ? "wifi" : "usb");
         }
         LayoutPhone();
-        UpdateDock();
+        UpdateDocks();
     }
 
-    private async void OnTransportChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnTransportChecked(object sender, RoutedEventArgs e)
     {
-        bool wifi = Transport == "wifi";
-        WifiCard.Visibility = wifi ? Visibility.Visible : Visibility.Collapsed;
-        NoDevicesHint.Text = wifi
-            ? "Set up Wi-Fi below with the cable plugged in once, or scan the network."
-            : "Plug it in with a cable, unlock it and tap Trust.";
-        if (E.Settings.ContainsKey("transport") && E.Settings.Str("transport") != Transport)
+        UpdateStandby();
+        if (_syncing || E.State.IsActive)
+        {
+            return;
+        }
+        if (E.Settings.Str("transport") != Transport)
         {
             await E.SetAsync(new { transport = Transport });
         }
     }
 
+    private IReadOnlyList<DeviceCard> _devices = [];
+
+    private DeviceCard? SelectedDevice =>
+        _devices.FirstOrDefault(d => d.Selected) ?? _devices.FirstOrDefault();
+
     private void OnDevices(IReadOnlyList<DeviceCard> devices)
     {
-        _syncingDevices = true;
-        DeviceList.ItemsSource = devices;
-        var selected = devices.FirstOrDefault(d => d.Selected) ?? devices.FirstOrDefault();
-        DeviceList.SelectedItem = selected;
-        _syncingDevices = false;
-        NoDevices.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DeviceList.Visibility = devices.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _devices = devices;
+        var d = SelectedDevice;
+        DeviceName.Text = d is null
+            ? (E.State.IsActive ? "Connecting..." : "No iPhone found")
+            : d.Name.Length > 0 ? d.Name : d.Title;
+        DeviceDot.Fill = Brand(d is { Online: true } ? "BrandSuccessBrush" : "BrandIdleBrush");
+        DeviceCount.Text = $"{devices.Count} devices";
+        DeviceCount.Visibility = devices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        DeviceChevron.Visibility = d is null ? Visibility.Collapsed : Visibility.Visible;
+
+        // An iPhone that is only on one of cable and Wi-Fi: pick that one,
+        // so Start does not look for a cable that is not there.
+        if (d is not null && !E.State.IsActive)
+        {
+            if (d.Wifi && !d.Usb && Transport == "usb")
+            {
+                SetTransportTab("wifi");
+                _ = E.SetAsync(new { transport = "wifi" });
+            }
+            else if (d.Usb && !d.Wifi && Transport == "wifi")
+            {
+                SetTransportTab("usb");
+                _ = E.SetAsync(new { transport = "usb" });
+            }
+        }
+        BuildPicker();
+        UpdateStandby();
     }
 
-    private void OnDeviceSelected(object sender, SelectionChangedEventArgs e)
+    private void OnDeviceRow(object sender, RoutedEventArgs e)
     {
-        if (_syncingDevices || DeviceList.SelectedItem is not DeviceCard d)
+        if (_devices.Count > 0 && !E.State.IsActive)
         {
-            return;
-        }
-        _ = E.ApiAsync("POST", "/api/device/select", new { udid = d.Udid });
-        // Wi-Fi only: pick the transport the iPhone can use.
-        if (!d.Usb && d.Wifi && Transport == "usb")
-        {
-            TransportSegmented.SelectedIndex = 1;
+            BuildPicker();
+            DeviceChevron.Glyph = "\uE70D";
+            FlyoutBase.ShowAttachedFlyout(DeviceRow);
         }
     }
 
-    private DeviceCard? SelectedDevice => DeviceList.SelectedItem as DeviceCard;
+    /// <summary>The picker: one row per iPhone, a dot, its name and model.</summary>
+    private void BuildPicker()
+    {
+        PickerList.Children.Clear();
+        PickerList.Width = Math.Max(240, HomeDock.ActualWidth - 2);
+        PickerList.Children.Add(new TextBlock
+        {
+            Text = "Devices",
+            Style = (Style)Application.Current.Resources["BrandSmallStyle"],
+            FontFamily = (FontFamily)Application.Current.Resources["BrandFont"],
+            Margin = new Thickness(8, 4, 0, 4),
+        });
+        foreach (var d in _devices)
+        {
+            bool selected = d == SelectedDevice;
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = Brand(d.Online ? "BrandSuccessBrush" : "BrandIdleBrush"),
+            });
+            var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            texts.Children.Add(new TextBlock
+            {
+                Text = d.Name.Length > 0 ? d.Name : d.Title,
+                Style = (Style)Application.Current.Resources["BrandLabelStyle"],
+            });
+            texts.Children.Add(new TextBlock
+            {
+                Text = $"{d.Model} · {d.Badge}",
+                Style = (Style)Application.Current.Resources["BrandSmallStyle"],
+                Foreground = Brand(selected ? "BrandAccentTextBrush" : "BrandMutedTextBrush"),
+            });
+            Grid.SetColumn(texts, 1);
+            row.Children.Add(texts);
+            if (selected)
+            {
+                var check = new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = Brand("BrandAccentTextBrush") };
+                Grid.SetColumn(check, 2);
+                row.Children.Add(check);
+            }
+            var button = new Button
+            {
+                Style = (Style)Application.Current.Resources["BrandButtonStyle"],
+                Background = selected ? Brand("BrandAccentSoftBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Height = 46,
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10, 0, 10, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = row,
+                Tag = d.Udid,
+            };
+            button.Click += OnPick;
+            PickerList.Children.Add(button);
+        }
+    }
+
+    private void OnPick(object sender, RoutedEventArgs e)
+    {
+        PickerFlyout.Hide();
+        DeviceChevron.Glyph = "\uE76C";
+        if (sender is Button { Tag: string udid })
+        {
+            _ = E.ApiAsync("POST", "/api/device/select", new { udid });
+            E.Fire(new { cmd = "refresh" });
+        }
+    }
+
+    private void OnRefresh(object sender, RoutedEventArgs e)
+    {
+        if (!E.State.IsActive)
+        {
+            E.Fire(new { cmd = "refresh" });
+        }
+    }
+
+    // ================= start, stop, errors =================
+
+    /// <summary>Cable or Wi-Fi as the tab says, unless the iPhone is only on the other.</summary>
+    private string StartTransport()
+    {
+        var d = SelectedDevice;
+        string tr = Transport;
+        if (d is not null)
+        {
+            if (tr == "usb" && !d.Usb && d.Wifi)
+            {
+                tr = "wifi";
+            }
+            else if (tr == "wifi" && !d.Wifi && d.Usb)
+            {
+                tr = "usb";
+            }
+        }
+        return tr;
+    }
 
     private void OnStart(object sender, RoutedEventArgs e) => Start("auto");
 
-    private void OnAirPlay(object sender, RoutedEventArgs e) => Start("airplay");
-
-    private void Start(string mode)
+    public void Start(string mode)
     {
-        E.Fire(new { cmd = "start", udid = SelectedDevice?.Udid ?? "", transport = Transport, mode });
-        ShowStage(true);
-    }
-
-    private void OnRefresh(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "refresh" });
-
-    private async void OnWifiSetup(object sender, RoutedEventArgs e)
-    {
-        App.Window?.ShowNotice(new Notice("Setting up Wi-Fi...", false, true));
-        Actions.Report(await E.ApiAsync("POST", "/api/wifi/pair", new { udid = SelectedDevice?.Udid ?? "" }));
-        E.Fire(new { cmd = "refresh" });
-    }
-
-    private async void OnWifiScan(object sender, RoutedEventArgs e)
-    {
-        App.Window?.ShowNotice(new Notice("Looking for iPhones on this network...", false, true));
-        var r = await E.ApiAsync("POST", "/api/wifi/scan", new { });
-        App.Window?.ShowNotice(new Notice("", false, false));
-        Actions.Report(r);
-        E.Fire(new { cmd = "refresh" });
-    }
-
-    private void OnIpKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Enter)
-        {
-            OnConnectIp(sender, e);
-        }
-    }
-
-    private async void OnConnectIp(object sender, RoutedEventArgs e)
-    {
-        var r = await E.RunAsync(new { cmd = "connect_ip", ip = IpBox.Text });
-        if (r["ok"]?.GetValue<bool>() == true)
-        {
-            ShowStage(true);
-        }
-        else
-        {
-            App.Window?.ShowNotice(new Notice(r.Str("error"), true, false));
-        }
-    }
-
-    // ================= stage =================
-
-    private void ShowStage(bool stage)
-    {
-        if (stage && StageView.Visibility != Visibility.Visible)
-        {
-            _stageShownAt = DateTime.UtcNow;
-        }
-        LaunchView.Visibility = stage ? Visibility.Collapsed : Visibility.Visible;
-        StageView.Visibility = stage ? Visibility.Visible : Visibility.Collapsed;
-        if (stage)
-        {
-            LayoutPhone();
-        }
-    }
-
-    private void OnState(MirrorState s)
-    {
-        if (s.Phase != Phase.Idle)
-        {
-            ShowStage(true);
-        }
-        else if (StageView.Visibility == Visibility.Visible && !JustStarted)
-        {
-            // Mirroring ended: back to the launch screen. Right after Start
-            // the engine can still say idle for a moment.
-            ShowStage(false);
-        }
-        UpdateOverlay();
-        UpdateDock();
-    }
-
-    private DateTime _stageShownAt = DateTime.MinValue;
-
-    private bool JustStarted => DateTime.UtcNow - _stageShownAt < TimeSpan.FromSeconds(4);
-
-    private void OnVideo(VideoInfo v)
-    {
-        LayoutPhone();
-        UpdateOverlay();
-    }
-
-    /// <summary>The overlay over the screen: steps, AirPlay help, or the error.</summary>
-    private void UpdateOverlay()
-    {
-        var s = E.State;
-        bool streaming = s.Phase == Phase.Streaming && E.Video.HasFrame;
-        Overlay.Visibility = streaming ? Visibility.Collapsed : Visibility.Visible;
-        if (streaming)
+        if (E.State.IsActive)
         {
             return;
         }
+        _dismissedError = "";
+        _startedAt = DateTime.UtcNow;
+        E.Fire(new { cmd = "start", udid = SelectedDevice?.Udid ?? "", transport = StartTransport(), mode });
+        SetView(View.Connecting);
+        UpdateOverlay();
+        _startCheck.Stop();
+        _startCheck.Start();
+    }
 
-        bool error = s.Phase == Phase.Error;
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        Actions.Stop();
+        _startedAt = DateTime.MinValue;
+        SetView(View.Home);
+    }
+
+    private void OnDismissError(object sender, RoutedEventArgs e)
+    {
+        _dismissedError = E.State.Error.Length > 0 ? E.State.Error : "error";
+        UpdateStandby();
+    }
+
+    private async void OnCopyLog(object sender, RoutedEventArgs e)
+    {
+        CopyLogText.Text = DockCopyLogText.Text = "Copying...";
+        var r = await E.RunAsync(new { cmd = "diagnostic_log" });
+        string text = r.Str("text");
+        bool ok = text.Length > 0;
+        if (ok)
+        {
+            var data = new DataPackage();
+            data.SetText(text);
+            Clipboard.SetContent(data);
+        }
+        CopyLogText.Text = DockCopyLogText.Text = ok ? "Copied" : "Copy failed";
+        await Task.Delay(1800);
+        CopyLogText.Text = "Copy log";
+        DockCopyLogText.Text = "Copy diagnostic log";
+    }
+
+    /// <summary>The error to show, unless it was dismissed.</summary>
+    private string ErrorText
+    {
+        get
+        {
+            var s = E.State;
+            if (s.Phase != Phase.Error)
+            {
+                return "";
+            }
+            string text = s.Error.Length > 0 ? s.Error : "Unlock the iPhone, check the cable or Wi-Fi, and try again.";
+            return _dismissedError.Length > 0 && (_dismissedError == s.Error || _dismissedError == "error") ? "" : text;
+        }
+    }
+
+    // ================= what the phone shows =================
+
+    private bool JustStarted => DateTime.UtcNow - _startedAt < TimeSpan.FromSeconds(4);
+
+    private void OnState(MirrorState s)
+    {
+        View view = s.Phase switch
+        {
+            Phase.Streaming when E.Video.HasFrame => View.Mirroring,
+            Phase.Streaming or Phase.Connecting => View.Connecting,
+            // Right after Start the engine can still say idle for a moment.
+            Phase.Idle when _view == View.Connecting && JustStarted => View.Connecting,
+            _ => View.Home,
+        };
+        if (s.Phase != Phase.Error)
+        {
+            _dismissedError = "";
+        }
+        SetView(view);
+        UpdateOverlay();
+        UpdateStandby();
+        UpdateDocks();
+    }
+
+    private void OnVideo(VideoInfo v)
+    {
+        if (E.State.Phase == Phase.Streaming)
+        {
+            SetView(v.HasFrame ? View.Mirroring : View.Connecting);
+        }
+        LayoutPhone();
+    }
+
+    private void SetView(View view)
+    {
+        bool changed = view != _view;
+        _view = view;
+        Standby.Visibility = view == View.Home ? Visibility.Visible : Visibility.Collapsed;
+        Island.Visibility = Standby.Visibility;
+        Overlay.Visibility = view == View.Connecting ? Visibility.Visible : Visibility.Collapsed;
+        StageInput.Visibility = view == View.Mirroring ? Visibility.Visible : Visibility.Collapsed;
+        if (view == View.Connecting)
+        {
+            _orbPulse?.Begin();
+        }
+        else
+        {
+            _orbPulse?.Stop();
+        }
+        if (changed)
+        {
+            LayoutPhone();
+            UpdateDocks();
+            if (view == View.Mirroring)
+            {
+                StageInput.Focus(FocusState.Programmatic);
+            }
+        }
+    }
+
+    // Phone sizes, as the Slint home: compact below 360 high, no text below
+    // 140 wide, no phone at all in a very small window.
+    private bool _compact;
+    private bool _tiny;
+    private bool _phoneShown = true;
+
+    /// <summary>The idle screen: title, the start button, what to do next.</summary>
+    private void UpdateStandby()
+    {
+        var d = SelectedDevice;
+        bool hasDevice = d is not null;
+        string error = ErrorText;
+        bool hasError = error.Length > 0;
+        // Room on the phone for the error, else it goes in the dock.
+        bool errorOnPhone = hasError && _phoneShown && StageHost.ActualHeight + HomeDock.ActualHeight >= 600 && StageHost.ActualWidth >= 240;
+        bool ready = d is { Online: true };
+        bool wifi = Transport == "wifi";
+
+        (Color a, Color b, Color c, double mid) = hasError
+            ? (Color.FromArgb(255, 0x4A, 0x21, 0x29), Color.FromArgb(255, 0x2A, 0x15, 0x19), Color.FromArgb(255, 0x1B, 0x18, 0x20), 0.5)
+            : hasDevice && ready
+                ? (Color.FromArgb(255, 0x1D, 0x3A, 0x63), Color.FromArgb(255, 0x13, 0x23, 0x3D), Color.FromArgb(255, 0x2A, 0x1B, 0x3D), 0.45)
+                : (Color.FromArgb(255, 0x1C, 0x1C, 0x1F), Color.FromArgb(255, 0x14, 0x14, 0x16), Color.FromArgb(255, 0x1B, 0x18, 0x20), 0.6);
+        StandbyStop0.Color = a;
+        StandbyStop1.Color = b;
+        StandbyStop1.Offset = mid;
+        StandbyStop2.Color = c;
+
+        StandbyKicker.Text = hasError ? "Couldn't connect" : !hasDevice ? "iPhone Link" : ready ? "Ready to mirror" : "Not reachable";
+        StandbyKicker.Foreground = new SolidColorBrush(hasError ? Color.FromArgb(255, 0xFF, 0x9B, 0x9B) : Color.FromArgb(0xA6, 0xFF, 0xFF, 0xFF));
+        StandbyKicker.Visibility = _compact ? Visibility.Collapsed : Visibility.Visible;
+        StandbyTitle.Text = hasDevice ? (d!.Model.Length > 0 ? d.Model : d.Title) : "Connect your iPhone";
+        StandbyTitle.FontSize = _compact ? 15 : 20;
+        StandbyTitle.Visibility = _tiny ? Visibility.Collapsed : Visibility.Visible;
+
+        PlayButton.Visibility = hasDevice ? Visibility.Visible : Visibility.Collapsed;
+        double size = _compact ? 58 : 76;
+        PlayButton.Width = PlayButton.Height = size;
+        PlayButton.CornerRadius = new CornerRadius(size / 2);
+        PlayIcon.FontSize = size * 0.34;
+        PlayIcon.Glyph = hasError ? "\uE72C" : "\uE768";
+        PlayIcon.Margin = new Thickness(hasError ? 0 : size * 0.06, 0, 0, 0);
+        ToolTipService.SetToolTip(PlayButton, hasError ? "Try again" : "Start mirroring");
+        WaitingDisc.Visibility = hasDevice ? Visibility.Collapsed : Visibility.Visible;
+        WaitingIcon.Glyph = wifi ? "\uE701" : "\uECF0";
+
+        StandbyLabel.Text = hasDevice && hasError ? "Try again"
+            : hasDevice ? "Start mirroring"
+            : wifi ? "Searching your network" : "Plug in a cable";
+        StandbyLabel.Margin = new Thickness(0, _compact ? 4 : 10, 0, 0);
+        StandbyLabel.Visibility = _tiny ? Visibility.Collapsed : Visibility.Visible;
+        StandbyDetail.Text = errorOnPhone ? error
+            : hasDevice ? d!.Line
+            : wifi ? "Keep the iPhone unlocked and on the same Wi-Fi. Set up Wi-Fi once over USB first."
+            : "Unlock the iPhone and tap Trust when it asks.";
+        StandbyDetail.Foreground = new SolidColorBrush(Color.FromArgb(errorOnPhone ? (byte)0xC7 : (byte)0x99, 0xFF, 0xFF, 0xFF));
+        StandbyDetail.Visibility = _tiny ? Visibility.Collapsed : Visibility.Visible;
+
+        StandbyErrorActions.Visibility = errorOnPhone ? Visibility.Visible : Visibility.Collapsed;
+        BuildChips(d, errorOnPhone);
+
+        DockError.Visibility = hasError && !errorOnPhone ? Visibility.Visible : Visibility.Collapsed;
+        DockErrorText.Text = error;
+        DockStart.Visibility = !_phoneShown && hasDevice ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The link chips under the start button (USB, Wi-Fi, Offline).</summary>
+    private void BuildChips(DeviceCard? d, bool errorOnPhone)
+    {
+        StandbyChips.Children.Clear();
+        StandbyChips.Visibility = _compact || errorOnPhone ? Visibility.Collapsed : Visibility.Visible;
+        var green = Color.FromArgb(255, 0x4B, 0xE0, 0x8E);
+        var greenFill = Color.FromArgb(0x33, 0x31, 0xCF, 0x76);
+        if (d is null)
+        {
+            return;
+        }
+        if (d.Usb)
+        {
+            StandbyChips.Children.Add(Chip("USB", "\uECF0", green, greenFill, false));
+        }
+        if (d.Wifi)
+        {
+            StandbyChips.Children.Add(Chip("Wi-Fi", "\uE701", green, greenFill, false));
+        }
+        if (!d.Online)
+        {
+            StandbyChips.Children.Add(Chip("Offline", "", Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), true));
+        }
+    }
+
+    private static Border Chip(string label, string glyph, Color tint, Color fill, bool dot)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        var brush = new SolidColorBrush(tint);
+        if (dot)
+        {
+            row.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = brush, VerticalAlignment = VerticalAlignment.Center });
+        }
+        if (glyph.Length > 0)
+        {
+            row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 11, Foreground = brush });
+        }
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 10.5,
+            FontFamily = (FontFamily)Application.Current.Resources["BrandFont"],
+            Foreground = brush,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return new Border
+        {
+            Style = (Style)Application.Current.Resources["BrandChipStyle"],
+            Background = new SolidColorBrush(fill),
+            Child = row,
+        };
+    }
+
+    /// <summary>The connecting screen: the orb, the steps, or the AirPlay help.</summary>
+    private void UpdateOverlay()
+    {
+        var s = E.State;
         bool airplay = s.WaitingForAirPlay;
-        OverlayRing.IsActive = !error && !airplay;
-        OverlayRing.Visibility = OverlayRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
-        OverlayIcon.Glyph = error ? "" : airplay ? "" : "";
+        OverlayIcon.Glyph = airplay ? "\uEC15" : "\uE8EA";
         string name = SelectedDevice?.Model ?? "";
-        OverlayTitle.Text = error ? "Couldn't connect" : name.Length > 0 ? name : "iPhone";
-        OverlayKicker.Text = error ? "Something went wrong" : airplay ? "Waiting for AirPlay from" : "Connecting to";
-        OverlayKicker.Visibility = Visibility.Visible;
-
-        StepsRow.Visibility = !error && !airplay ? Visibility.Visible : Visibility.Collapsed;
+        OverlayTitle.Text = name.Length > 0 ? name : "iPhone";
+        OverlayKicker.Text = s.Reconnecting ? "Reconnecting to" : airplay ? "Waiting for AirPlay from" : "Connecting to";
+        StepsRow.Visibility = airplay ? Visibility.Collapsed : Visibility.Visible;
         AirPlaySteps.Visibility = airplay ? Visibility.Visible : Visibility.Collapsed;
-        ErrorActions.Visibility = error ? Visibility.Visible : Visibility.Collapsed;
-        CancelButton.Visibility = error ? Visibility.Collapsed : Visibility.Visible;
-        OverlayDetail.Text = error
-            ? (s.Error.Length > 0 ? s.Error : "Unlock the iPhone, check the cable or Wi-Fi, and try again.")
-            : airplay ? "View and audio only. The PC can't control the iPhone over AirPlay." : s.Detail;
+        OverlayDetail.Text = airplay ? "View and sound only. The PC can't control the iPhone over AirPlay." : s.Detail;
+        OverlayDetail.Visibility = OverlayDetail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         int step = s.ConnectStep;
-        SetStep(Step1Dot, Step1Icon, Step1Label, step > 1 ? 2 : 1);
-        SetStep(Step2Dot, Step2Icon, Step2Label, step > 2 ? 2 : step == 2 ? 1 : 0);
-        SetStep(Step3Dot, Step3Icon, Step3Label, step == 3 ? 1 : 0);
-        Step1Line.Fill = step > 1 ? Brand("BrandAccentBrush") : Muted;
-        Step2Line.Fill = step > 2 ? Brand("BrandAccentBrush") : Muted;
+        SetStep(Step1Dot, Step1Check, Step1Now, Step1Label, step > 1 ? 2 : 1);
+        SetStep(Step2Dot, Step2Check, Step2Now, Step2Label, step > 2 ? 2 : step == 2 ? 1 : 0);
+        SetStep(Step3Dot, Step3Check, Step3Now, Step3Label, step == 3 ? 1 : 0);
+        Step1Line.Fill = step > 1 ? Brand("BrandSuccessBrush") : Faint;
+        Step2Line.Fill = step > 2 ? Brand("BrandSuccessBrush") : Faint;
     }
 
-    private static Brush Brand(string key) => (Brush)Application.Current.Resources[key];
+    private Brush Brand(string key) => BrandBrushes.Get(key, this);
 
-    private static readonly Brush Muted = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush Faint = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush StepEdge = new SolidColorBrush(Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush StepMuted = new SolidColorBrush(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush White = new SolidColorBrush(Microsoft.UI.Colors.White);
 
-    /// <summary>0 waiting, 1 now, 2 done: as the custom UI's ConnectStep.</summary>
-    private static void SetStep(Border dot, FontIcon icon, TextBlock label, int state)
+    /// <summary>ConnectStep: 0 to do (a ring), 1 now (accent, a dot), 2 done (green, a tick).</summary>
+    private void SetStep(Border dot, FontIcon check, Ellipse now, TextBlock label, int state)
     {
-        var accent = Brand("BrandAccentBrush");
-        dot.BorderBrush = state == 0 ? Muted : accent;
-        dot.Background = state == 2 ? accent : null;
-        icon.Glyph = state == 2 ? "" : "";
-        icon.FontSize = state == 2 ? 11 : 6;
-        icon.Foreground = state == 0 ? Muted : new SolidColorBrush(Microsoft.UI.Colors.White);
-        label.Opacity = state == 0 ? 0.55 : 1;
+        dot.Background = state switch
+        {
+            2 => Brand("BrandSuccessBrush"),
+            1 => Brand("BrandAccentBrush"),
+            _ => null,
+        };
+        dot.BorderBrush = state == 0 ? StepEdge : null;
+        dot.BorderThickness = new Thickness(state == 0 ? 1.5 : 0);
+        check.Visibility = state == 2 ? Visibility.Visible : Visibility.Collapsed;
+        now.Visibility = state == 1 ? Visibility.Visible : Visibility.Collapsed;
+        label.Foreground = state == 0 ? StepMuted : White;
+        label.FontFamily = (FontFamily)Application.Current.Resources[state == 1 ? "BrandFont" : "BrandFontMedium"];
     }
 
-    private void UpdateDock()
+    // ================= the docks =================
+
+    private bool _dockHover;
+
+    private void UpdateDocks()
     {
-        bool streaming = E.State.Phase == Phase.Streaming;
+        bool home = _view == View.Home;
+        HomeDock.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
+        bool mirroring = _view == View.Mirroring;
         bool immersive = E.Settings.Bool("immersiveMirroring");
-        bool control = streaming && !E.State.AirPlay;
-        Dock.Visibility = streaming ? Visibility.Visible : Visibility.Collapsed;
+        bool control = mirroring && !E.State.AirPlay;
+        Dock.Visibility = mirroring ? Visibility.Visible : Visibility.Collapsed;
         Dock.IsHitTestVisible = control;
         Dock.Opacity = !control ? 0.4 : immersive && !_dockHover ? 0 : 1;
     }
-
-    private bool _dockHover;
 
     private void OnPagePointerMoved(object sender, PointerRoutedEventArgs e)
     {
@@ -281,55 +585,78 @@ public sealed partial class HomePage : Page
         if (near != _dockHover)
         {
             _dockHover = near;
-            UpdateDock();
+            UpdateDocks();
         }
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e)
-    {
-        Actions.Stop();
-        ShowStage(false);
-    }
-
-    private void OnRetry(object sender, RoutedEventArgs e) =>
-        Start(E.State.AirPlay || E.State.WaitingForAirPlay ? "airplay" : "auto");
-
-    // ----- the phone's size -----
+    // ================= the phone's size =================
 
     private void OnStageSizeChanged(object sender, SizeChangedEventArgs e) => LayoutPhone();
 
     /// <summary>
-    /// Fits the iPhone to the stage at the picture's shape. With "Zoom to
+    /// Idle, the phone is an iPhone's shape sized as the Slint home; while
+    /// connecting or mirroring it takes the picture's shape. With "Zoom to
     /// fill" a landscape picture fills the stage's width and the screen
-    /// crops the rest, as the Slint app.
+    /// crops the rest.
     /// </summary>
     private void LayoutPhone()
     {
-        if (StageView.Visibility != Visibility.Visible)
+        double stageW = StageHost.ActualWidth, stageH = StageHost.ActualHeight;
+        if (stageW < 40 || stageH < 40)
         {
             return;
         }
-        double availW = StageHost.ActualWidth - 32;
-        double availH = StageHost.ActualHeight - 24;
-        if (availW < 40 || availH < 40)
-        {
-            return;
-        }
-        var v = E.Video;
-        double aspect = v.Aspect;
         bool fullScreen = App.Window?.AppWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen;
-        double bezel = fullScreen ? 0 : Math.Clamp(Math.Min(availW, availH) * 0.03, 6, 12);
+        bool ipad = E.Settings.Str("deviceProfile") == "ipad";
+        double sw, sh, vw, vh, bezel, radius;
 
-        double sw = Math.Min(availW - 2 * bezel, (availH - 2 * bezel) * aspect);
-        double sh = sw / aspect;
-        double vw = sw, vh = sh;
+        if (_view == View.Home)
+        {
+            double aspect = ipad ? 0.75 : 0.4615;
+            double h = Math.Max(0, Math.Min(Math.Min(stageH - 28, (stageW - 56) / aspect), 600));
+            double w = h * aspect;
+            _phoneShown = stageH + HomeDock.ActualHeight >= 380 && stageW >= 200 && h >= 120;
+            _compact = h < 360;
+            _tiny = w < 140;
+            bezel = _compact ? 4 : 6;
+            PhoneFrame.Visibility = _phoneShown ? Visibility.Visible : Visibility.Collapsed;
+            PhoneFrame.Width = w;
+            PhoneFrame.Height = h;
+            double outer = w * (ipad ? 0.07 : 0.16);
+            Bezel.CornerRadius = new CornerRadius(outer);
+            radius = Math.Max(0, outer - bezel);
+            sw = w - 2 * bezel;
+            sh = h - 2 * bezel;
+            Screen.Margin = new Thickness(bezel);
+            StandbyContent.Padding = new Thickness(18, _compact ? 40 : 70, 18, _compact ? 18 : 34);
+            Island.Width = w * 0.3;
+            Island.Height = w * 0.085;
+            Island.CornerRadius = new CornerRadius(w * 0.085 / 2);
+            Island.Margin = new Thickness(0, bezel + h * 0.022, 0, 0);
+            Island.Visibility = ipad ? Visibility.Collapsed : Visibility.Visible;
+            ClipScreen(sw, sh, radius);
+            UpdateStandby();
+            return;
+        }
+
+        PhoneFrame.Visibility = Visibility.Visible;
+        double availW = stageW - 32;
+        double availH = stageH - 24;
+        var v = E.Video;
+        double pic = v.Aspect;
+        bezel = fullScreen ? 0 : Math.Clamp(Math.Min(availW, availH) * 0.02, 5, 8);
+
+        sw = Math.Min(availW - 2 * bezel, (availH - 2 * bezel) * pic);
+        sh = sw / pic;
+        vw = sw;
+        vh = sh;
         bool zoom = E.Settings.Bool("zoomToFill") && v.Landscape && v.HasFrame;
         if (zoom && sw < availW - 2 * bezel)
         {
             // Fill the width; the screen shows the middle of the picture.
             sw = availW - 2 * bezel;
             vw = sw;
-            vh = vw / aspect;
+            vh = vw / pic;
             sh = Math.Min(vh, availH - 2 * bezel);
         }
 
@@ -339,13 +666,19 @@ public sealed partial class HomePage : Page
         StageInput.Width = vw;
         StageInput.Height = vh;
 
-        double radius = fullScreen ? 0 : Math.Min(sw, sh) * 0.115;
+        radius = fullScreen ? 0 : Math.Min(sw, sh) * (ipad ? 0.06 : 0.13);
         Bezel.CornerRadius = new CornerRadius(radius + bezel);
         ClipScreen(sw, sh, radius);
     }
 
+    /// <summary>Rounds the screen: the panel's own corners and a clip for the video.</summary>
     private void ClipScreen(double w, double h, double radius)
     {
+        var corners = new CornerRadius(radius);
+        Screen.CornerRadius = corners;
+        Standby.CornerRadius = corners;
+        Overlay.CornerRadius = corners;
+
         var visual = ElementCompositionPreview.GetElementVisual(Screen);
         var c = visual.Compositor;
         if (_screenClip is null)
@@ -601,7 +934,7 @@ public sealed partial class HomePage : Page
 
     private void OnRendering(object? sender, object e)
     {
-        if (_tiltMode == "mouse" && StageView.Visibility == Visibility.Visible)
+        if (_tiltMode == "mouse" && PhoneFrame.Visibility == Visibility.Visible)
         {
             // Relative to the phone's centre, over half the page: the side
             // under the mouse comes towards you (12 degrees at most).

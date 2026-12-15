@@ -1,20 +1,24 @@
 # iPhone Link for Windows (WinUI 3)
 
-A WinUI 3 version of the Windows app, so it looks like Windows 11: Mica, the
-system title bar, Fluent controls and Settings cards. It keeps the custom
-UI's own look where it counts:
+A WinUI 3 version of the Windows app. It has the Windows 11 frame (Mica and
+the system title bar) around the custom UI's own layout and look:
 
-- the blue accent `#007CF7` and the Outfit typeface for titles
-- graphite cards with hairline borders, and the light pill for the main action
+- the blue accent `#007CF7` and the Outfit typeface throughout
+- the home screen: the iPhone mockup with its gradient screen, the play
+  button, the connect steps (Pair, Prepare, Start video) and the floating dock
+  with the device picker and the Cable / Wi-Fi switch
+- errors on the phone screen, with Copy log and Dismiss
 - the status pill with its coloured dot in the title bar
-- device cards, the USB / Wi-Fi switch, and the connect steps (Pair, Prepare,
-  Start video)
-- the iPhone in its bezel, 3D tilt, and the floating dock of phone buttons
+- Settings as the 360 px drawer on the right with its icon rail (Controls,
+  Display, Audio, Input, iPhone, Connect, Developer, About), control tiles,
+  pill sliders and segmented switches
+- the iPhone in its bezel while mirroring, 3D tilt, and the floating dock of
+  phone buttons
 
 It has two parts:
 
-- **C#** (this folder) draws the windows: the launch screen, the stage with
-  the video, the toolbar and menus, and Settings.
+- **C#** (this folder) draws the windows: the home screen, the stage with
+  the video, the toolbar and menus, and the Settings drawer.
 - **Rust** (`../iphone-link-win-core`, built as `iphone_link_win_core.dll`)
   is the Slint Windows app's own engine, compiled from
   `../iphone-link-desktop/src` without Slint: the in-process API, finding and
@@ -56,12 +60,14 @@ for x64 and ARM64 on every push to this branch and keeps the zips.
 
 ## Using it
 
-- **Start**: pick the iPhone, USB cable or Wi-Fi, then Start mirroring. Wi-Fi
+- **Start**: pick the iPhone in the dock, Cable or Wi-Fi, then the play
+  button. An iPhone seen only over Wi-Fi (or only on the cable) switches the
+  dock to that connection. Wi-Fi
   needs Set up Wi-Fi once with the cable plugged in; after that the iPhone
   shows up on the same network, or type its address (a LAN, VPN or Tailscale
   IP).
 - **Control**: click, drag and scroll on the picture. Click it, then type;
-  Alt shortcuts are listed in Settings > Shortcuts. F11 is full screen.
+  Alt shortcuts are listed in Settings > Input. F11 is full screen.
 - **Dock**: back, Home, open apps, rotate, the iPhone's keyboard, lock.
 - **Toolbar**: screenshot, record, copy the text on the screen, more (paste,
   copy link, dim the iPhone, wake and unlock, mute, keep on top), stop.

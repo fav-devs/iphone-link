@@ -26,11 +26,6 @@ public sealed partial class MainWindow : Window
         SizeToPhone();
 
         ContentFrame.Navigate(typeof(HomePage));
-        ContentFrame.Navigated += (_, _) =>
-        {
-            AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack;
-            SettingsButton.Visibility = ContentFrame.Content is HomePage ? Visibility.Visible : Visibility.Collapsed;
-        };
 
         BuildMoreMenu();
         var e = Engine.Shared;
@@ -40,6 +35,7 @@ public sealed partial class MainWindow : Window
         e.DecisionNeeded += OnDecision;
         e.ShortcutPressed += Actions.RunShortcut;
         e.SettingsChanged += ApplyTheme;
+        e.DevicesChanged += _ => OnState(Engine.Shared.State);
         ApplyTheme(e.Settings);
         OnState(e.State);
 
@@ -90,7 +86,12 @@ public sealed partial class MainWindow : Window
     {
         bool full = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
         AppWindow.SetPresenter(full ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen);
+        FullScreenIcon.Glyph = full ? "\uE740" : "\uE73F";
     }
+
+    private void OnFullScreen(object sender, RoutedEventArgs e) => ToggleFullScreen();
+
+    public HomePage? Home => ContentFrame.Content as HomePage;
 
     public bool AlwaysOnTop
     {
@@ -131,20 +132,66 @@ public sealed partial class MainWindow : Window
         tb.ButtonHoverBackgroundColor = dark ? Microsoft.UI.ColorHelper.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : Microsoft.UI.ColorHelper.FromArgb(0x10, 0, 0, 0);
         tb.ButtonBackgroundColor = Colors.Transparent;
         tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+        SoundIcon.Glyph = settings.Bool("audioMuted") ? "\uE74F" : "\uE767";
     }
 
-    // ----- navigation -----
+    // ----- the settings drawer -----
 
-    private void OnSettings(object sender, RoutedEventArgs e) =>
-        ContentFrame.Navigate(typeof(SettingsPage), null, new DrillInNavigationTransitionInfo());
+    private int _grewBy;
 
-    private void OnBackRequested(TitleBar sender, object args)
+    private void OnSettings(object sender, RoutedEventArgs e) => SetSettingsOpen(Drawer.Visibility != Visibility.Visible);
+
+    /// <summary>
+    /// Opens or closes the drawer. As in the Slint app the window grows by
+    /// the drawer's width, so the iPhone keeps its size; a maximized or full
+    /// screen window shares its width instead.
+    /// </summary>
+    public void SetSettingsOpen(bool open)
     {
-        if (ContentFrame.CanGoBack)
+        if (open == (Drawer.Visibility == Visibility.Visible))
         {
-            ContentFrame.GoBack();
+            return;
         }
+        bool canResize = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored };
+        if (open)
+        {
+            if (SettingsFrame.Content is null)
+            {
+                SettingsFrame.Navigate(typeof(SettingsPage), null, new SuppressNavigationTransitionInfo());
+            }
+            else if (SettingsFrame.Content is SettingsPage page)
+            {
+                page.Reload();
+            }
+            if (canResize)
+            {
+                var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+                int add = (int)Math.Round(360 * Scale);
+                var size = AppWindow.Size;
+                var pos = AppWindow.Position;
+                int w = Math.Min(size.Width + add, area.Width);
+                _grewBy = w - size.Width;
+                int x = Math.Min(pos.X, area.X + area.Width - w);
+                AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(Math.Max(area.X, x), pos.Y, w, size.Height));
+            }
+            Drawer.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            Drawer.Visibility = Visibility.Collapsed;
+            (SettingsFrame.Content as SettingsPage)?.Closed();
+            if (canResize && _grewBy > 0)
+            {
+                var size = AppWindow.Size;
+                AppWindow.Resize(new Windows.Graphics.SizeInt32(Math.Max(size.Width - _grewBy, 320), size.Height));
+            }
+            _grewBy = 0;
+        }
+        SettingsButton.Background = open ? Brand("BrandAccentSoftBrush") : new SolidColorBrush(Colors.Transparent);
+        SettingsButton.Foreground = Brand(open ? "BrandAccentTextBrush" : "BrandTextSecondaryBrush");
     }
+
+    private async void OnSound(object sender, RoutedEventArgs e) => await Actions.ToggleMuteAsync();
 
     // ----- engine events -----
 
@@ -159,8 +206,13 @@ public sealed partial class MainWindow : Window
             Phase.Error => ("Error", Brand("BrandDangerBrush")),
             _ => ("Ready", Brand("BrandIdleBrush")),
         };
+        if (s.Phase == Phase.Idle && Engine.Shared.Devices.Any(d => d.Online))
+        {
+            dot = Brand("BrandSuccessBrush");
+        }
         StatusText.Text = text;
         StatusDot.Fill = dot;
+        TintPill(dot is SolidColorBrush b && b.Color != ((SolidColorBrush)Brand("BrandIdleBrush")).Color ? b.Color : null);
         MirrorTools.Visibility = s.Phase == Phase.Streaming ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -170,10 +222,27 @@ public sealed partial class MainWindow : Window
         RecordingDot.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
         RecordingText.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
         RecordingText.Text = s.RecordingWaiting ? "REC…" : s.RecordingLabel;
-        RecordButton.IsChecked = rec;
+        RecordButton.Foreground = Brand(rec ? "BrandDangerTextBrush" : "BrandTextSecondaryBrush");
     }
 
-    private static Brush Brand(string key) => (Brush)Application.Current.Resources[key];
+    /// <summary>The status chip in its state's colour, as the Slint top bar; neutral when idle.</summary>
+    private void TintPill(Windows.UI.Color? tint)
+    {
+        if (tint is Windows.UI.Color c)
+        {
+            StatusPill.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x1F, c.R, c.G, c.B));
+            StatusPill.BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, c.R, c.G, c.B));
+            StatusText.Foreground = new SolidColorBrush(c);
+        }
+        else
+        {
+            StatusPill.ClearValue(Border.BackgroundProperty);
+            StatusPill.ClearValue(Border.BorderBrushProperty);
+            StatusText.ClearValue(TextBlock.ForegroundProperty);
+        }
+    }
+
+    private Brush Brand(string key) => BrandBrushes.Get(key, Root);
 
     public void ShowNotice(Notice n)
     {
@@ -248,29 +317,29 @@ public sealed partial class MainWindow : Window
         }
         void Sep() => MoreMenu.Items.Add(new MenuFlyoutSeparator());
 
-        Add("Paste this PC's clipboard", "", "Alt+V", () => _ = Actions.PasteClipboardAsync());
-        Add("Copy the text on the screen", "", "Alt+C", Actions.CopyText);
-        Add("Copy the link on the screen", "", "Alt+B", Actions.GrabLink);
-        Add("Clear the copy cache", "", "Alt+R", () => _ = Actions.ClearCopyCacheAsync());
+        Add("Paste this PC's clipboard", "\uE77F", "Alt+V", () => _ = Actions.PasteClipboardAsync());
+        Add("Copy the text on the screen", "\uE8C8", "Alt+C", Actions.CopyText);
+        Add("Copy the link on the screen", "\uE71B", "Alt+B", Actions.GrabLink);
+        Add("Clear the copy cache", "\uE894", "Alt+R", () => _ = Actions.ClearCopyCacheAsync());
         Sep();
-        Add("Rotate", "", "Alt+H", () => Actions.Rotate());
-        Add("Show the iPhone's keyboard", "", "Ctrl+K", () => _ = Actions.ToggleKeyboardAsync());
-        Add("Notifications", "", null, () => Actions.Press("notifications"));
-        Add("Control Center", "", null, () => Actions.Press("control_center"));
-        Add("Volume up", "", null, () => Actions.Press("volume-up"));
-        Add("Volume down", "", null, () => Actions.Press("volume-down"));
+        Add("Rotate", "\uE7AD", "Alt+H", () => Actions.Rotate());
+        Add("Show the iPhone's keyboard", "\uE765", "Ctrl+K", () => _ = Actions.ToggleKeyboardAsync());
+        Add("Notifications", "\uEA8F", null, () => Actions.Press("notifications"));
+        Add("Control Center", "\uE9E9", null, () => Actions.Press("control_center"));
+        Add("Volume up", "\uE995", null, () => Actions.Press("volume-up"));
+        Add("Volume down", "\uE993", null, () => Actions.Press("volume-down"));
         Sep();
-        Add("Dim the iPhone's screen", "", "Alt+D", () => _ = Actions.ToggleStealthAsync());
-        Add("Wake and unlock", "", "Alt+U", () => _ = Actions.WakeUnlockAsync());
-        Add("Lock", "", "Alt+L", () => _ = Actions.LockAsync());
-        Add("Mute the sound", "", "Alt+M", () => _ = Actions.ToggleMuteAsync());
+        Add("Dim the iPhone's screen", "\uE793", "Alt+D", () => _ = Actions.ToggleStealthAsync());
+        Add("Wake and unlock", "\uE785", "Alt+U", () => _ = Actions.WakeUnlockAsync());
+        Add("Lock", "\uE72E", "Alt+L", () => _ = Actions.LockAsync());
+        Add("Mute the sound", "\uE74F", "Alt+M", () => _ = Actions.ToggleMuteAsync());
         Sep();
-        var onTop = new ToggleMenuFlyoutItem { Text = "Keep on top", Icon = new FontIcon { Glyph = "" } };
+        var onTop = new ToggleMenuFlyoutItem { Text = "Keep on top", Icon = new FontIcon { Glyph = "\uE718" } };
         onTop.Click += (_, _) => AlwaysOnTop = onTop.IsChecked;
         MoreMenu.Items.Add(onTop);
-        Add("Full screen", "", "F11", ToggleFullScreen);
-        Add("Open the screenshots folder", "", null, () => OpenMediaFolder("Pictures"));
-        Add("Open the recordings folder", "", null, () => OpenMediaFolder("Videos"));
+        Add("Full screen", "\uE740", "F11", ToggleFullScreen);
+        Add("Open the screenshots folder", "\uE838", null, () => OpenMediaFolder("Pictures"));
+        Add("Open the recordings folder", "\uE838", null, () => OpenMediaFolder("Videos"));
     }
 
     public static void OpenMediaFolder(string folder)

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The parts of the custom iPhone Link look that the WinUI app keeps, on top of
-  the system's Fluent controls and Mica: the single blue accent, the Outfit
-  type for titles, the graphite cards with hairline borders, the light pill
-  primary action, and the status colours. Values match ui/theme.slint.
+  The iPhone Link look, as the Slint app draws it (ui/theme.slint and the
+  components at the top of ui/main_window.slint): graphite surfaces with
+  hairline borders, one blue accent, a light pill for the main action, Outfit
+  type at the same small sizes, and the same radii. The window keeps the
+  system's Mica and title bar.
+
+  Pills: WinUI does not clamp a corner radius to half the height (a radius of
+  999 draws an ellipse), so every rounded shape here has an exact radius.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -11,31 +15,75 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="BrandShellBrush" Color="#C2141414" />
+            <SolidColorBrush x:Key="BrandChromeBrush" Color="#E0141414" />
+            <SolidColorBrush x:Key="BrandScrimBrush" Color="#E60D0D0D" />
             <SolidColorBrush x:Key="BrandCardBrush" Color="#E6212121" />
-            <SolidColorBrush x:Key="BrandCardSelectedBrush" Color="#29007CF7" />
+            <SolidColorBrush x:Key="BrandRaisedBrush" Color="#F22A2A2A" />
+            <SolidColorBrush x:Key="BrandInsetBrush" Color="#800D0D0D" />
+            <SolidColorBrush x:Key="BrandControlBrush" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="BrandControlHoverBrush" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="BrandControlPressedBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="BrandTrackBrush" Color="#990D0D0D" />
+            <SolidColorBrush x:Key="BrandSegmentActiveBrush" Color="#FF3A3A3C" />
             <SolidColorBrush x:Key="BrandBorderBrush" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="BrandBorderStrongBrush" Color="#26FFFFFF" />
-            <SolidColorBrush x:Key="BrandActionBrush" Color="#FFF0F0F0" />
-            <SolidColorBrush x:Key="BrandActionHoverBrush" Color="#FFFFFFFF" />
-            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandSeparatorBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="BrandTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandTextSecondaryBrush" Color="#FFDCDCDC" />
             <SolidColorBrush x:Key="BrandMutedTextBrush" Color="#FF979797" />
-            <SolidColorBrush x:Key="BrandDockBrush" Color="#C2141414" />
+            <SolidColorBrush x:Key="BrandDimTextBrush" Color="#FF6A6A6A" />
+            <SolidColorBrush x:Key="BrandActionBrush" Color="#FFF0F0F0" />
+            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandAccentSoftBrush" Color="#29007CF7" />
+            <SolidColorBrush x:Key="BrandAccentBorderBrush" Color="#80007CF7" />
+            <SolidColorBrush x:Key="BrandAccentTextBrush" Color="#FF42A0FF" />
+            <SolidColorBrush x:Key="BrandSuccessSoftBrush" Color="#1F31CF76" />
+            <SolidColorBrush x:Key="BrandSuccessTextBrush" Color="#FF31CF76" />
+            <SolidColorBrush x:Key="BrandDangerSoftBrush" Color="#1FFF6069" />
+            <SolidColorBrush x:Key="BrandDangerBorderBrush" Color="#66FF6069" />
+            <SolidColorBrush x:Key="BrandDangerTextBrush" Color="#FFFF6069" />
+            <SolidColorBrush x:Key="BrandPhoneBodyBrush" Color="#FF0B0B0C" />
+            <SolidColorBrush x:Key="BrandPhoneEdgeBrush" Color="#33FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="BrandShellBrush" Color="#CCF5F5F6" />
+            <SolidColorBrush x:Key="BrandChromeBrush" Color="#EBF5F5F6" />
+            <SolidColorBrush x:Key="BrandScrimBrush" Color="#F0F5F5F6" />
             <SolidColorBrush x:Key="BrandCardBrush" Color="#F2FFFFFF" />
-            <SolidColorBrush x:Key="BrandCardSelectedBrush" Color="#1F007CF7" />
+            <SolidColorBrush x:Key="BrandRaisedBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandInsetBrush" Color="#0D141414" />
+            <SolidColorBrush x:Key="BrandControlBrush" Color="#0A141414" />
+            <SolidColorBrush x:Key="BrandControlHoverBrush" Color="#14141414" />
+            <SolidColorBrush x:Key="BrandControlPressedBrush" Color="#1F141414" />
+            <SolidColorBrush x:Key="BrandTrackBrush" Color="#12141414" />
+            <SolidColorBrush x:Key="BrandSegmentActiveBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="BrandBorderBrush" Color="#1A141414" />
             <SolidColorBrush x:Key="BrandBorderStrongBrush" Color="#2E141414" />
-            <SolidColorBrush x:Key="BrandActionBrush" Color="#FF141414" />
-            <SolidColorBrush x:Key="BrandActionHoverBrush" Color="#FF2A2A2A" />
-            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandSeparatorBrush" Color="#12141414" />
+            <SolidColorBrush x:Key="BrandTextBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandTextSecondaryBrush" Color="#FF3A3A3C" />
             <SolidColorBrush x:Key="BrandMutedTextBrush" Color="#FF6B6B70" />
-            <SolidColorBrush x:Key="BrandDockBrush" Color="#CCF5F5F6" />
+            <SolidColorBrush x:Key="BrandDimTextBrush" Color="#FF8E8E93" />
+            <SolidColorBrush x:Key="BrandActionBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="BrandActionTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="BrandAccentSoftBrush" Color="#1F007CF7" />
+            <SolidColorBrush x:Key="BrandAccentBorderBrush" Color="#66007CF7" />
+            <SolidColorBrush x:Key="BrandAccentTextBrush" Color="#FF0064C8" />
+            <SolidColorBrush x:Key="BrandSuccessSoftBrush" Color="#2431CF76" />
+            <SolidColorBrush x:Key="BrandSuccessTextBrush" Color="#FF148A4A" />
+            <SolidColorBrush x:Key="BrandDangerSoftBrush" Color="#1AE5484D" />
+            <SolidColorBrush x:Key="BrandDangerBorderBrush" Color="#66E5484D" />
+            <SolidColorBrush x:Key="BrandDangerTextBrush" Color="#FFC62A33" />
+            <SolidColorBrush x:Key="BrandPhoneBodyBrush" Color="#FF1A1A1C" />
+            <SolidColorBrush x:Key="BrandPhoneEdgeBrush" Color="#40000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <FontFamily x:Key="BrandFont">ms-appx:///Assets/Fonts/Outfit-SemiBold.ttf#Outfit</FontFamily>
+    <!-- Outfit, at the weights the Slint app uses. -->
+    <FontFamily x:Key="BrandFontRegular">ms-appx:///Assets/Fonts/Outfit-Regular.ttf#Outfit</FontFamily>
     <FontFamily x:Key="BrandFontMedium">ms-appx:///Assets/Fonts/Outfit-Medium.ttf#Outfit</FontFamily>
+    <FontFamily x:Key="BrandFont">ms-appx:///Assets/Fonts/Outfit-SemiBold.ttf#Outfit</FontFamily>
 
     <Color x:Key="BrandAccent">#FF007CF7</Color>
     <Color x:Key="BrandSuccess">#FF31CF76</Color>
@@ -44,12 +92,14 @@
     <Color x:Key="BrandIdle">#FF8E8E93</Color>
 
     <SolidColorBrush x:Key="BrandAccentBrush" Color="{StaticResource BrandAccent}" />
+    <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#FF1F8FFF" />
     <SolidColorBrush x:Key="BrandSuccessBrush" Color="{StaticResource BrandSuccess}" />
     <SolidColorBrush x:Key="BrandWarningBrush" Color="{StaticResource BrandWarning}" />
     <SolidColorBrush x:Key="BrandDangerBrush" Color="{StaticResource BrandDanger}" />
     <SolidColorBrush x:Key="BrandIdleBrush" Color="{StaticResource BrandIdle}" />
+    <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#FFFFFFFF" />
 
-    <!-- The app's accent replaces the system accent, as in the custom UI. -->
+    <!-- The app's accent replaces the system accent, as in the Slint app. -->
     <Color x:Key="SystemAccentColor">#FF007CF7</Color>
     <Color x:Key="SystemAccentColorLight1">#FF1F8FFF</Color>
     <Color x:Key="SystemAccentColorLight2">#FF42A0FF</Color>
@@ -58,82 +108,364 @@
     <Color x:Key="SystemAccentColorDark2">#FF0064C8</Color>
     <Color x:Key="SystemAccentColorDark3">#FF004A94</Color>
 
-    <x:Double x:Key="BrandCardRadiusValue">14</x:Double>
-    <CornerRadius x:Key="BrandCardRadius">14</CornerRadius>
-    <CornerRadius x:Key="BrandPillRadius">999</CornerRadius>
+    <!-- Text boxes and flyouts at the Slint app's radius. -->
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
 
-    <!-- Titles in Outfit, like the custom UI's hero and device names. -->
+    <!-- ================= Text ================= -->
+
     <Style x:Key="BrandTitleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
-        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="TextWrapping" Value="WrapWholeWords" />
     </Style>
-    <Style x:Key="BrandSubtitleStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
-        <Setter Property="FontSize" Value="15" />
+    <Style x:Key="BrandCaptionStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextSecondaryBrush}" />
+        <Setter Property="Margin" Value="4,0,4,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="BrandLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="BrandHintStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandMutedTextBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="BrandSmallStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandMutedTextBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
-    <!-- A graphite card with a hairline border. -->
+    <!-- ================= Surfaces ================= -->
+
+    <!-- DrawerCard's surface: rounded, hairline border, padding 12. -->
     <Style x:Key="BrandCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource BrandCardBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource BrandCardRadius}" />
-        <Setter Property="Padding" Value="16" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="12" />
     </Style>
 
-    <!-- The primary action: a light pill on dark, a dark pill on light. Its
-         hover and pressed colours are set where it is used (Resources
-         cannot be set from a style). -->
-    <Style x:Key="BrandPillButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <!-- A segmented control's track (Cable / Wi-Fi, Off / On). -->
+    <Style x:Key="BrandTrackStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BrandTrackBrush}" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="3" />
+    </Style>
+
+    <!-- ================= Buttons =================
+         One template for every flat button: the background, border and radius
+         come from the style, and hover and press lay the text colour over it
+         at 8% and 14%, so they work on any fill in both themes. -->
+    <ControlTemplate x:Key="BrandButtonTemplate" TargetType="Button">
+        <Grid
+            x:Name="RootGrid"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Opacity" Value="0.08" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Opacity" Value="0.14" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="RootGrid.Opacity" Value="0.45" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Rectangle x:Name="Wash" Fill="{TemplateBinding Foreground}" Opacity="0" />
+            <ContentPresenter
+                x:Name="ContentPresenter"
+                Padding="{TemplateBinding Padding}"
+                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}"
+                ContentTransitions="{TemplateBinding ContentTransitions}"
+                FontFamily="{TemplateBinding FontFamily}"
+                FontSize="{TemplateBinding FontSize}"
+                Foreground="{TemplateBinding Foreground}" />
+        </Grid>
+    </ControlTemplate>
+
+    <!-- ActionBtn: control fill, hairline border, 32 high, radius 8. -->
+    <Style x:Key="BrandButtonStyle" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource BrandButtonTemplate}" />
+        <Setter Property="Background" Value="{ThemeResource BrandControlBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="9,0" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-3" />
+    </Style>
+
+    <!-- The main action: a light pill on dark, a dark pill on light. -->
+    <Style x:Key="BrandPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandButtonStyle}">
         <Setter Property="Background" Value="{ThemeResource BrandActionBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource BrandActionTextBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="{StaticResource BrandPillRadius}" />
-        <Setter Property="Padding" Value="22,9" />
-        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
-        <Setter Property="FontSize" Value="14" />
-        <Setter Property="MinHeight" Value="38" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
     </Style>
 
-    <!-- The phone dock's round buttons. -->
-    <Style x:Key="DockButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-        <Setter Property="Width" Value="40" />
-        <Setter Property="Height" Value="40" />
+    <!-- Tinted: accent (on), danger. -->
+    <Style x:Key="BrandAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource BrandAccentSoftBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandAccentTextBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandAccentBorderBrush}" />
+    </Style>
+    <Style x:Key="BrandDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource BrandDangerSoftBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandDangerTextBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandDangerBorderBrush}" />
+    </Style>
+
+    <!-- TopIconBtn: a borderless square icon button, radius 8. -->
+    <Style x:Key="BrandIconButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="20" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
 
-    <!-- Small borderless buttons for the title bar and the stage. -->
-    <Style x:Key="BrandToolButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-        <Setter Property="MinWidth" Value="36" />
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style x:Key="BrandToolToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
-        <Setter Property="MinWidth" Value="36" />
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
+    <!-- The phone dock's round buttons (38, radius 19). -->
+    <Style x:Key="DockButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandIconButtonStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextBrush}" />
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="CornerRadius" Value="19" />
     </Style>
 
-    <!-- The status pill in the title bar: a dot and a word, as the custom UI. -->
-    <Style x:Key="BrandStatusPillStyle" TargetType="Border">
+    <!-- HwKey: a round key with a hairline edge. -->
+    <Style x:Key="BrandKeyButtonStyle" TargetType="Button" BasedOn="{StaticResource BrandButtonStyle}">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <!-- ================= Segments, tiles and the rail =================
+         Radio buttons, so one in a group is on, drawn as SegPill: the chosen
+         one is a raised neutral tile, the others are text on the track. -->
+    <Style x:Key="BrandSegmentStyle" TargetType="RadioButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandMutedTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource BrandFontMedium}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid
+                        x:Name="RootGrid"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Wash.Opacity" Value="0.07" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Wash.Opacity" Value="0.12" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource BrandSegmentActiveBrush}" />
+                                        <Setter Target="RootGrid.BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource BrandTextBrush}" />
+                                        <Setter Target="ContentPresenter.FontFamily" Value="{StaticResource BrandFont}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Rectangle x:Name="Wash" Fill="{ThemeResource BrandTextBrush}" Opacity="0" />
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            FontFamily="{TemplateBinding FontFamily}"
+                            FontSize="{TemplateBinding FontSize}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- SettingsRailItem: icon over a short label, 50 high. -->
+    <Style x:Key="BrandRailItemStyle" TargetType="RadioButton" BasedOn="{StaticResource BrandSegmentStyle}">
+        <Setter Property="Height" Value="50" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="10" />
+    </Style>
+
+    <!-- ControlTile: a 60-high tile, filled with the accent when on. -->
+    <Style x:Key="BrandTileStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="{ThemeResource BrandCardBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource BrandTextBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource BrandPillRadius}" />
-        <Setter Property="Padding" Value="10,3,12,4" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="10,0,8,0" />
+        <Setter Property="Height" Value="60" />
+        <Setter Property="FontFamily" Value="{StaticResource BrandFontRegular}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid
+                        x:Name="RootGrid"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Wash.Opacity" Value="0.07" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Wash.Opacity" Value="0.12" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{StaticResource BrandAccentBrush}" />
+                                        <Setter Target="RootGrid.BorderThickness" Value="0" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource BrandOnAccentBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{StaticResource BrandAccentHoverBrush}" />
+                                        <Setter Target="RootGrid.BorderThickness" Value="0" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource BrandOnAccentBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{StaticResource BrandAccentBrush}" />
+                                        <Setter Target="RootGrid.BorderThickness" Value="0" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource BrandOnAccentBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{StaticResource BrandAccentBrush}" />
+                                        <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource BrandOnAccentBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Indeterminate" />
+                                <VisualState x:Name="IndeterminatePointerOver" />
+                                <VisualState x:Name="IndeterminatePressed" />
+                                <VisualState x:Name="IndeterminateDisabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Rectangle x:Name="Wash" Fill="{ThemeResource BrandTextBrush}" Opacity="0" />
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            FontFamily="{TemplateBinding FontFamily}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The status chip in the title bar: a dot and a word (22 high, radius 11). -->
+    <Style x:Key="BrandStatusPillStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource BrandControlBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BrandBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="8,0,10,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- The iPhone around the video: a black bezel with a hairline edge. -->
-    <SolidColorBrush x:Key="BrandBezelBrush" Color="#FF0B0B0C" />
-    <SolidColorBrush x:Key="BrandBezelEdgeBrush" Color="#33FFFFFF" />
+    <!-- HomeChip: a small rounded chip on the phone screen. -->
+    <Style x:Key="BrandChipStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="7,0,8,0" />
+    </Style>
 </ResourceDictionary>

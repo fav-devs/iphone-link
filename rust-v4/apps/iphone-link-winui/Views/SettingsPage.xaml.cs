@@ -1,21 +1,41 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using IPhoneLink.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 namespace IPhoneLink.Views;
 
-/// <summary>Settings: the Slint app's settings and Developer page, as Fluent cards.</summary>
+/// <summary>
+/// The settings drawer, page by page as the Slint app: Controls, Display,
+/// Audio, Input, iPhone, Connect, Developer and About.
+/// </summary>
 public sealed partial class SettingsPage : Page
 {
     private static Engine E => Engine.Shared;
 
+    private static readonly (string Title, string Summary)[] Pages =
+    [
+        ("Controls", "Quick controls while mirroring"),
+        ("Display", "Theme, shape, rotation and edge crop"),
+        ("Audio", "iPhone sound on this PC"),
+        ("Input", "Trackpad, keyboard and shortcuts"),
+        ("iPhone", "Unlock, lock, stealth and passcode"),
+        ("Connect", "Cable, Wi-Fi and diagnostics"),
+        ("Developer", "Capture, location, logs and agents"),
+        ("About", "Updates, guide and support"),
+    ];
+
     private bool _loading = true;
+    private bool _keyboardShown;
+    private bool _logsOn;
+    private bool _remoteOn;
+    private bool _autoDim;
     private readonly DispatcherTimer _cropTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _volumeTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly DispatcherTimer _speedTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -30,96 +50,172 @@ public sealed partial class SettingsPage : Page
         _cropTimer.Tick += async (_, _) =>
         {
             _cropTimer.Stop();
-            await E.SetAsync(new
-            {
-                crop = new
-                {
-                    top = (int)CropTop.Value,
-                    bottom = (int)CropBottom.Value,
-                    left = (int)CropLeft.Value,
-                    right = (int)CropRight.Value,
-                },
-            });
+            await SaveCrop();
         };
         _volumeTimer.Tick += async (_, _) =>
         {
             _volumeTimer.Stop();
-            int v = (int)VolumeSlider.Value;
-            await E.SetAsync(new { audioVolume = v, pcVolume = v });
-            await E.ApiAsync("POST", "/api/audio", new { volume = v });
+            await SaveVolume((int)PcVolumeSlider.Value);
         };
         _speedTimer.Tick += async (_, _) =>
         {
             _speedTimer.Stop();
-            await E.SetAsync(new { trackpadSpeed = (int)SpeedSlider.Value });
+            await SaveSpeed((int)SpeedSlider.Value);
         };
         _logTimer.Tick += (_, _) => PollLogs();
+
+        VolumePill.Unit = "%";
+        VolumePill.Committed += v => _ = SaveVolume(v);
+        SpeedPill.Unit = "%";
+        SpeedPill.Committed += v => _ = SaveSpeed(v);
+
+        Rail0.IsChecked = true;
+
+        Loaded += (_, _) =>
+        {
+            E.SettingsChanged += Load;
+            E.StatusChanged += OnStatus;
+            E.StateChanged += OnState;
+            E.DevicesChanged += OnDevices;
+            Reload();
+        };
+        Unloaded += (_, _) =>
+        {
+            E.SettingsChanged -= Load;
+            E.StatusChanged -= OnStatus;
+            E.StateChanged -= OnState;
+            E.DevicesChanged -= OnDevices;
+            Closed();
+        };
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    /// <summary>The drawer opened: read everything again.</summary>
+    public void Reload()
     {
-        base.OnNavigatedTo(e);
-        E.SettingsChanged += Load;
         Load(E.Settings);
         LoadDev();
+        OnStatus(E.Status);
+        OnState(E.State);
+        OnDevices(E.Devices);
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        E.SettingsChanged -= Load;
-        _logTimer.Stop();
-    }
+    /// <summary>The drawer closed: stop polling the log.</summary>
+    public void Closed() => _logTimer.Stop();
 
-    // ----- reading the settings into the cards -----
+    private void OnClose(object sender, RoutedEventArgs e) => App.Window?.SetSettingsOpen(false);
 
-    private static void Select(ComboBox box, string tag)
+    // ================= the rail =================
+
+    private void OnRail(object sender, RoutedEventArgs e)
     {
-        foreach (var item in box.Items.OfType<ComboBoxItem>())
+        if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out int page))
         {
-            if ((item.Tag as string) == tag)
-            {
-                box.SelectedItem = item;
-                return;
-            }
+            return;
         }
-        box.SelectedIndex = 0;
+        StackPanel[] panels = [Page0, Page1, Page2, Page3, Page4, Page5, Page6, Page7];
+        for (int i = 0; i < panels.Length; i++)
+        {
+            panels[i].Visibility = i == page ? Visibility.Visible : Visibility.Collapsed;
+        }
+        PageTitle.Text = Pages[page].Title;
+        PageSummary.Text = Pages[page].Summary;
+        PageScroll.ChangeView(null, 0, null, true);
     }
 
-    private static string TagOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+    /// <summary>DrawerAccordion: the header's Tag names the body; "Chevron" is added for its arrow.</summary>
+    private void OnAccordion(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name } || FindName(name) is not UIElement body)
+        {
+            return;
+        }
+        bool open = body.Visibility != Visibility.Visible;
+        body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (FindName(name + "Chevron") is FontIcon chevron)
+        {
+            chevron.Glyph = open ? "\uE70D" : "\uE76C";
+        }
+    }
+
+    // ================= reading the settings =================
+
+    /// <summary>Checks the segment whose Tag is <paramref name="tag"/>, else the first.</summary>
+    private static void Pick(string tag, params RadioButton[] segments)
+    {
+        var match = segments.FirstOrDefault(s => (s.Tag as string) == tag) ?? segments[0];
+        match.IsChecked = true;
+    }
+
+    private static string TagOf(object sender) => (sender as FrameworkElement)?.Tag as string ?? "";
 
     private void Load(JsonObject s)
     {
         _loading = true;
-        Select(ThemeBox, s.Str("theme") == "light" ? "light" : "dark");
-        Select(ProfileBox, s.Str("deviceProfile"));
-        AutoRotateSwitch.IsOn = s.Bool("autoRotate");
-        ImmersiveSwitch.IsOn = s.Bool("immersiveMirroring");
-        ZoomSwitch.IsOn = s.Bool("zoomToFill");
+        Pick(s.Str("theme") == "light" ? "light" : "dark", ThemeDark, ThemeLight);
+        string profile = s.Str("deviceProfile") is { Length: > 0 } p ? p : "auto";
+        Pick(profile, ProfileAuto, ProfileIphone, ProfileIpad);
+        ProfileValue.Text = profile switch { "iphone" => "iPhone", "ipad" => "iPad (4:3)", _ => "Auto" };
+        Pick(s.Bool("autoRotate") ? "on" : "off", AutoRotateOff, AutoRotateOn);
+        Pick(s.Bool("immersiveMirroring") ? "on" : "off", ImmersiveOff, ImmersiveOn);
+        Pick(s.Bool("zoomToFill") ? "on" : "off", ZoomOff, ZoomOn);
         var crop = s.Obj("crop");
         CropTop.Value = crop.Num("top");
         CropBottom.Value = crop.Num("bottom");
         CropLeft.Value = crop.Num("left");
         CropRight.Value = crop.Num("right");
+        ShowCrop();
 
         string audioOut = s.Str("audioOut");
-        Select(AudioOutBox, audioOut is "device" or "bluetooth" ? audioOut : "pc");
-        MuteToggle.IsChecked = s.Bool("audioMuted");
-        VolumeSlider.Value = s.Num("audioVolume", 100);
-        Select(BufferBox, s.Str("audioBufferPreset") is var b && b.Length > 0 ? b : "normal");
-        LipSyncSwitch.IsOn = s.Bool("lipSync");
+        Pick(audioOut is "device" or "bluetooth" ? audioOut : "pc", AudioPc, AudioDevice, AudioBt);
+        int volume = (int)s.Num("audioVolume", 100);
+        PcVolumeSlider.Value = volume;
+        VolumePill.Value = volume;
+        VolumeValue.Text = $"{volume}%";
+        bool muted = s.Bool("audioMuted");
+        MuteIcon.Glyph = muted ? "\uE74F" : "\uE767";
+        MuteChip.Foreground = BrandBrushes.Get(muted ? "BrandDangerTextBrush" : "BrandTextBrush", this);
+        string buffer = s.Str("audioBufferPreset") is { Length: > 0 } b ? b : "normal";
+        Pick(buffer, BufferLow, BufferNormal, BufferHigh);
+        BufferHint.Text = buffer switch
+        {
+            "low" => "Low: quickest",
+            "high" => "High: for busy Wi-Fi",
+            _ => "Normal: about 40 ms",
+        };
+        bool lipSync = s.Bool("lipSync");
+        Pick(lipSync ? "on" : "off", LipSyncOff, LipSyncOn);
+        LipSyncState.Text = lipSync ? "On" : "Off";
+        LipSyncState.Foreground = BrandBrushes.Get(lipSync ? "BrandSuccessTextBrush" : "BrandMutedTextBrush", this);
 
-        SpeedSlider.Value = s.Num("trackpadSpeed", 100);
-        CrossSwitch.IsOn = s.Bool("crossPlatformShortcuts");
-        CtrlVSwitch.IsOn = s.Bool("ctrlVPastesPc");
+        int speed = (int)s.Num("trackpadSpeed", 100);
+        SpeedSlider.Value = speed;
+        SpeedPill.Value = speed;
+        SpeedValue.Text = $"{speed} %";
+        ShowSpeedPreset(speed);
+        Pick(s.Bool("crossPlatformShortcuts") ? "on" : "off", CrossOn, CrossOff);
+        Pick(s.Bool("ctrlVPastesPc") ? "on" : "off", CtrlVOn, CtrlVOff);
 
-        PinState.Text = s.Bool("hasUnlockPin") ? "Saved" : "Not set";
+        bool pin = s.Bool("hasUnlockPin");
+        PinClear.Visibility = pin ? Visibility.Visible : Visibility.Collapsed;
+        PinHint.Text = pin
+            ? "A passcode is saved on this PC, encrypted for your Windows account."
+            : "Stored on this PC only, encrypted for your Windows account.";
+
+        Pick(s.Str("transport") == "wifi" ? "wifi" : "usb", ConnCable, ConnWifi);
+        ShowConnect();
 
         AutoUpdateSwitch.IsOn = s.Bool("autoCheckUpdate");
-        Select(ChannelBox, s.Str("updateChannel") == "beta" ? "beta" : "stable");
+        string channel = s.Str("updateChannel") == "beta" ? "beta" : "stable";
+        Pick(channel, ChannelStable, ChannelBeta);
+        ChannelChip.Text = channel == "beta" ? "Beta" : "Stable";
         string version = s.Str("engineVersion");
-        VersionRun.Text = version.Length > 0 ? $"iPhone Link v{version}" : "iPhone Link";
-        AboutExpander.Description = "WinUI 3 app on the Windows app's Rust engine.";
+        string name = version.Length > 0 ? $"iPhone Link v{version}" : "iPhone Link";
+        VersionTitle.Text = name;
+        VersionRun.Text = name;
+
+        RotateTile.IsChecked = s.Bool("autoRotate");
+        RotateState.Text = s.Bool("autoRotate") ? "Games" : "Off";
+        ShowSoundTile();
         _loading = false;
     }
 
@@ -128,16 +224,52 @@ public sealed partial class SettingsPage : Page
         var r = E.Run(new { cmd = "dev_state" });
         var prefs = r.Obj("prefs");
         _loading = true;
-        Select(TiltBox, prefs.Str("tiltMode"));
-        AutoDimSwitch.IsOn = prefs.Bool("autoDim");
-        RemoteSwitch.IsOn = prefs.Bool("remoteMcp");
-        LogsSwitch.IsOn = r.Bool("logs");
+        string tilt = prefs.Str("tiltMode") is { Length: > 0 } t ? t : "off";
+        Pick(tilt, TiltOff, TiltMouse, TiltMotion);
+        RecenterButton.Visibility = tilt == "motion" ? Visibility.Visible : Visibility.Collapsed;
+        _autoDim = prefs.Bool("autoDim");
+        AutoDimText.Text = $"Dim when mirroring starts: {(_autoDim ? "On" : "Off")}";
+        _remoteOn = prefs.Bool("remoteMcp");
+        RemoteText.Text = $"Tailscale: {(_remoteOn ? "On" : "Off")}";
+        _logsOn = r.Bool("logs");
+        ShowLogsButton();
         _loading = false;
         AgentText.Text = r.Str("agent");
-        if (LogsSwitch.IsOn)
+        if (_logsOn)
         {
             _logTimer.Start();
         }
+    }
+
+    private void OnStatus(StatusInfo s)
+    {
+        StealthTile.IsChecked = s.Stealth;
+        StealthState.Text = s.Stealth ? "Screen dimmed" : "Off";
+        StealthRowState.Text = s.Stealth ? "On" : "Off";
+        StealthButtonText.Text = $"Stealth dim: {(s.Stealth ? "On" : "Off")}";
+        AudioStatus.Text = s.PcAudio
+            ? "Playing the iPhone's sound on this PC"
+            : "PC audio is ready (it turns on when mirroring starts)";
+        RecordText.Text = s.Recording || s.RecordingWaiting ? "Stop recording" : "Record";
+        ShowSoundTile();
+    }
+
+    private void ShowSoundTile()
+    {
+        bool muted = E.Settings.Bool("audioMuted");
+        bool pc = E.Status.PcAudio;
+        SoundTile.IsChecked = !muted && pc;
+        SoundState.Text = muted ? "Muted" : pc ? "On this PC" : "iPhone only";
+        SoundTileIcon.Glyph = muted ? "\uE74F" : "\uE767";
+    }
+
+    private void OnState(MirrorState s) => ShowConnect();
+
+    private void OnDevices(IReadOnlyList<DeviceCard> devices)
+    {
+        DeviceCountBadge.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DeviceCountText.Text = devices.Count.ToString(CultureInfo.InvariantCulture);
+        ShowConnect();
     }
 
     private async Task Set(object patch)
@@ -148,38 +280,80 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    // ----- Display -----
+    private static void Notice(string text, bool error = false) => App.Window?.ShowNotice(new Notice(text, error, false));
 
-    private async void OnTheme(object sender, SelectionChangedEventArgs e) => await Set(new { theme = TagOf(ThemeBox) });
+    // ================= 0 Controls =================
 
-    private async void OnProfile(object sender, SelectionChangedEventArgs e)
+    private async void OnSoundTile(object sender, RoutedEventArgs e)
+    {
+        await Actions.ToggleMuteAsync();
+        ShowSoundTile();
+    }
+
+    private async void OnStealthTile(object sender, RoutedEventArgs e)
+    {
+        StealthTile.IsChecked = E.Status.Stealth;
+        await Actions.ToggleStealthAsync();
+    }
+
+    private async void OnRotateTile(object sender, RoutedEventArgs e) =>
+        await E.SetAsync(new { autoRotate = !E.Settings.Bool("autoRotate") });
+
+    private async void OnKeyboardTile(object sender, RoutedEventArgs e)
+    {
+        _keyboardShown = !_keyboardShown;
+        KeyboardTile.IsChecked = _keyboardShown;
+        KeyboardState.Text = _keyboardShown ? "Shown" : "Hidden";
+        await Actions.ToggleKeyboardAsync();
+    }
+
+    private void OnHwKey(object sender, RoutedEventArgs e) => Actions.Press(TagOf(sender));
+
+    private async void OnPaste(object sender, RoutedEventArgs e) => await Actions.PasteClipboardAsync();
+
+    private void OnCopyText(object sender, RoutedEventArgs e) => Actions.CopyText();
+
+    private void OnGrabLink(object sender, RoutedEventArgs e) => Actions.GrabLink();
+
+    private async void OnWake(object sender, RoutedEventArgs e) => await Actions.WakeUnlockAsync();
+
+    private async void OnLock(object sender, RoutedEventArgs e) => await Actions.LockAsync();
+
+    // ================= 1 Display =================
+
+    private async void OnTheme(object sender, RoutedEventArgs e) => await Set(new { theme = TagOf(sender) });
+
+    private async void OnProfile(object sender, RoutedEventArgs e)
     {
         if (_loading)
         {
             return;
         }
-        Actions.Report(await E.ApiAsync("POST", "/api/settings/device-profile", new { deviceProfile = TagOf(ProfileBox) }));
+        Actions.Report(await E.ApiAsync("POST", "/api/settings/device-profile", new { deviceProfile = TagOf(sender) }));
         E.Fire(new { cmd = "settings" });
     }
 
-    private async void OnAutoRotate(object sender, RoutedEventArgs e) => await Set(new { autoRotate = AutoRotateSwitch.IsOn });
+    private async void OnAutoRotate(object sender, RoutedEventArgs e) => await Set(new { autoRotate = TagOf(sender) == "on" });
 
-    private async void OnImmersive(object sender, RoutedEventArgs e) => await Set(new { immersiveMirroring = ImmersiveSwitch.IsOn });
+    private async void OnImmersive(object sender, RoutedEventArgs e) => await Set(new { immersiveMirroring = TagOf(sender) == "on" });
 
-    private async void OnZoom(object sender, RoutedEventArgs e) => await Set(new { zoomToFill = ZoomSwitch.IsOn });
+    private async void OnZoom(object sender, RoutedEventArgs e) => await Set(new { zoomToFill = TagOf(sender) == "on" });
 
-    private void OnTilt(object sender, SelectionChangedEventArgs e)
+    private void ShowCrop()
     {
-        if (!_loading)
-        {
-            E.Run(new { cmd = "tilt_mode", mode = TagOf(TiltBox) });
-        }
+        CropTopValue.Text = $"{(int)CropTop.Value} pt";
+        CropBottomValue.Text = $"{(int)CropBottom.Value} pt";
+        CropLeftValue.Text = $"{(int)CropLeft.Value} pt";
+        CropRightValue.Text = $"{(int)CropRight.Value} pt";
     }
-
-    private void OnRecenter(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "tilt_recenter" });
 
     private void OnCrop(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (CropTopValue is null)
+        {
+            return;
+        }
+        ShowCrop();
         if (!_loading)
         {
             _cropTimer.Stop();
@@ -187,33 +361,53 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private Task SaveCrop() => E.SetAsync(new
+    {
+        crop = new
+        {
+            top = (int)CropTop.Value,
+            bottom = (int)CropBottom.Value,
+            left = (int)CropLeft.Value,
+            right = (int)CropRight.Value,
+        },
+    });
+
     private void OnCropReset(object sender, RoutedEventArgs e)
     {
         CropTop.Value = CropBottom.Value = CropLeft.Value = CropRight.Value = 0;
     }
 
-    // ----- Sound -----
+    private async void OnCropSave(object sender, RoutedEventArgs e)
+    {
+        _cropTimer.Stop();
+        await SaveCrop();
+        CropSaveText.Text = "Saved";
+        await Task.Delay(1800);
+        CropSaveText.Text = "Save crop";
+    }
 
-    private async void OnAudioOut(object sender, SelectionChangedEventArgs e)
+    // ================= 2 Audio =================
+
+    private async void OnAudioOut(object sender, RoutedEventArgs e)
     {
         if (_loading)
         {
             return;
         }
-        string target = TagOf(AudioOutBox);
+        string target = TagOf(sender);
         await E.SetAsync(new { audioOut = target });
         Actions.Report(await E.ApiAsync("POST", "/api/audio", new { audioOut = target }));
     }
 
-    private async void OnMute(object sender, RoutedEventArgs e)
-    {
-        bool muted = MuteToggle.IsChecked == true;
-        await E.SetAsync(new { audioMuted = muted });
-        await E.ApiAsync("POST", "/api/audio", new { muted });
-    }
+    private async void OnMute(object sender, RoutedEventArgs e) => await Actions.ToggleMuteAsync();
 
-    private void OnVolume(object sender, RangeBaseValueChangedEventArgs e)
+    private void OnPcVolume(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (VolumeValue is null)
+        {
+            return;
+        }
+        VolumeValue.Text = $"{(int)e.NewValue}%";
         if (!_loading)
         {
             _volumeTimer.Stop();
@@ -221,17 +415,44 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private async void OnBuffer(object sender, SelectionChangedEventArgs e) => await Set(new { audioBufferPreset = TagOf(BufferBox) });
+    private async Task SaveVolume(int v)
+    {
+        await E.SetAsync(new { audioVolume = v, pcVolume = v });
+        await E.ApiAsync("POST", "/api/audio", new { volume = v });
+    }
 
-    private async void OnLipSync(object sender, RoutedEventArgs e) => await Set(new { lipSync = LipSyncSwitch.IsOn });
+    private async void OnBuffer(object sender, RoutedEventArgs e) => await Set(new { audioBufferPreset = TagOf(sender) });
+
+    private async void OnLipSync(object sender, RoutedEventArgs e) => await Set(new { lipSync = TagOf(sender) == "on" });
 
     private async void OnStartAudio(object sender, RoutedEventArgs e) =>
         Actions.Report(await E.ApiAsync("POST", "/api/audio", new { audioOut = "pc", muted = false, forceStream = true }));
 
-    // ----- Keyboard and mouse -----
+    // ================= 3 Input =================
+
+    private void ShowSpeedPreset(int speed)
+    {
+        foreach (var r in new[] { SpeedSlow, SpeedNormal, SpeedFast })
+        {
+            r.IsChecked = (r.Tag as string) == speed.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async void OnSpeedPreset(object sender, RoutedEventArgs e)
+    {
+        if (int.TryParse(TagOf(sender), out int speed))
+        {
+            await SaveSpeed(speed);
+        }
+    }
 
     private void OnSpeed(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (SpeedValue is null)
+        {
+            return;
+        }
+        SpeedValue.Text = $"{(int)e.NewValue} %";
         if (!_loading)
         {
             _speedTimer.Stop();
@@ -239,18 +460,25 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private async void OnCross(object sender, RoutedEventArgs e) => await Set(new { crossPlatformShortcuts = CrossSwitch.IsOn });
+    private Task SaveSpeed(int speed) => E.SetAsync(new { trackpadSpeed = speed });
 
-    private async void OnCtrlV(object sender, RoutedEventArgs e) => await Set(new { ctrlVPastesPc = CtrlVSwitch.IsOn });
+    private async void OnCross(object sender, RoutedEventArgs e) => await Set(new { crossPlatformShortcuts = TagOf(sender) == "on" });
 
-    // ----- iPhone -----
+    private async void OnCtrlV(object sender, RoutedEventArgs e) => await Set(new { ctrlVPastesPc = TagOf(sender) == "on" });
+
+    private async void OnClearCache(object sender, RoutedEventArgs e) => await Actions.ClearCopyCacheAsync();
+
+    private async void OnKeyboard(object sender, RoutedEventArgs e) => await Actions.ToggleKeyboardAsync();
+
+    // ================= 4 iPhone =================
+
+    private async void OnStealth(object sender, RoutedEventArgs e) => await Actions.ToggleStealthAsync();
 
     private void OnAutoDim(object sender, RoutedEventArgs e)
     {
-        if (!_loading)
-        {
-            E.Run(new { cmd = "auto_dim", on = AutoDimSwitch.IsOn });
-        }
+        _autoDim = !_autoDim;
+        E.Run(new { cmd = "auto_dim", on = _autoDim });
+        AutoDimText.Text = $"Dim when mirroring starts: {(_autoDim ? "On" : "Off")}";
     }
 
     private async void OnPinSave(object sender, RoutedEventArgs e)
@@ -258,25 +486,19 @@ public sealed partial class SettingsPage : Page
         string pin = PinBox.Password.Trim();
         if (pin.Length is not (4 or 6) || !pin.All(char.IsAsciiDigit))
         {
-            App.Window?.ShowNotice(new Notice("The passcode is 4 or 6 digits.", true, false));
+            Notice("The passcode is 4 or 6 digits.", true);
             return;
         }
         await E.SetAsync(new { unlockPin = pin });
         PinBox.Password = "";
-        App.Window?.ShowNotice(new Notice("Passcode saved.", false, false));
+        Notice("Passcode saved.");
     }
 
     private async void OnPinRemove(object sender, RoutedEventArgs e)
     {
         await E.SetAsync(new { unlockPin = "" });
         PinBox.Password = "";
-        App.Window?.ShowNotice(new Notice("Passcode removed.", false, false));
-    }
-
-    private async void OnDeveloperMode(object sender, RoutedEventArgs e)
-    {
-        App.Window?.ShowNotice(new Notice("Asking the iPhone...", false, true));
-        Actions.Report(await E.ApiAsync("POST", "/api/device/unlock-developer-mode", new { }));
+        Notice("Passcode removed.");
     }
 
     private async void OnWipe(object sender, RoutedEventArgs e)
@@ -284,20 +506,95 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Clear copied text?",
-            Content = "The text and pictures kept for Copy text and Copy link are deleted.",
+            Title = "Clear the passcode and copied text?",
+            Content = "The saved passcode and the text and pictures kept for Copy text and Grab link are deleted.",
             PrimaryButtonText = "Clear",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
+            await E.SetAsync(new { unlockPin = "" });
             Actions.Report(await E.ApiAsync("POST", "/api/device/wipe-privacy-data", new { }));
-            App.Window?.ShowNotice(new Notice("Cleared.", false, false));
+            Notice("Cleared.");
         }
     }
 
-    // ----- Connection -----
+    // ================= 5 Connect =================
+
+    private void ShowConnect()
+    {
+        bool wifi = ConnWifi.IsChecked == true;
+        int count = E.Devices.Count;
+        ConnStatus.Text = count > 0
+            ? (count == 1 ? "1 iPhone found." : $"{count} iPhones found.")
+            : wifi ? "Ready to scan for iPhones on your network." : "Plug in the cable, unlock the iPhone and tap Trust.";
+        ConnStatus.Foreground = BrandBrushes.Get(count > 0 || wifi ? "BrandSuccessTextBrush" : "BrandMutedTextBrush", this);
+        WifiButtons.Visibility = wifi ? Visibility.Visible : Visibility.Collapsed;
+        bool active = E.State.IsActive;
+        StartStopText.Text = active ? "Stop mirroring" : "Start mirroring";
+        StartStopButton.Style = (Style)Application.Current.Resources[active ? "BrandDangerButtonStyle" : "BrandPrimaryButtonStyle"];
+    }
+
+    private async void OnConnTransport(object sender, RoutedEventArgs e)
+    {
+        if (ConnStatus is null)
+        {
+            return;
+        }
+        ShowConnect();
+        await Set(new { transport = TagOf(sender) });
+    }
+
+    private void OnStartStop(object sender, RoutedEventArgs e)
+    {
+        if (E.State.IsActive)
+        {
+            Actions.Stop();
+        }
+        else
+        {
+            App.Window?.Home?.Start("auto");
+        }
+    }
+
+    private void OnAirPlay(object sender, RoutedEventArgs e) => App.Window?.Home?.Start("airplay");
+
+    private async void OnWifiSetup(object sender, RoutedEventArgs e)
+    {
+        App.Window?.ShowNotice(new Notice("Setting up Wi-Fi...", false, true));
+        string udid = E.Devices.FirstOrDefault(d => d.Selected)?.Udid ?? "";
+        Actions.Report(await E.ApiAsync("POST", "/api/wifi/pair", new { udid }));
+        E.Fire(new { cmd = "refresh" });
+    }
+
+    private async void OnWifiScan(object sender, RoutedEventArgs e)
+    {
+        App.Window?.ShowNotice(new Notice("Looking for iPhones on this network...", false, true));
+        var r = await E.ApiAsync("POST", "/api/wifi/scan", new { });
+        App.Window?.ShowNotice(new Notice("", false, false));
+        Actions.Report(r);
+        E.Fire(new { cmd = "refresh" });
+    }
+
+    private void OnIpKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            OnConnectIp(sender, e);
+        }
+    }
+
+    private async void OnConnectIp(object sender, RoutedEventArgs e)
+    {
+        var r = await E.RunAsync(new { cmd = "connect_ip", ip = IpBox.Text });
+        if (r["ok"]?.GetValue<bool>() != true)
+        {
+            Notice(r.Str("error"), true);
+        }
+    }
+
+    private void OnRefreshDevices(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "refresh" });
 
     private async void OnDiagnostics(object sender, RoutedEventArgs e)
     {
@@ -305,7 +602,7 @@ public sealed partial class SettingsPage : Page
         var body = await E.ApiAsync("POST", "/api/driver/diagnostics", new { });
         App.Window?.ShowNotice(new Notice("", false, false));
         string report = body is JsonObject o
-            ? (o.Str("report") is var r && r.Length > 0 ? r : (o["diagnostics"]?.ToJsonString(new() { WriteIndented = true }) ?? o.ToJsonString()))
+            ? (o.Str("report") is { Length: > 0 } r ? r : (o["diagnostics"]?.ToJsonString(new() { WriteIndented = true }) ?? o.ToJsonString()))
             : body?.ToString() ?? "No answer.";
         var dialog = new ContentDialog
         {
@@ -325,6 +622,12 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async void OnDeveloperMode(object sender, RoutedEventArgs e)
+    {
+        App.Window?.ShowNotice(new Notice("Asking the iPhone...", false, true));
+        Actions.Report(await E.ApiAsync("POST", "/api/device/unlock-developer-mode", new { }));
+    }
+
     private async void OnRepair(object sender, RoutedEventArgs e)
     {
         App.Window?.ShowNotice(new Notice("Repairing the Apple driver...", false, true));
@@ -334,7 +637,21 @@ public sealed partial class SettingsPage : Page
     private async void OnHevc(object sender, RoutedEventArgs e) =>
         Actions.Report(await E.ApiAsync("POST", "/api/system/install_hevc", new { }));
 
-    // ----- Developer -----
+    private async void OnCopyLog(object sender, RoutedEventArgs e)
+    {
+        CopyLogText.Text = "Copying...";
+        var r = await E.RunAsync(new { cmd = "diagnostic_log" });
+        string text = r.Str("text");
+        if (text.Length > 0)
+        {
+            CopyToClipboard(text);
+        }
+        CopyLogText.Text = text.Length > 0 ? "Copied" : "Copy failed";
+        await Task.Delay(1800);
+        CopyLogText.Text = "Copy diagnostic log";
+    }
+
+    // ================= 6 Developer =================
 
     private static void CopyToClipboard(string text)
     {
@@ -343,54 +660,61 @@ public sealed partial class SettingsPage : Page
         Clipboard.SetContent(data);
     }
 
-    private void OnCopyMcp(object sender, RoutedEventArgs e)
-    {
-        var r = E.Run(new { cmd = "mcp_setup" });
-        CopyToClipboard(r.Str("text"));
-        App.Window?.ShowNotice(new Notice(r.Bool("remote")
-            ? "Copied the Tailscale setup (it contains the access token: keep it private)."
-            : $"Copied: {r.Str("text")}", false, false));
-    }
+    private void OnScreenshot(object sender, RoutedEventArgs e) => Actions.Screenshot();
 
-    private void OnRemote(object sender, RoutedEventArgs e)
+    private async void OnRecord(object sender, RoutedEventArgs e) => await Actions.ToggleRecordAsync();
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e) => MainWindow.OpenMediaFolder(TagOf(sender));
+
+    private void OnDeviceRotate(object sender, RoutedEventArgs e) =>
+        E.Fire(new { cmd = "device_rotate", direction = TagOf(sender) });
+
+    private void OnTilt(object sender, RoutedEventArgs e)
     {
-        if (_loading)
+        string mode = TagOf(sender);
+        RecenterButton.Visibility = mode == "motion" ? Visibility.Visible : Visibility.Collapsed;
+        if (!_loading)
         {
-            return;
+            E.Run(new { cmd = "tilt_mode", mode });
+            App.Window?.Home?.RefreshTiltMode();
         }
-        var r = E.Run(new { cmd = "remote_mcp", on = RemoteSwitch.IsOn });
-        App.Window?.ShowNotice(new Notice(r.Str("message"), false, false));
-        LoadDev();
     }
 
-    private void OnNewToken(object sender, RoutedEventArgs e)
+    private void OnRecenter(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "tilt_recenter" });
+
+    private void OnPlace(object sender, RoutedEventArgs e)
     {
-        var r = E.Run(new { cmd = "new_mcp_token" });
-        App.Window?.ShowNotice(new Notice(r.Str("message"), false, false));
+        var parts = TagOf(sender).Split(',');
+        if (parts.Length == 2)
+        {
+            LatBox.Text = parts[0];
+            LonBox.Text = parts[1];
+            OnSetLocation(sender, e);
+        }
     }
-
-    private void OnStartWda(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "start_wda" });
-
-    private void OnDeviceRotateLeft(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "device_rotate", direction = "left" });
-
-    private void OnDeviceRotateRight(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "device_rotate", direction = "right" });
 
     private void OnSetLocation(object sender, RoutedEventArgs e)
     {
-        var parts = LocationBox.Text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 2
-            && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double lat)
-            && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double lon))
+        if (double.TryParse(LatBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+            && double.TryParse(LonBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lon))
         {
             Report(E.Run(new { cmd = "set_location", lat, lon }));
         }
         else
         {
-            App.Window?.ShowNotice(new Notice("Type a latitude and longitude, for example 51.5072, -0.1276.", true, false));
+            Notice("Type a latitude and a longitude, for example 51.5072 and -0.1276.", true);
         }
     }
 
     private void OnClearLocation(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "clear_location" });
+
+    private void OnAppKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            OnOpenApp(sender, e);
+        }
+    }
 
     private void OnOpenApp(object sender, RoutedEventArgs e) => Report(E.Run(new { cmd = "open_app", query = AppBox.Text }));
 
@@ -400,31 +724,55 @@ public sealed partial class SettingsPage : Page
     {
         if (r["ok"]?.GetValue<bool>() == false)
         {
-            App.Window?.ShowNotice(new Notice(r.Str("error"), true, false));
+            Notice(r.Str("error"), true);
         }
     }
 
+    private void OnCopyMcp(object sender, RoutedEventArgs e)
+    {
+        var r = E.Run(new { cmd = "mcp_setup" });
+        CopyToClipboard(r.Str("text"));
+        Notice(r.Bool("remote")
+            ? "Copied the Tailscale setup (it contains the access token: keep it private)."
+            : $"Copied: {r.Str("text")}");
+    }
+
+    private void OnRemote(object sender, RoutedEventArgs e)
+    {
+        var r = E.Run(new { cmd = "remote_mcp", on = !_remoteOn });
+        Notice(r.Str("message"));
+        LoadDev();
+    }
+
+    private void OnNewToken(object sender, RoutedEventArgs e)
+    {
+        var r = E.Run(new { cmd = "new_mcp_token" });
+        Notice(r.Str("message"));
+    }
+
+    private void OnStartWda(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "start_wda" });
+
     // ----- iPhone log -----
+
+    private void ShowLogsButton()
+    {
+        LogsText.Text = _logsOn ? "Pause" : "Stream";
+        LogsIcon.Glyph = _logsOn ? "\uE769" : "\uE768";
+    }
 
     private async void OnLogs(object sender, RoutedEventArgs e)
     {
-        if (_loading)
-        {
-            return;
-        }
-        bool on = LogsSwitch.IsOn;
+        bool on = !_logsOn;
         var r = await E.RunAsync(new { cmd = "logs", on });
         if (r["ok"]?.GetValue<bool>() == false)
         {
-            App.Window?.ShowNotice(new Notice($"Log: {r.Str("error")}", true, false));
-            _loading = true;
-            LogsSwitch.IsOn = false;
-            _loading = false;
+            Notice($"Log: {r.Str("error")}", true);
             return;
         }
+        _logsOn = on;
+        ShowLogsButton();
         if (on)
         {
-            LogsExpander.IsExpanded = true;
             _logTimer.Start();
         }
         else
@@ -478,22 +826,22 @@ public sealed partial class SettingsPage : Page
         LogText.Text = "";
     }
 
-    // ----- About -----
+    // ================= 7 About =================
 
     private async void OnCheckUpdate(object sender, RoutedEventArgs e)
     {
         App.Window?.ShowNotice(new Notice("Checking for updates...", false, true));
-        var body = await E.ApiAsync("POST", "/api/update/check", new { channel = TagOf(ChannelBox) });
+        string channel = ChannelBeta.IsChecked == true ? "beta" : "stable";
+        var body = await E.ApiAsync("POST", "/api/update/check", new { channel });
         App.Window?.ShowNotice(new Notice("", false, false));
         if (body is not JsonObject o)
         {
             return;
         }
         bool available = o.Bool("updateAvailable");
-        _releaseUrl = o.Str("releaseUrl") is var u && u.Length > 0 ? u : o.Str("downloadUrl");
-        UpdateCard.Visibility = Visibility.Visible;
-        UpdateCard.Header = available ? $"iPhone Link v{o.Str("latestVersion")} is ready" : "Up to date";
-        UpdateCard.Description = available ? o.Str("releaseNotes") : o.Str("message");
+        _releaseUrl = o.Str("releaseUrl") is { Length: > 0 } u ? u : o.Str("downloadUrl");
+        UpdateText.Visibility = Visibility.Visible;
+        UpdateText.Text = available ? $"Update ready: iPhone Link v{o.Str("latestVersion")}" : (o.Str("message") is { Length: > 0 } m ? m : "Up to date.");
         DownloadButton.Visibility = available && _releaseUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -506,7 +854,18 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async void OnSource(object sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("https://github.com/fav-devs/iphone-link"));
+
     private async void OnAutoUpdate(object sender, RoutedEventArgs e) => await Set(new { autoCheckUpdate = AutoUpdateSwitch.IsOn });
 
-    private async void OnChannel(object sender, SelectionChangedEventArgs e) => await Set(new { updateChannel = TagOf(ChannelBox) });
+    private async void OnChannel(object sender, RoutedEventArgs e)
+    {
+        if (ChannelChip is null)
+        {
+            return;
+        }
+        ChannelChip.Text = TagOf(sender) == "beta" ? "Beta" : "Stable";
+        await Set(new { updateChannel = TagOf(sender) });
+    }
 }

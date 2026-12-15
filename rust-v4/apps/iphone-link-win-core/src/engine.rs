@@ -584,6 +584,8 @@ impl Engine {
                 let _ = std::fs::create_dir_all(&dir);
                 Ok(json!({"path": dir.to_string_lossy()}))
             }
+            // The Slint app's "Copy log": the report without personal data.
+            "diagnostic_log" => Ok(json!({"text": server_v4::build_zero_pii_diagnostic_report(&self.state)})),
             "settings" => {
                 lock(&self.last).remove("settings");
                 self.emit_settings();
