@@ -1,6 +1,6 @@
 [package]
 name = "iphone-link-win-core"
-version = "5.1.0"
+version = "5.2.0"
 edition = "2021"
 description = "The Windows engine as a DLL for the WinUI 3 app: the Windows app's server, video pipeline and input, without Slint."
 

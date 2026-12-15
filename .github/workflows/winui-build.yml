@@ -6,7 +6,10 @@ name: WinUI build
 on:
   workflow_dispatch:
   push:
+    tags:
+      - "v*"
     branches:
+      - main
       - claude/winui3-port
     paths:
       - "rust-v4/**"
@@ -103,6 +106,9 @@ jobs:
 
   build:
     runs-on: windows-latest
+    # Writes the zips to the release of a v* tag (beside the Slint app's).
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -137,3 +143,12 @@ jobs:
         with:
           name: iPhone-Link-WinUI-${{ matrix.platform }}
           path: dist/*.zip
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          gh release create "${{ github.ref_name }}" $zip.FullName --draft --title "${{ github.ref_name }}" --notes "Builds of ${{ github.ref_name }}." 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release upload "${{ github.ref_name }}" $zip.FullName --clobber }

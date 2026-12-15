@@ -116,7 +116,7 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
 
 ## iPhone Link for Windows (WinUI 3)
 
-A WinUI 3 version of the Windows app on the same engine, for the Windows 11 look: Mica, the system title bar, Fluent controls and Settings cards, with the custom UI's blue accent, Outfit titles, graphite cards, pill Start button, status pill, device cards, connect steps, phone bezel, tilt and dock. It is in `rust-v4/apps/iphone-link-winui` (see its README); build it with `build.ps1`. It has not been run on a real PC yet.
+A WinUI 3 version of the Windows app on the same engine, for the Windows 11 look: Mica and the system title bar around the original layout. The home screen is the phone canvas with its dock; Settings open in a drawer with a rail (Controls, Display, Audio, Input, iPhone, Connect, Developer, About). The phone is a solid body you can drag to turn round and see its back (double-click to bring it to the front), the video has the phone's rounded corners, and the Developer page can turn on Live output. It is in `rust-v4/apps/iphone-link-winui` (see its README); build it with `build.ps1`. Version 5.1 mirrored an iPhone over Wi-Fi at 60 fps on a Windows 11 PC; the 5.2 build has not been run on a PC yet.
 
 ## Building from source
 
@@ -148,15 +148,25 @@ cd rust-v4/apps/iphone-link-winui
 ./build.ps1
 ```
 
-GitHub Actions builds the Windows zip (`.github/workflows/windows-build.yml`): run it by hand from the Actions tab, or push a `v*` tag to attach the zip to a draft release.
+GitHub Actions builds the Windows zips: `.github/workflows/windows-build.yml` builds the original app and `.github/workflows/winui-build.yml` builds the WinUI app for x64 and ARM64. Run them by hand from the Actions tab, or push a `v*` tag to attach the zips to a draft release.
 
 ## Download
 
-Builds for Windows, macOS and the Link Motion iPhone app are on the [releases page](https://github.com/fav-devs/iphone-link/releases/latest). The Mac app is not notarized (right-click, then Open, the first time) and the iPhone app is an unsigned IPA you sideload with your own Apple ID.
+Builds are on the [releases page](https://github.com/fav-devs/iphone-link/releases/latest):
+
+| File | What it is |
+|---|---|
+| `iPhone-Link-Win64-Native-Rust-v<version>.zip` | The Windows app with the original custom UI (x64) |
+| `iPhone-Link-WinUI-x64-v<version>.zip` | The WinUI 3 Windows app, x64 |
+| `iPhone-Link-WinUI-ARM64-v<version>.zip` | The WinUI 3 Windows app, ARM64 |
+| `iPhone-Link-<version>-mac.zip` | The Mac app |
+| `LinkMotion-<version>-unsigned.ipa` | The Link Motion iPhone app |
+
+The Mac app is not notarized (right-click, then Open, the first time) and the iPhone app is an unsigned IPA you sideload with your own Apple ID. Release 5.2.0 is a Windows release: the Mac app and the iPhone app are the ones in [5.1.0](https://github.com/fav-devs/iphone-link/releases/tag/v5.1.0).
 
 ## Status
 
-The Mac app and the Link Motion app have been tested on a Mac and an iPhone 14. The Windows app builds in CI, but this release has not been run on a real PC yet. Over Wi-Fi, opening apps through the agent can hang on some phones; a restart of the iPhone cleared it for us.
+The Mac app and the Link Motion app have been tested on a Mac and an iPhone 14. The Windows apps build in CI. The WinUI app's 5.1 build mirrored an iPhone over Wi-Fi at 60 fps on a Windows 11 PC; the 5.2 builds (the turnable phone, rounded video and Live output on WinUI) have not been run on a PC yet. Over Wi-Fi, opening apps through the agent can hang on some phones; a restart of the iPhone cleared it for us.
 
 ## Credits
 

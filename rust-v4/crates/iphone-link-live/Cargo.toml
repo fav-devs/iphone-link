@@ -1,6 +1,6 @@
 [package]
 name = "iphone-link-live"
-version = "5.1.0"
+version = "5.2.0"
 edition = "2021"
 description = "Live output: the mirrored iPhone's video, as it arrives, over a local WebSocket for a browser to show."
 
