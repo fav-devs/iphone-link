@@ -5,6 +5,7 @@ members = [
     "crates/iphone-link-apple",
     "crates/iphone-link-video",
     "crates/iphone-link-audio",
+    "crates/iphone-link-live",
     "apps/iphone-link-desktop",
     "apps/iphone-link-mac",
     "apps/iphone-link-mac-core",

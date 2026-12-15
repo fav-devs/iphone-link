@@ -138,6 +138,7 @@ struct EngineSettings: Equatable {
     var tiltMode = "off"
     var autoDim = false
     var shortcutBridge = false
+    var liveOutput = false
     var version = ""
     var mcpSetup = ""
 
@@ -159,6 +160,7 @@ struct EngineSettings: Equatable {
         tiltMode = j.string("tilt_mode", "off")
         autoDim = j.bool("auto_dim")
         shortcutBridge = j.bool("shortcut_bridge")
+        liveOutput = j.bool("live_output")
         version = j.string("version")
         mcpSetup = j.string("mcp_setup")
     }

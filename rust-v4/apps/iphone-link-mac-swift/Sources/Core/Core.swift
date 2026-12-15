@@ -227,6 +227,13 @@ final class Core {
         show(Notice(text: confirmation))
     }
 
+    /// The live output's link (with its key) for a web page such as a slide deck.
+    func copyLiveOutputLink() {
+        let link = send(["cmd": "live_output_link"]).string("link")
+        guard !link.isEmpty else { return }
+        copyToClipboard(link, confirmation: "Copied the live output link. Paste it into the page that shows the phone.")
+    }
+
     func copyMCPSetup() {
         let reply = send(["cmd": "mcp_setup"])
         let command = reply.string("command")

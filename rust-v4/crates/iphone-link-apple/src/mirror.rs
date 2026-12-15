@@ -2366,6 +2366,15 @@ pub fn update_live_codec_from_sps_with_trim(
     }
     if let Some(rec) = hvcc {
         let t = trim_override.unwrap_or(FrameTrim::zero());
+        // The live output sends the whole coded picture and says what to crop, as the
+        // window's presenter does.
+        iphone_link_live::set_config_cropped(
+            iphone_link_live::Codec::Hevc,
+            rec,
+            width,
+            height,
+            [t.left, t.top, t.right, t.bottom],
+        );
         crate::recorder::set_hevc_config(
             rec,
             width.saturating_sub(t.left + t.right).max(1),
