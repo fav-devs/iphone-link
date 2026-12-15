@@ -453,8 +453,8 @@ fn tool_names() -> Vec<&'static str> {
         "screenshot", "describe_screen", "find_text", "tap", "long_press", "swipe", "type_text",
         "press_button", "open_app", "list_apps", "list_processes", "kill_process", "get_logs",
         "rotate", "set_location", "clear_location", "get_clipboard", "set_clipboard", "wait",
-        "start_wda",
         "get_sensors",
+        "start_wda",
     ]
 }
 
