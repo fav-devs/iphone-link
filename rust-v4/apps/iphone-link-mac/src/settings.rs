@@ -41,6 +41,8 @@ pub struct Settings {
     /// Accept links sent from the iPhone's Shortcuts app on this Mac's LAN
     /// address (`/c?u=...`), and put them on the clipboard.
     pub shortcut_bridge: bool,
+    /// Live output: the mirrored video on ws://127.0.0.1:8766/live for a web page (a deck).
+    pub live_output: bool,
 }
 
 impl Default for Settings {
@@ -63,6 +65,7 @@ impl Default for Settings {
             tilt_mode: "off".into(),
             auto_dim: false,
             shortcut_bridge: false,
+            live_output: false,
         }
     }
 }

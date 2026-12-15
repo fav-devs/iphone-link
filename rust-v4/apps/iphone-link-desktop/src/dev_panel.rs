@@ -659,6 +659,56 @@ pub fn wire(ui: &MainWindow) {
         apply_remote_mcp(on);
         ui.set_dev_remote_mcp(on);
     }
+    {
+        // Live output: the mirrored video for a web page (a slide deck) on this PC.
+        let on = load_prefs().get("live_output").and_then(|v| v.as_bool()).unwrap_or(false);
+        let on = on && iphone_link_apple::live_output::start().is_ok();
+        ui.set_dev_live_output(on);
+    }
+    ui.on_dev_set_live_output({
+        let weak = ui.as_weak();
+        move |on| {
+            let Some(u) = weak.upgrade() else { return };
+            let result = if on {
+                iphone_link_apple::live_output::start().map(|_| {
+                    iphone_link_apple::mirror::request_live_pli();
+                    "Live output is on. Copy the link into the page that shows the phone.".to_string()
+                })
+            } else {
+                iphone_link_apple::live_output::stop();
+                Ok("Live output is off.".to_string())
+            };
+            match result {
+                Ok(msg) => {
+                    save_pref("live_output", serde_json::json!(on));
+                    u.set_dev_live_output(on);
+                    u.set_dev_status(SharedString::from(msg));
+                    u.set_dev_status_error(false);
+                }
+                Err(e) => {
+                    u.set_dev_live_output(false);
+                    u.set_dev_status(SharedString::from(e));
+                    u.set_dev_status_error(true);
+                }
+            }
+        }
+    });
+    ui.on_dev_copy_live_link({
+        let weak = ui.as_weak();
+        move || {
+            let Some(u) = weak.upgrade() else { return };
+            let (msg, failed) = match iphone_link_apple::live_output::link() {
+                Ok(link) if crate::ocr_engine::write_win32_clipboard(&link) => (
+                    "Copied the live output link. Paste it into the page that shows the phone; it contains its key.".to_string(),
+                    false,
+                ),
+                Ok(_) => ("Could not open the clipboard.".to_string(), true),
+                Err(e) => (e, true),
+            };
+            u.set_dev_status(SharedString::from(msg));
+            u.set_dev_status_error(failed);
+        }
+    });
     ui.on_dev_set_remote_mcp({
         let weak = ui.as_weak();
         move |on| {

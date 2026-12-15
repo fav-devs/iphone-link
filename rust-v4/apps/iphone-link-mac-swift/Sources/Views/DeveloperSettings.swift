@@ -49,6 +49,19 @@ struct DeveloperSettings: View {
                 Text("AI agents")
             }
 
+            Section {
+                HStack {
+                    Toggle("Live output for web pages", isOn: Binding(
+                        get: { core.settings.liveOutput },
+                        set: { core.settings.liveOutput = $0; core.set("live_output", $0) }
+                    ))
+                    Spacer()
+                    Button("Copy Link", systemImage: "link") { core.copyLiveOutputLink() }
+                }
+            } header: {
+                Text("Live output")
+            }
+
             Section("Device") {
                 HStack {
                     Text("Rotate the iPhone")

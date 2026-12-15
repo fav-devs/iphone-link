@@ -29,6 +29,7 @@ idevice = { version = "=0.1.68", path = "../../third_party/idevice", default-fea
     "wda",
 ] }
 iphone-link-audio = { path = "../iphone-link-audio" }
+iphone-link-live = { path = "../iphone-link-live" }
 iphone-link-video = { path = "../iphone-link-video" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
 plist = { version = "1.7" }

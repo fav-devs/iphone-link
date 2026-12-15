@@ -7,6 +7,7 @@ pub mod ddi;
 pub mod diag_log;
 pub mod hid;
 pub mod link;
+pub mod live_output;
 pub mod mirror;
 pub mod models;
 pub mod devtools;

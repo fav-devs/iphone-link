@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use iphone_link_apple::mirror::{self, BoundedNativeVideoQueue, NativeVideoEvent, NativeVideoSink};
-use iphone_link_apple::{airplay, amfi, devtools, diag_log, hid, motion, physical_stream, recorder, wda_agent};
+use iphone_link_apple::{airplay, amfi, devtools, diag_log, hid, live_output, motion, physical_stream, recorder, wda_agent};
 use iphone_link_video::autorotate::{ProbeGrid120x260, GRID_HEIGHT, GRID_WIDTH};
 use serde_json::{json, Value};
 
@@ -179,6 +179,11 @@ impl Engine {
             }
             if lock(&e.settings).shortcut_bridge {
                 e.listen_lan();
+            }
+            if lock(&e.settings).live_output {
+                if let Err(err) = live_output::start() {
+                    diag_log::record("live_output", &format!("could not start: {err}"));
+                }
             }
         }
 
@@ -771,6 +776,7 @@ impl Engine {
                 self.emit_settings();
                 Ok(json!({"message": "New token made. Agents using the old one are locked out; copy the setup again."}))
             }
+            "live_output_link" => live_output::link().map(|link| json!({"link": link})),
             "mcp_setup" => {
                 let token = lock(&self.settings).agent_token.clone();
                 Ok(json!({"command": devcore::mcp_setup_command(&token), "remote": agent_api::remote_on()}))
@@ -985,6 +991,17 @@ impl Engine {
             "scroll_speed" => {
                 let v = as_u64()?.clamp(30, 200) as u32;
                 self.change_settings(|s| s.scroll_speed = v);
+            }
+            "live_output" => {
+                let on = as_bool()?;
+                if on {
+                    let link = live_output::start()?;
+                    mirror::request_live_pli();
+                    self.change_settings(|s| s.live_output = true);
+                    return Ok(json!({"link": link}));
+                }
+                live_output::stop();
+                self.change_settings(|s| s.live_output = false);
             }
             "agent_server" => {
                 let on = as_bool()?;

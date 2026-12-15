@@ -2456,6 +2456,7 @@ dependencies = [
  "base64 0.22.1",
  "idevice",
  "iphone-link-audio",
+ "iphone-link-live",
  "iphone-link-video",
  "plist",
  "ring",
@@ -2482,6 +2483,15 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+]
+
+[[package]]
+name = "iphone-link-live"
+version = "5.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

@@ -1261,6 +1261,9 @@ export component MainWindow inherits Window {
     callback dev-set-remote-mcp(bool);
     callback dev-new-remote-token();
     callback dev-copy-mcp();
+    in-out property <bool> dev-live-output: false;
+    callback dev-set-live-output(bool);
+    callback dev-copy-live-link();
     callback dev-page-shown(bool);
     callback connect-wifi-ip(string);
     in-out property <string> tilt-mode: "off";
@@ -5027,6 +5030,28 @@ export component MainWindow inherits Window {
                                             icon-name: "volume-up";
                                             dark-mode: root.dark-mode;
                                             clicked => { root.dev-probe-audio(); }
+                                        }
+                                    }
+
+                                    DrawerCard {
+                                        title: "Live output";
+                                        dark-mode: root.dark-mode;
+                                        GridLayout {
+                                            spacing: 6px;
+                                            Row {
+                                                ActionBtn {
+                                                    label: root.dev-live-output ? "Live output: On" : "Live output: Off";
+                                                    icon-name: "monitor";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-set-live-output(!root.dev-live-output); }
+                                                }
+                                                ActionBtn {
+                                                    label: "Copy link";
+                                                    icon-name: "copy";
+                                                    dark-mode: root.dark-mode;
+                                                    clicked => { root.dev-copy-live-link(); }
+                                                }
+                                            }
                                         }
                                     }
 

@@ -67,6 +67,7 @@ pub fn set_hevc_config(hvcc: &[u8], width: u32, height: u32) {
 
 /// Called when the AirPlay H.264 `avcC` record is known.
 pub fn set_h264_config(avcc: &[u8], width: u32, height: u32) {
+    iphone_link_live::set_config(iphone_link_live::Codec::H264, avcc, width, height);
     if let Ok(mut g) = CONFIG.lock() {
         *g = Some(CodecConfig {
             codec: VideoCodec::H264,
@@ -184,16 +185,35 @@ fn write_frame(codec: VideoCodec, sample: Vec<u8>, is_keyframe: bool, pts_us: u6
 
 /// One H.265 access unit in Annex B form.
 pub fn on_hevc_annex_b(au: &[u8], is_keyframe: bool, pts_us: u64) {
-    if !is_recording() {
+    let live = iphone_link_live::is_enabled();
+    if !is_recording() && !live {
         return;
     }
     let nalus = split_annex_b(au);
     let sample = nalus_to_sample(VideoCodec::Hevc, &nalus);
-    write_frame(VideoCodec::Hevc, sample, is_keyframe, pts_us);
+    if live {
+        iphone_link_live::on_sample(
+            iphone_link_live::Codec::Hevc,
+            sample.clone(),
+            is_keyframe,
+            pts_us,
+        );
+    }
+    if is_recording() {
+        write_frame(VideoCodec::Hevc, sample, is_keyframe, pts_us);
+    }
 }
 
 /// One H.264 access unit, already 4-byte length-prefixed (AirPlay).
 pub fn on_h264_avcc(payload: &[u8], is_keyframe: bool, pts_us: u64) {
+    if iphone_link_live::is_enabled() && is_length_prefixed(payload) {
+        iphone_link_live::on_sample(
+            iphone_link_live::Codec::H264,
+            payload.to_vec(),
+            is_keyframe,
+            pts_us,
+        );
+    }
     if !is_recording() || !is_length_prefixed(payload) {
         return;
     }
