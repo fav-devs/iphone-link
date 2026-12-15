@@ -2,7 +2,7 @@
 //! key kept in the app's data folder, and telling it when a mirroring session is running.
 //! The frames themselves reach it from the recorder hooks and the codec setup in `mirror.rs`.
 
-pub use iphone_link_live::{current_link, is_enabled, viewers, DEFAULT_PORT};
+pub use iphone_link_live::{current_link, current_page_link, is_enabled, viewers, DEFAULT_PORT};
 
 /// Turns the live output on and returns the link for a page (`ws://127.0.0.1:8766/live?key=…`).
 pub fn start() -> Result<String, String> {
@@ -22,8 +22,20 @@ pub fn stop() {
     crate::diag_log::record("live_output", "off");
 }
 
-/// The link without turning it on, for "Copy link" while it's off (the key is made if needed).
+/// The link "Copy link" gives: the page that shows the phone in a browser
+/// (`http://127.0.0.1:8766/?key=…`), whether the output is on or off (the key is made if
+/// needed). A page of your own connects to the same address's `/live` as a WebSocket
+/// ([`socket_link`]).
 pub fn link() -> Result<String, String> {
+    if let Some(link) = current_page_link() {
+        return Ok(link);
+    }
+    let key = iphone_link_live::key_in(&crate::app_paths::resolve_app_data_dir())?;
+    Ok(iphone_link_live::page_link_for(DEFAULT_PORT, &key))
+}
+
+/// The WebSocket link (`ws://127.0.0.1:8766/live?key=…`), for a page of your own.
+pub fn socket_link() -> Result<String, String> {
     if let Some(link) = current_link() {
         return Ok(link);
     }

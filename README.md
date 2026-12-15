@@ -89,9 +89,10 @@ A native SwiftUI app (Liquid Glass) on the same Rust engine mirrors the iPhone o
   claude mcp add --transport http iphone http://127.0.0.1:8765/mcp
   ```
 
-**Live output (for web pages)**
-- Off by default. Turned on (Windows: Developer page; Mac: Settings → Developer), the mirrored video is passed on as it arrives, without re-encoding, over a WebSocket on this computer only: `ws://127.0.0.1:8766/live?key=…` (**Copy link** gives it, key included).
-- A page in the same computer's browser decodes it with WebCodecs and can show the iPhone inside its own layout, such as a slide deck. The first message is a JSON `config` (codec string, the `avcC`/`hvcC` record as base64, size, black borders to crop), then one binary message per frame: `[flags u8: bit 0 keyframe, bit 1 catch-up][timestamp µs u64 BE][length-prefixed NAL units]`; a `state` message says whether the phone is mirroring. A page joining mid-stream gets the last keyframe and the frames since it first. `GET /status?key=…` answers JSON.
+**Live output (browser, OBS, web pages)**
+- Off by default. Turned on (Windows: Developer page; Mac: Settings → Developer), the mirrored video is passed on as it arrives, without re-encoding, on this computer only.
+- **Copy link** gives `http://127.0.0.1:8766/?key=…`: open it in Chrome or Edge to see the phone full window (double-click for full screen), or add it to OBS as a browser source (`&bg=transparent` leaves it clear around the phone). The WinUI app's **Open in browser** opens it. Over cable and Wi-Fi the video is HEVC, which the browser decodes only with the PC's hardware decoder; AirPlay is H.264.
+- A page of your own connects to `ws://127.0.0.1:8766/live?key=…` (same key) and decodes it with WebCodecs, to show the iPhone inside its own layout, such as a slide deck. The first message is a JSON `config` (codec string, the `avcC`/`hvcC` record as base64, size, black borders to crop), then one binary message per frame: `[flags u8: bit 0 keyframe, bit 1 catch-up][timestamp µs u64 BE][length-prefixed NAL units]`; a `state` message says whether the phone is mirroring. A page joining mid-stream gets the last keyframe and the frames since it first. `GET /status?key=…` answers JSON.
 - To try a page without an iPhone: `cargo run -p iphone-link-live --example feed -- phone.h264` plays an H.264 file through it (see the example's comment for the ffmpeg command).
 
 **3D tilt and Link Motion**

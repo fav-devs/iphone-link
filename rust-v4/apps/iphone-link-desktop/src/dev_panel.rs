@@ -699,7 +699,7 @@ pub fn wire(ui: &MainWindow) {
             let Some(u) = weak.upgrade() else { return };
             let (msg, failed) = match iphone_link_apple::live_output::link() {
                 Ok(link) if crate::ocr_engine::write_win32_clipboard(&link) => (
-                    "Copied the live output link. Paste it into the page that shows the phone; it contains its key.".to_string(),
+                    "Copied the live output link. Open it in a browser (or an OBS browser source) to see the phone.".to_string(),
                     false,
                 ),
                 Ok(_) => ("Could not open the clipboard.".to_string(), true),

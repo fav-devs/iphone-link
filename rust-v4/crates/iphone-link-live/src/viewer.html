@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Link · Live</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body.clear { background: transparent; }
+  canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+  #note {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font: 14px/1.4 system-ui, sans-serif; color: #9a9aa0; text-align: center; padding: 16px;
+  }
+  #note b { color: #e8e8ea; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="0" height="0"></canvas>
+<div id="note">Connecting…</div>
+<script>
+// The iPhone Link live output, shown full window. Double-click for full screen.
+// ?bg=transparent leaves the page clear around the phone (OBS browser source).
+"use strict";
+const params = new URLSearchParams(location.search);
+const key = params.get("key") || "";
+if (params.get("bg") === "transparent") document.body.classList.add("clear");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const note = document.getElementById("note");
+let decoder = null, crop = { left: 0, top: 0, right: 0, bottom: 0 }, waitKey = true, retry = 500;
+
+function say(html) { note.innerHTML = html; note.style.display = html ? "" : "none"; }
+
+function fit() {
+  if (!canvas.width) return;
+  const s = Math.min(innerWidth / canvas.width, innerHeight / canvas.height);
+  canvas.style.width = canvas.width * s + "px";
+  canvas.style.height = canvas.height * s + "px";
+}
+addEventListener("resize", fit);
+addEventListener("dblclick", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+
+function draw(frame) {
+  const w = frame.displayWidth - crop.left - crop.right, h = frame.displayHeight - crop.top - crop.bottom;
+  if (w > 0 && h > 0) {
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fit(); }
+    ctx.drawImage(frame, crop.left, crop.top, w, h, 0, 0, w, h);
+    say("");
+  }
+  frame.close();
+}
+
+async function configure(msg) {
+  if (!("VideoDecoder" in window)) {
+    say("This browser can't decode video here. Use Chrome or Edge.");
+    return;
+  }
+  crop = msg.crop || crop;
+  const description = Uint8Array.from(atob(msg.description), c => c.charCodeAt(0));
+  const config = { codec: msg.codec, description, optimizeForLatency: true };
+  const ok = await VideoDecoder.isConfigSupported(config).then(r => r.supported, () => false);
+  if (!ok) {
+    say(msg.codec.startsWith("hvc1") || msg.codec.startsWith("hev1")
+      ? "This browser can't decode the iPhone's HEVC video.<br>Use Chrome or Edge on a PC with hardware HEVC decoding."
+      : "This browser can't decode this video (" + msg.codec + ").");
+    return;
+  }
+  if (decoder && decoder.state !== "closed") decoder.close();
+  decoder = new VideoDecoder({ output: draw, error: e => { say("Decoder error: " + e.message); waitKey = true; } });
+  decoder.configure(config);
+  waitKey = true;
+}
+
+function frame(buf) {
+  if (!decoder || decoder.state !== "configured") return;
+  const view = new DataView(buf);
+  const flags = view.getUint8(0), keyframe = (flags & 1) !== 0;
+  if (waitKey && !keyframe) return;
+  waitKey = false;
+  // Catch-up frames (bit 1) bring the decoder up to date; the newest one shows.
+  decoder.decode(new EncodedVideoChunk({
+    type: keyframe ? "key" : "delta",
+    timestamp: Number(view.getBigUint64(1)),
+    data: new Uint8Array(buf, 9),
+  }));
+}
+
+function connect() {
+  if (!key) { say("This link has no key. Copy it from iPhone Link again."); return; }
+  const ws = new WebSocket("ws://" + location.host + "/live?key=" + encodeURIComponent(key));
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { retry = 500; };
+  ws.onmessage = e => {
+    if (typeof e.data !== "string") { frame(e.data); return; }
+    const msg = JSON.parse(e.data);
+    if (msg.type === "config") configure(msg);
+    else if (msg.type === "state" && !msg.mirroring) {
+      if (!canvas.width) say("<b>iPhone Link is not mirroring yet.</b><br>Start mirroring and the iPhone shows here.");
+    }
+  };
+  ws.onclose = () => {
+    say(canvas.width ? "" : "Waiting for iPhone Link… (is Live output on?)");
+    setTimeout(connect, retry);
+    retry = Math.min(retry * 2, 5000);
+  };
+}
+connect();
+</script>
+</body>
+</html>

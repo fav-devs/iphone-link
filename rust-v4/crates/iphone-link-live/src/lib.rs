@@ -9,6 +9,8 @@
 //!   flags bit 0 = keyframe, bit 1 = catch-up (sent from the buffer on joining: decode, don't show).
 //!   A `state` message says whether the phone is mirroring.
 //! - `GET /status?key=…` answers JSON.
+//! - `GET /?key=…` is a page that shows the phone full window (WebCodecs), for a browser tab
+//!   or an OBS browser source (`&bg=transparent` leaves it clear around the phone).
 //! - Every request needs the key, a random value made once and kept in the app's data folder.
 //!   It is never logged. Browsers ask before a public page reaches this computer (Chrome's
 //!   Local Network Access); the preflight is answered.
@@ -154,6 +156,19 @@ pub fn key_in(dir: &Path) -> Result<String, String> {
 /// The address a page uses to watch.
 pub fn link_for(port: u16, key: &str) -> String {
     format!("ws://127.0.0.1:{port}/live?key={key}")
+}
+
+/// The page that shows the phone, for a browser: `http://127.0.0.1:port/?key=…`.
+pub fn page_link_for(port: u16, key: &str) -> String {
+    format!("http://127.0.0.1:{port}/?key={key}")
+}
+
+/// The page link while the live output is on.
+pub fn current_page_link() -> Option<String> {
+    SERVER
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|s| page_link_for(s.port, &s.key)))
 }
 
 /// Turns the live output on (listening on 127.0.0.1:`port`), with the key kept in `key_dir`.
@@ -502,6 +517,14 @@ fn handle(mut stream: TcpStream, key: &str) {
     }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/status") => respond(&mut stream, &request, "200 OK", &status_json()),
+        ("GET", "/") | ("GET", "/view") => {
+            let page = include_str!("viewer.html");
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}",
+                page.len()
+            );
+            let _ = stream.write_all(response.as_bytes());
+        }
         ("GET", "/live") => {
             let upgrade = request
                 .header("Upgrade")
@@ -687,6 +710,32 @@ mod tests {
         assert!(same_key("abc", "abc"));
         assert!(!same_key("abd", "abc"));
         assert!(!same_key("ab", "abc"));
+    }
+
+    fn get(port: u16, target: &str) -> String {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(stream, "GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+        let mut reply = String::new();
+        let _ = stream.read_to_string(&mut reply);
+        reply
+    }
+
+    #[test]
+    fn the_page_shows_with_the_key_only() {
+        let dir = std::env::temp_dir().join(format!("live-page-test-{}", std::process::id()));
+        let port = 48766;
+        let link = start(port, &dir).unwrap();
+        let key = link.split("key=").nth(1).unwrap().to_string();
+        assert_eq!(current_page_link().unwrap(), page_link_for(port, &key));
+
+        let page = get(port, &format!("/?key={key}"));
+        assert!(page.starts_with("HTTP/1.1 200 OK"), "{page}");
+        assert!(page.contains("Content-Type: text/html"));
+        assert!(page.contains("VideoDecoder"));
+        assert!(get(port, "/?key=wrong").starts_with("HTTP/1.1 403"));
+
+        stop();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
