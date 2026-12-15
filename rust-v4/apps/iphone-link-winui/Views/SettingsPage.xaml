@@ -21,6 +21,13 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <!-- An (i) beside a section's name: its explanation shows on hover. -->
+        <Style x:Key="InfoTipStyle" TargetType="FontIcon">
+            <Setter Property="Glyph" Value="&#xE946;" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{ThemeResource BrandMutedTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <!-- Its hint or value on the right. -->
         <Style x:Key="RowHintStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5" />
@@ -148,20 +155,17 @@
 
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="58" />
+                <RowDefinition Height="48" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Page header: title, one line, close. -->
+            <!-- Page header: title and close. -->
             <Grid Padding="14,0,8,0" ColumnSpacing="6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center" Spacing="1">
-                    <TextBlock x:Name="PageTitle" Text="Controls" FontFamily="{StaticResource BrandFont}" FontSize="18" />
-                    <TextBlock x:Name="PageSummary" Text="Quick controls while mirroring" FontSize="11.5" Foreground="{ThemeResource BrandMutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <TextBlock x:Name="PageTitle" Text="Controls" FontFamily="{StaticResource BrandFont}" FontSize="18" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Style="{StaticResource BrandIconButtonStyle}" Width="26" Height="26" Click="OnClose" VerticalAlignment="Center" ToolTipService.ToolTip="Close">
                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                 </Button>
@@ -671,7 +675,7 @@
                     <!-- ================= 4 iPhone ================= -->
                     <StackPanel x:Name="Page4" Spacing="10" Visibility="Collapsed">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="iPhone screen and stealth" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="iPhone screen and stealth" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Stealth dim darkens the iPhone's own screen while you control it from this PC. The view here stays bright." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="9">
                                     <Grid ColumnSpacing="6">
@@ -699,9 +703,8 @@
                                     <Button x:Name="AutoDimButton" Style="{StaticResource BrandButtonStyle}" Click="OnAutoDim">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE708;" FontSize="13" /><TextBlock x:Name="AutoDimText" Text="Dim when mirroring starts: Off" /></StackPanel>
                                     </Button>
-                                    <TextBlock Text="Dims the iPhone's own screen while you control it. The PC view stays bright." Style="{StaticResource BrandHintStyle}" FontSize="10.5" />
 
-                                    <TextBlock Text="Auto-unlock passcode (optional)" Style="{StaticResource BrandCaptionStyle}" Margin="0,6,0,0" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0"><TextBlock Text="Auto-unlock passcode (optional)" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Stored on this PC only, encrypted for your Windows account." /></StackPanel>
                                     <Grid ColumnSpacing="6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -711,7 +714,7 @@
                                         <Button Grid.Column="1" Style="{StaticResource BrandButtonStyle}" Content="Save" Padding="16,0" Click="OnPinSave" />
                                     </Grid>
                                     <Grid>
-                                        <TextBlock x:Name="PinHint" Text="Stored on this PC only, encrypted for your Windows account." Style="{StaticResource BrandHintStyle}" FontSize="10.5" Margin="0,0,70,0" />
+                                        <TextBlock x:Name="PinHint" Style="{StaticResource BrandHintStyle}" FontSize="10.5" Margin="0,0,70,0" />
                                         <HyperlinkButton x:Name="PinClear" Content="Remove" FontSize="10.5" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnPinRemove" Visibility="Collapsed" />
                                     </Grid>
                                     <Button Style="{StaticResource BrandDangerButtonStyle}" Margin="0,4,0,0" Click="OnWipe">
@@ -725,7 +728,7 @@
                     <!-- ================= 5 Connect ================= -->
                     <StackPanel x:Name="Page5" Spacing="10" Visibility="Collapsed">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Connection and mirroring" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Connection and mirroring" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="While mirroring, typing goes straight to the iPhone. Swipe up from the bottom edge for Home." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="9">
                                     <Border Style="{StaticResource BrandTrackStyle}">
@@ -771,7 +774,6 @@
                                     <Button Style="{StaticResource BrandButtonStyle}" Click="OnAirPlay">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xEC15;" FontSize="13" /><TextBlock Text="Mirror over AirPlay (view only)" /></StackPanel>
                                     </Button>
-                                    <TextBlock Text="Typing goes straight to the iPhone. Swipe up from the bottom edge for Home." Style="{StaticResource BrandHintStyle}" FontSize="10.5" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -796,8 +798,7 @@
                                     <Button Style="{StaticResource BrandButtonStyle}" Click="OnRefreshDevices">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE72C;" FontSize="13" /><TextBlock Text="Refresh devices" /></StackPanel>
                                     </Button>
-                                    <TextBlock Text="Five checks: driver, service, cable, trust and video." Style="{StaticResource BrandHintStyle}" FontSize="10.5" />
-                                    <Button Style="{StaticResource BrandButtonStyle}" Click="OnDiagnostics">
+                                    <Button Style="{StaticResource BrandButtonStyle}" Click="OnDiagnostics" ToolTipService.ToolTip="Checks the driver, the service, the cable, trust and video">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE9D9;" FontSize="13" /><TextBlock Text="Run 5-point diagnostics" /></StackPanel>
                                     </Button>
                                     <Grid ColumnSpacing="6">
@@ -814,9 +815,6 @@
                                     </Grid>
                                     <Button Style="{StaticResource BrandButtonStyle}" Click="OnHevc">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE714;" FontSize="13" /><TextBlock Text="Install HEVC video" /></StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource BrandButtonStyle}" Click="OnCopyLog">
-                                        <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" /><TextBlock x:Name="CopyLogText" Text="Copy diagnostic log" /></StackPanel>
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
@@ -884,7 +882,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="3D phone" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="3D phone" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Mouse tilts the phone as you move the pointer. iPhone tilts it as you tilt your iPhone, with the Link Motion app open on it." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="9">
                                     <Border Style="{StaticResource BrandTrackStyle}">
@@ -899,7 +897,6 @@
                                             <RadioButton x:Name="TiltMotion" Tag="motion" Grid.Column="2" GroupName="Tilt" Style="{StaticResource BrandSegmentStyle}" Content="iPhone" Checked="OnTilt" />
                                         </Grid>
                                     </Border>
-                                    <TextBlock Text="Tilts the phone in 3D. iPhone needs the Link Motion app open on the phone." Style="{StaticResource BrandHintStyle}" FontSize="10.5" />
                                     <Button x:Name="RecenterButton" Style="{StaticResource BrandButtonStyle}" Click="OnRecenter" Visibility="Collapsed">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE81D;" FontSize="13" /><TextBlock Text="Re-centre (hold the iPhone, then press)" /></StackPanel>
                                     </Button>
@@ -997,11 +994,9 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Audio experiment" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Audio experiment" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Asks the iPhone to switch its sound output (startaudiooutput) while mirroring. Mirroring may stop; reconnect if it does." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="8">
-                                    <TextBlock Style="{StaticResource BrandHintStyle}" FontSize="10.5"
-                                               Text="Asks the iPhone to switch its sound output (startaudiooutput) while mirroring. Mirroring may stop; reconnect if it does." />
                                     <Button Style="{StaticResource BrandButtonStyle}" Click="OnProbeAudio">
                                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE767;" FontSize="13" /><TextBlock Text="Try audio switch" /></StackPanel>
                                     </Button>
@@ -1010,7 +1005,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Live output" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Live output" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Shows the mirrored iPhone in a browser tab, or in OBS as a browser source. Only this PC can connect. Needs Chrome or Edge; over cable and Wi-Fi the video is HEVC, which needs the PC's hardware decoder." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnSpacing="6">
@@ -1025,14 +1020,15 @@
                                             <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" /><TextBlock Text="Copy link" /></StackPanel>
                                         </Button>
                                     </Grid>
-                                    <TextBlock Style="{StaticResource BrandHintStyle}" FontSize="10.5"
-                                               Text="Sends the mirrored video to a web page on this PC (a slide deck, say), without re-encoding. The link has its key; only this PC can connect." />
+                                    <Button Style="{StaticResource BrandButtonStyle}" Click="OnOpenLive">
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE774;" FontSize="13" /><TextBlock Text="Open in browser" /></StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="AI agent (MCP)" Style="{StaticResource BrandCaptionStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="AI agent (MCP)" Style="{StaticResource BrandCaptionStyle}" /><FontIcon Style="{StaticResource InfoTipStyle}" ToolTipService.ToolTip="Lets AI agents see and control the iPhone. Copy setup gives the MCP config. Tailscale lets agents on your other machines use it, with the token Copy setup includes." /></StackPanel>
                             <Border Style="{StaticResource BrandCardStyle}">
                                 <StackPanel Spacing="8">
                                     <TextBlock x:Name="AgentText" FontSize="10.5" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource BrandTextSecondaryBrush}" />
@@ -1058,8 +1054,6 @@
                                             <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8D7;" FontSize="13" /><TextBlock Text="New token" /></StackPanel>
                                         </Button>
                                     </Grid>
-                                    <TextBlock Style="{StaticResource BrandHintStyle}" FontSize="10.5"
-                                               Text="Tailscale lets agents on your other machines use this MCP server, with a token that Copy setup includes." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1130,9 +1124,21 @@
                                         <FontIcon x:Name="GuideBodyChevron" Glyph="&#xE76C;" FontSize="11" Foreground="{ThemeResource BrandMutedTextBrush}" HorizontalAlignment="Right" />
                                     </Grid>
                                 </Button>
-                                <StackPanel x:Name="GuideBody" Padding="12,2,12,12" Visibility="Collapsed">
+                                <StackPanel x:Name="GuideBody" Padding="12,2,12,12" Spacing="10" Visibility="Collapsed">
                                     <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Foreground="{ThemeResource BrandTextSecondaryBrush}"
                                                Text="1. Connect the iPhone with a cable and tap Trust.&#x0a;2. Turn on Settings, Privacy &amp; Security, Developer Mode.&#x0a;3. Set up Wi-Fi once over the cable, then mirror over your network.&#x0a;4. AirPlay works as a fallback on any iPhone (view and sound only)." />
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Style="{StaticResource BrandButtonStyle}" Click="OnOpenLogs" ToolTipService.ToolTip="winui.log: each connection step, with no device IDs, addresses or names">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE838;" FontSize="13" /><TextBlock Text="Open logs folder" /></StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource BrandButtonStyle}" Click="OnCopyLog" ToolTipService.ToolTip="A report of this session for a bug report">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" /><TextBlock x:Name="CopyLogText" Text="Copy diagnostic log" /></StackPanel>
+                                        </Button>
+                                    </Grid>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

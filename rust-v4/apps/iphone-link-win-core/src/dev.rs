@@ -102,22 +102,22 @@ fn agent_text() -> String {
     let running = wda.get("running").and_then(Value::as_bool).unwrap_or(false);
     let remote = if agent_api::remote_on() {
         match agent_api::tailscale_ipv4() {
-            Some(ip) => format!("\nTailscale: http://{ip}:8765/mcp (token in Copy setup)"),
-            None => "\nTailscale: on, but Tailscale is not running on this PC".to_string(),
+            Some(ip) => format!("\nTailscale: http://{ip}:8765/mcp"),
+            None => "\nTailscale: Tailscale is not running".to_string(),
         }
     } else {
         String::new()
     };
     format!(
-        "MCP server: http://127.0.0.1:8765/mcp{remote}\nMirroring session: {}\nWebDriverAgent: {}",
-        if devtools::is_available() { "ready for tools" } else { "start mirroring first" },
+        "MCP: http://127.0.0.1:8765/mcp{remote}\nTools: {}\nWebDriverAgent: {}",
+        if devtools::is_available() { "ready" } else { "start mirroring first" },
         if running {
-            "running (agents get the accessibility tree)".to_string()
+            "running".to_string()
         } else {
             wda.get("last_error")
                 .and_then(Value::as_str)
-                .map(|e| format!("not running ({e})"))
-                .unwrap_or_else(|| "not running (optional; USB, or Wi-Fi while mirroring)".to_string())
+                .map(|e| format!("off ({e})"))
+                .unwrap_or_else(|| "off".to_string())
         }
     )
 }
@@ -346,7 +346,7 @@ pub fn command(e: &'static Engine, cmd: &str, req: &Value) -> Option<Result<Valu
                 iphone_link_apple::live_output::start().map(|_| {
                     iphone_link_apple::mirror::request_live_pli();
                     save_pref("live_output", json!(true));
-                    json!({"on": true, "message": "Live output is on. Copy the link into the page that shows the phone."})
+                    json!({"on": true, "message": "Live output is on. Copy link, then open it in a browser to see the phone."})
                 })
             } else {
                 iphone_link_apple::live_output::stop();

@@ -9,15 +9,17 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" SizeChanged="OnHeaderChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- The system title bar, with the Slint top bar's status chip and icons. -->
+        <!-- The system title bar (tall, so the window buttons line up with the
+             icons), with the Slint top bar's icons. -->
         <TitleBar
             x:Name="AppTitleBar"
+            Height="48"
             Title="iPhone Link"
             FontFamily="{StaticResource BrandFontRegular}"
             IsBackButtonVisible="False">
@@ -25,19 +27,8 @@
                 <ImageIconSource ImageSource="ms-appx:///Assets/logo.png" />
             </TitleBar.IconSource>
 
-            <TitleBar.Content>
-                <Border x:Name="StatusPill" Style="{StaticResource BrandStatusPillStyle}" Margin="6,0,0,0" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Ellipse x:Name="StatusDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource BrandIdleBrush}" />
-                        <TextBlock x:Name="StatusText" Text="Ready" FontSize="10.5" FontFamily="{StaticResource BrandFont}" VerticalAlignment="Center" />
-                        <Ellipse x:Name="RecordingDot" Width="6" Height="6" Margin="4,0,0,0" VerticalAlignment="Center" Fill="{StaticResource BrandDangerBrush}" Visibility="Collapsed" />
-                        <TextBlock x:Name="RecordingText" FontSize="10.5" FontFamily="{StaticResource BrandFont}" Foreground="{StaticResource BrandDangerBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
-                    </StackPanel>
-                </Border>
-            </TitleBar.Content>
-
             <TitleBar.RightHeader>
-                <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,6,0" VerticalAlignment="Center">
+                <StackPanel x:Name="RightTools" Orientation="Horizontal" Spacing="4" Margin="0,0,16,0" VerticalAlignment="Center" SizeChanged="OnHeaderChanged">
                     <!-- While mirroring: capture, copy, more, stop. -->
                     <StackPanel x:Name="MirrorTools" Orientation="Horizontal" Spacing="2" Visibility="Collapsed">
                         <Button Style="{StaticResource BrandIconButtonStyle}" Click="OnScreenshot" ToolTipService.ToolTip="Screenshot">
@@ -72,6 +63,17 @@
                 </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
+
+        <!-- The status chip, centred on the window rather than between the
+             title and the icons. It takes no clicks, so the bar still drags. -->
+        <Border x:Name="StatusPill" Style="{StaticResource BrandStatusPillStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" SizeChanged="OnHeaderChanged">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <Ellipse x:Name="StatusDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource BrandIdleBrush}" />
+                <TextBlock x:Name="StatusText" Text="Ready" FontSize="11" FontFamily="{StaticResource BrandFont}" VerticalAlignment="Center" />
+                <Ellipse x:Name="RecordingDot" Width="6" Height="6" Margin="4,0,0,0" VerticalAlignment="Center" Fill="{StaticResource BrandDangerBrush}" Visibility="Collapsed" />
+                <TextBlock x:Name="RecordingText" FontSize="11" FontFamily="{StaticResource BrandFont}" Foreground="{StaticResource BrandDangerBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>

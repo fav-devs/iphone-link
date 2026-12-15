@@ -22,6 +22,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        // 48 px window buttons, the height of the bar and its icons.
+        AppWindow.TitleBar.PreferredHeightOption = Microsoft.UI.Windowing.TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         SizeToPhone();
 
@@ -71,6 +73,52 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Opens about the size of the Slint app's phone window.</summary>
+    // ----- the header -----
+
+    private void OnHeaderChanged(object sender, SizeChangedEventArgs e) => PlaceStatusPill();
+
+    /// <summary>
+    /// Centres the status chip on the window when it fits between the title
+    /// and the icons. Narrower, the title's text goes first, then the chip
+    /// sits just after the app icon, and in the narrowest window it is hidden
+    /// (the iPhone's screen shows what is happening).
+    /// </summary>
+    private void PlaceStatusPill()
+    {
+        double width = Root.ActualWidth;
+        if (width < 1)
+        {
+            return;
+        }
+        double s = Scale;
+        double gap = 10;
+        double right = width - RightTools.ActualWidth - RightTools.Margin.Right - AppWindow.TitleBar.RightInset / s;
+        double iconEdge = AppWindow.TitleBar.LeftInset / s + 46;
+
+        StatusPill.Visibility = Visibility.Visible;
+        StatusPill.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        double pill = StatusPill.DesiredSize.Width;
+
+        // The title's text is about 90 px wide in the brand font.
+        bool centred = (width + pill) / 2 <= right - gap;
+        bool titleFits = centred && (width - pill) / 2 >= iconEdge + 90 + gap;
+        AppTitleBar.Title = titleFits ? "iPhone Link" : string.Empty;
+        if (centred && (width - pill) / 2 >= iconEdge + gap)
+        {
+            StatusPill.HorizontalAlignment = HorizontalAlignment.Center;
+            StatusPill.Margin = new Thickness(0);
+        }
+        else if (iconEdge + pill <= right - gap)
+        {
+            StatusPill.HorizontalAlignment = HorizontalAlignment.Left;
+            StatusPill.Margin = new Thickness(iconEdge, 0, 0, 0);
+        }
+        else
+        {
+            StatusPill.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private void SizeToPhone()
     {
         double s = Scale;
@@ -211,6 +259,7 @@ public sealed partial class MainWindow : Window
             dot = Brand("BrandSuccessBrush");
         }
         StatusText.Text = text;
+        PlaceStatusPill();
         StatusDot.Fill = dot;
         TintPill(dot is SolidColorBrush b && b.Color != ((SolidColorBrush)Brand("BrandIdleBrush")).Color ? b.Color : null);
         MirrorTools.Visibility = s.Phase == Phase.Streaming ? Visibility.Visible : Visibility.Collapsed;

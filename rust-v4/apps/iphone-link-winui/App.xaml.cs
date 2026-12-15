@@ -14,8 +14,15 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             // Keep the app up: the engine runs on, and the error shows.
+            ErrorLog.Write("ui", e.Exception);
             e.Handled = true;
             Window?.ShowNotice(new Notice(e.Message, true, false));
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write("crash", e.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            ErrorLog.Write("task", e.Exception);
+            e.SetObserved();
         };
     }
 

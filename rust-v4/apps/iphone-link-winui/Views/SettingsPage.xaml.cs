@@ -19,17 +19,8 @@ public sealed partial class SettingsPage : Page
 {
     private static Engine E => Engine.Shared;
 
-    private static readonly (string Title, string Summary)[] Pages =
-    [
-        ("Controls", "Quick controls while mirroring"),
-        ("Display", "Theme, shape, rotation and edge crop"),
-        ("Audio", "iPhone sound on this PC"),
-        ("Input", "Trackpad, keyboard and shortcuts"),
-        ("iPhone", "Unlock, lock, stealth and passcode"),
-        ("Connect", "Cable, Wi-Fi and diagnostics"),
-        ("Developer", "Capture, location, logs and agents"),
-        ("About", "Updates, guide and support"),
-    ];
+    private static readonly string[] Pages =
+        ["Controls", "Display", "Audio", "Input", "iPhone", "Connect", "Developer", "About"];
 
     private bool _loading = true;
     private bool _keyboardShown;
@@ -118,8 +109,7 @@ public sealed partial class SettingsPage : Page
         {
             panels[i].Visibility = i == page ? Visibility.Visible : Visibility.Collapsed;
         }
-        PageTitle.Text = Pages[page].Title;
-        PageSummary.Text = Pages[page].Summary;
+        PageTitle.Text = Pages[page];
         PageScroll.ChangeView(null, 0, null, true);
     }
 
@@ -198,9 +188,7 @@ public sealed partial class SettingsPage : Page
 
         bool pin = s.Bool("hasUnlockPin");
         PinClear.Visibility = pin ? Visibility.Visible : Visibility.Collapsed;
-        PinHint.Text = pin
-            ? "A passcode is saved on this PC, encrypted for your Windows account."
-            : "Stored on this PC only, encrypted for your Windows account.";
+        PinHint.Text = pin ? "Saved on this PC" : string.Empty;
 
         Pick(s.Str("transport") == "wifi" ? "wifi" : "usb", ConnCable, ConnWifi);
         ShowConnect();
@@ -654,6 +642,19 @@ public sealed partial class SettingsPage : Page
         CopyLogText.Text = "Copy diagnostic log";
     }
 
+    private async void OnOpenLogs(object sender, RoutedEventArgs e)
+    {
+        var r = await E.RunAsync(new { cmd = "logs_folder" });
+        string path = r.Str("path");
+        if (path.Length == 0)
+        {
+            Notice("No logs folder on this PC.", true);
+            return;
+        }
+        Directory.CreateDirectory(path);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+    }
+
     // ================= 6 Developer =================
 
     private static void CopyToClipboard(string text)
@@ -778,7 +779,28 @@ public sealed partial class SettingsPage : Page
             return;
         }
         CopyToClipboard(r.Str("text"));
-        Notice("Copied the live output link. Paste it into the page that shows the phone; it contains its key.");
+        Notice("Copied the live output link. Open it in a browser, or add it to OBS as a browser source.");
+    }
+
+    /// <summary>Turns the live output on if it is off, then opens its page in the browser.</summary>
+    private void OnOpenLive(object sender, RoutedEventArgs e)
+    {
+        if (!_liveOn)
+        {
+            OnLiveOutput(sender, e);
+            if (!_liveOn)
+            {
+                return;
+            }
+        }
+        var r = E.Run(new { cmd = "live_link" });
+        string url = r.Str("text");
+        if (!url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal))
+        {
+            Notice(r["ok"]?.GetValue<bool>() == false ? r.Str("error") : "No live output link.", true);
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     private void OnStartWda(object sender, RoutedEventArgs e) => E.Fire(new { cmd = "start_wda" });
