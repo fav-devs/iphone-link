@@ -69,6 +69,9 @@ for x64 and ARM64 on every push to this branch and keeps the zips.
 - **Control**: click, drag and scroll on the picture. Click it, then type;
   Alt shortcuts are listed in Settings > Input. F11 is full screen.
 - **Dock**: back, Home, open apps, rotate, the iPhone's keyboard, lock.
+- **Turn it round**: drag the space around the iPhone (or its frame) to turn
+  it and see its sides and back; it settles on the front or the back.
+  Double-click to bring the front back.
 - **Toolbar**: screenshot, record, copy the text on the screen, more (paste,
   copy link, dim the iPhone, wake and unlock, mute, keep on top), stop.
 - **AirPlay**: for iOS before 27, Mirror over AirPlay instead (view and sound

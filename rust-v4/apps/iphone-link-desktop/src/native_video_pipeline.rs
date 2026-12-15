@@ -519,12 +519,32 @@ impl LiveVideoPipeline {
         height: u32,
         vsync_interval: u32,
     ) -> Result<Self, String> {
+        Self::new_composition_with_alpha(
+            gpu,
+            width,
+            height,
+            vsync_interval,
+            iphone_link_video::video_hwnd::DXGI_ALPHA_MODE_IGNORE,
+        )
+    }
+
+    /// As [`Self::new_composition`], with the swap chain's alpha mode. The
+    /// WinUI app asks for `DXGI_ALPHA_MODE_PREMULTIPLIED`, so the phone frame
+    /// shows through outside the picture's rounded corners.
+    pub fn new_composition_with_alpha(
+        gpu: Arc<LiveD3d11Gpu>,
+        width: u32,
+        height: u32,
+        vsync_interval: u32,
+        alpha_mode: u32,
+    ) -> Result<Self, String> {
         let ring = Arc::new(D3d11Nv12VramRing::new());
-        let mut comp_view = LiveVideoHwnd::new_for_composition(
+        let mut comp_view = LiveVideoHwnd::new_for_composition_with_alpha(
             gpu.clone(),
             ring.clone(),
             width.max(16),
             height.max(16),
+            alpha_mode,
         )?;
         comp_view.set_vsync_interval(vsync_interval);
         Self::init_with_view(gpu, ring, comp_view, false, true)
@@ -2045,6 +2065,17 @@ impl LiveVideoPipeline {
                 self.ring.notify_all();
             }
         }
+    }
+
+    /// Rounds the picture's corners by `px` swap chain pixels (0 = square).
+    pub fn set_corner_radius(&self, px: f32) {
+        if let Some(ref view) = self.view {
+            if let Ok(mut v) = view.lock() {
+                v.set_corner_radius(px);
+            }
+        }
+        self.redraw_requested.store(true, Ordering::SeqCst);
+        self.ring.notify_all();
     }
 
     pub fn set_fit_mode(&self, fit: FitMode) {

@@ -2586,6 +2586,11 @@ pub struct LiveVideoHwnd {
     detected_pad_packed: Arc<AtomicU32>,
     pad_right_rt: Option<(ComPtr, ComPtr, ComPtr, u32, u32)>,
     pad_bottom_rt: Option<(ComPtr, ComPtr, ComPtr, u32, u32)>,
+    /// Rounded corners of the picture, in swap chain px (0 = square).
+    corner_radius_px: f32,
+    /// Alpha of the background clears: 0 for a premultiplied swap chain, so
+    /// the host shows through outside the picture, else 1.
+    clear_alpha: f32,
     // MUST remain the last field so D3D11/DXGI COM children drop BEFORE
     // `LiveD3d11Gpu::drop()` calls `MFShutdown()` and `FreeLibrary(d3d11.dll)`.
     gpu: Arc<LiveD3d11Gpu>,
@@ -2608,6 +2613,7 @@ impl LiveVideoHwnd {
         visible: bool,
     ) -> Result<Self, String> {
         ensure_video_stage_class_registered();
+        let clear_alpha = 1.0;
 
         let w = width.max(16);
         let h = height.max(16);
@@ -2778,6 +2784,8 @@ impl LiveVideoHwnd {
             detected_pad_packed: Arc::new(AtomicU32::new(0)),
             pad_right_rt: None,
             pad_bottom_rt: None,
+            corner_radius_px: 0.0,
+            clear_alpha,
         })
     }
 
@@ -2790,6 +2798,20 @@ impl LiveVideoHwnd {
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
+        Self::new_for_composition_with_alpha(gpu, ring, width, height, DXGI_ALPHA_MODE_IGNORE)
+    }
+
+    /// As [`Self::new_for_composition`], with the swap chain's alpha mode:
+    /// `DXGI_ALPHA_MODE_PREMULTIPLIED` lets the host show through outside the
+    /// picture and its rounded corners ([`Self::set_corner_radius`]).
+    pub fn new_for_composition_with_alpha(
+        gpu: Arc<LiveD3d11Gpu>,
+        ring: Arc<D3d11Nv12VramRing>,
+        width: u32,
+        height: u32,
+        alpha_mode: u32,
+    ) -> Result<Self, String> {
+        let clear_alpha = if alpha_mode == DXGI_ALPHA_MODE_PREMULTIPLIED { 0.0 } else { 1.0 };
         let w = width.max(1);
         let h = height.max(1);
         let input_state = Arc::new(StageInputState {
@@ -2799,7 +2821,7 @@ impl LiveVideoHwnd {
             callback: Mutex::new(None),
             key_callback: Mutex::new(None),
         });
-        let swapchain = create_composition_swapchain(&gpu, w, h, DXGI_ALPHA_MODE_IGNORE)?;
+        let swapchain = create_composition_swapchain(&gpu, w, h, alpha_mode)?;
         let d3d11_multithread_protected =
             crate::mf_decoder::ensure_d3d11_multithread_protected(&gpu);
         let hd_shader = HdNv12ShaderRenderer::new(&gpu).ok();
@@ -2850,11 +2872,20 @@ impl LiveVideoHwnd {
             detected_pad_packed: Arc::new(AtomicU32::new(0)),
             pad_right_rt: None,
             pad_bottom_rt: None,
+            corner_radius_px: 0.0,
+            clear_alpha,
         })
     }
 
     pub fn gpu(&self) -> &Arc<LiveD3d11Gpu> {
         &self.gpu
+    }
+
+    /// Rounds the picture's corners by `px` (swap chain pixels; 0 = square).
+    /// Only the HD shader rounds them, and only a premultiplied swap chain
+    /// shows the host through them.
+    pub fn set_corner_radius(&mut self, px: f32) {
+        self.corner_radius_px = if px.is_finite() { px.max(0.0) } else { 0.0 };
     }
 
     pub fn swapchain_ptr(&self) -> *mut c_void {
@@ -3152,7 +3183,7 @@ impl LiveVideoHwnd {
                     .ok_or_else(|| "null backbuffer during purge_stale_video_buffers".to_string())?
             };
             if let Ok(rtv) = self.gpu.create_rtv(&backbuf) {
-                self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 1.0]);
+                self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, self.clear_alpha]);
             }
             drop(backbuf);
             let hr_pres = unsafe {
@@ -3536,7 +3567,7 @@ impl LiveVideoHwnd {
                     || rot_changed
                 {
                     if let Ok(rtv) = self.gpu.create_rtv(&backbuf) {
-                        self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 1.0]);
+                        self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, self.clear_alpha]);
                     }
                     cleared_this_pass = true;
                 }
@@ -3568,6 +3599,7 @@ impl LiveVideoHwnd {
                 // (zero-copy VRAM, adaptive Lanczos-2 downscale + Catmull-Rom upscale + exact BT.709,
                 // plus zero-extra-tap Subtle Luma-Only CAS 0.28 for HEVC and 0.0 for AirPlay).
                 let sharpen_strength = self.effective_sharpen_strength();
+                let corner_radius = self.corner_radius_px;
                 if let Some(ref mut sh) = self.hd_shader {
                     if let Ok(rtv) = self.gpu.create_rtv(&backbuf) {
                         let covers_full_rt = dst_clipped.left <= 0
@@ -3575,10 +3607,10 @@ impl LiveVideoHwnd {
                             && dst_clipped.right >= self.width as i32
                             && dst_clipped.bottom >= self.height as i32;
                         if !cleared_this_pass && !covers_full_rt {
-                            self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 1.0]);
+                            self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, self.clear_alpha]);
                         }
                         if sh
-                            .render_to_rtv_with_sharpen(
+                            .render_to_rtv_rounded(
                                 &self.gpu,
                                 &snap.texture,
                                 &rtv,
@@ -3589,6 +3621,7 @@ impl LiveVideoHwnd {
                                 rot,
                                 snap.color_info,
                                 sharpen_strength,
+                                corner_radius,
                             )
                             .is_ok()
                         {
@@ -3645,7 +3678,7 @@ impl LiveVideoHwnd {
                     let mut sw_cfg = cfg.clone();
                     sw_cfg.rotation_deg = rot;
                     if let Ok(rtv) = self.gpu.create_rtv(&backbuf) {
-                        self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 1.0]);
+                        self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, self.clear_alpha]);
                     }
                     if let Some(ref nv12) = snap.cpu_nv12_backup {
                         let mut tmp_slot = SharedFrameSlot::empty(0);
@@ -3675,7 +3708,7 @@ impl LiveVideoHwnd {
                 }
             } else if let Ok(rtv) = self.gpu.create_rtv(&backbuf) {
                 // Initial pre-first-frame clear only (`frames_presented == 0`).
-                self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 1.0]);
+                self.gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, self.clear_alpha]);
             }
 
             // Release backbuffer BEFORE Present!

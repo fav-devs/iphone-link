@@ -49,7 +49,7 @@ pub struct HdNv12ShaderParams {
     pub rotation_mode: u32,    // c2.x: 0=0°, 1=90° CW, 2=180°, 3=270° CW
     pub color_flags: u32,      // c2.y: bit0=full_range, bit1=bt601, bit2=bt2020
     pub sharpen_strength: f32, // c2.z: reserved micro-acutance (0.0 default)
-    pub pad: u32,              // c2.w
+    pub corner_radius: f32,    // c2.w: rounded corners of the destination, px (0 = square)
 }
 
 const _: () = assert!(std::mem::size_of::<HdNv12ShaderParams>() == 48);
@@ -186,7 +186,7 @@ cbuffer HdNv12Params : register(b0)
     uint   rotation_mode;
     uint   color_flags;
     float  sharpen_strength;
-    uint   pad;
+    float  corner_radius;
 };
 
 Texture2D<float>  luma_tex   : register(t0);
@@ -550,7 +550,18 @@ float4 ps_main(VsOut inp) : SV_Target
         rgb.b = y_lin + 1.855600 * cb;
     }
 
-    return float4(saturate(rgb), 1.0);
+    // Rounded corners (the WinUI app's phone screen): premultiplied
+    // transparency outside the rounded destination, anti-aliased over a pixel.
+    float coverage = 1.0;
+    if (corner_radius > 0.5)
+    {
+        float2 half_size = max(dst_size, float2(1.0, 1.0)) * 0.5;
+        float r = min(corner_radius, min(half_size.x, half_size.y));
+        float2 q = abs(inp.uv * dst_size - half_size) - (half_size - r);
+        float dist = length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
+        coverage = saturate(0.5 - dist);
+    }
+    return float4(saturate(rgb) * coverage, coverage);
 }
 "#;
 
@@ -966,6 +977,39 @@ impl HdNv12ShaderRenderer {
         color_info: VideoColorInfo,
         sharpen_strength: f32,
     ) -> Result<(), String> {
+        self.render_to_rtv_rounded(
+            gpu,
+            nv12_tex,
+            rtv,
+            tex_w,
+            tex_h,
+            src_rect,
+            dst_rect,
+            rotation_deg,
+            color_info,
+            sharpen_strength,
+            0.0,
+        )
+    }
+
+    /// As [`Self::render_to_rtv_with_sharpen`], with the destination's corners
+    /// rounded by `corner_radius` px: outside them the pixels are transparent
+    /// (premultiplied), for a swap chain created with `DXGI_ALPHA_MODE_PREMULTIPLIED`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_to_rtv_rounded(
+        &mut self,
+        gpu: &LiveD3d11Gpu,
+        nv12_tex: &ComPtr,
+        rtv: &ComPtr,
+        tex_w: u32,
+        tex_h: u32,
+        src_rect: Rect,
+        dst_rect: Rect,
+        rotation_deg: u16,
+        color_info: VideoColorInfo,
+        sharpen_strength: f32,
+        corner_radius: f32,
+    ) -> Result<(), String> {
         if gpu.device().as_ptr() as usize != self.device_ptr {
             return Err("HdNv12ShaderRenderer device mismatch".to_string());
         }
@@ -988,7 +1032,7 @@ impl HdNv12ShaderRenderer {
             rotation_mode: rotation_deg_to_mode(rotation_deg),
             color_flags: video_color_info_to_shader_flags(color_info),
             sharpen_strength: sharpen_strength.clamp(0.0, 0.50),
-            pad: 0,
+            corner_radius: corner_radius.max(0.0),
         };
 
         let ctx = gpu.context();

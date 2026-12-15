@@ -47,7 +47,6 @@ public sealed partial class HomePage : Page
     private bool _rendering;
     private Windows.Foundation.Point _pagePointer;
 
-    private CompositionRoundedRectangleGeometry? _screenClip;
     private Storyboard? _orbPulse;
 
     public HomePage()
@@ -624,6 +623,7 @@ public sealed partial class HomePage : Page
             PhoneFrame.Height = h;
             double outer = w * (ipad ? 0.07 : 0.16);
             Bezel.CornerRadius = new CornerRadius(outer);
+            BuildBody(w, h, outer);
             radius = Math.Max(0, outer - bezel);
             sw = w - 2 * bezel;
             sh = h - 2 * bezel;
@@ -668,14 +668,15 @@ public sealed partial class HomePage : Page
 
         radius = fullScreen ? 0 : Math.Min(sw, sh) * (ipad ? 0.06 : 0.13);
         Bezel.CornerRadius = new CornerRadius(radius + bezel);
+        BuildBody(sw + 2 * bezel, sh + 2 * bezel, radius + bezel);
         ClipScreen(sw, sh, radius, vw, vh);
     }
 
     /// <summary>
     /// Rounds the screen. XAML's CornerRadius rounds the standby and connecting
-    /// screens but not a SwapChainPanel's picture, so the video panel gets
-    /// its own composition clip: the screen's rounded rectangle, in the
-    /// panel's coordinates (the panel is centred, and larger when zoomed).
+    /// screens but not a SwapChainPanel's picture, so the engine's shader
+    /// rounds the picture itself (<c>video_corner</c>, in swap chain pixels).
+    /// Zoomed, the picture is larger than the screen and stays square.
     /// </summary>
     private void ClipScreen(double w, double h, double radius, double vw, double vh)
     {
@@ -683,16 +684,21 @@ public sealed partial class HomePage : Page
         Screen.CornerRadius = corners;
         Standby.CornerRadius = corners;
         Overlay.CornerRadius = corners;
+        _videoRadius = vw > w + 1 || vh > h + 1 ? 0 : radius;
+        SendVideoCorner();
+    }
 
-        var visual = ElementCompositionPreview.GetElementVisual(VideoPanel);
-        if (_screenClip is null)
+    private double _videoRadius;
+    private double _sentVideoRadius = -1;
+
+    private void SendVideoCorner()
+    {
+        double px = Math.Round(_videoRadius * VideoPanel.CompositionScaleX, 1);
+        if (_swapChain != 0 && px != _sentVideoRadius)
         {
-            _screenClip = visual.Compositor.CreateRoundedRectangleGeometry();
-            visual.Clip = visual.Compositor.CreateGeometricClip(_screenClip);
+            _sentVideoRadius = px;
+            E.Run(new { cmd = "video_corner", radius = px });
         }
-        _screenClip.Offset = new Vector2((float)((vw - w) / 2), (float)((vh - h) / 2));
-        _screenClip.Size = new Vector2((float)w, (float)h);
-        _screenClip.CornerRadius = new Vector2((float)radius, (float)radius);
     }
 
     // ----- the video -----
@@ -717,11 +723,16 @@ public sealed partial class HomePage : Page
             return;
         }
         ResizeSwapChain();
+        SendVideoCorner();
     }
 
     private void OnVideoPanelSizeChanged(object sender, SizeChangedEventArgs e) => ResizeSwapChain();
 
-    private void OnVideoPanelScaleChanged(SwapChainPanel sender, object args) => ResizeSwapChain();
+    private void OnVideoPanelScaleChanged(SwapChainPanel sender, object args)
+    {
+        ResizeSwapChain();
+        SendVideoCorner();
+    }
 
     /// <summary>The swap chain is the panel's size in pixels, so the picture is sharp.</summary>
     private void ResizeSwapChain()
@@ -962,7 +973,29 @@ public sealed partial class HomePage : Page
         }
 
         _tilt += (_tiltTarget - _tilt) * 0.15f;
-        if (_tiltMode == "off" && _tilt.LengthSquared() < 0.0004f)
+        if (!_spinDrag)
+        {
+            _spinVel *= 0.9f;
+            if (_spinVel.LengthSquared() < 0.25f)
+            {
+                _spinVel = Vector2.Zero;
+                _spin += (_spinTarget - _spin) * 0.12f;
+            }
+            else
+            {
+                _spin += _spinVel;
+                _spin.Y = Math.Clamp(_spin.Y, -70f, 70f);
+                SnapSpin();
+            }
+        }
+        bool spinSettled = !_spinDrag && _spinVel == Vector2.Zero && (_spinTarget - _spin).LengthSquared() < 0.0004f;
+        if (spinSettled)
+        {
+            // Whole turns are the same face: keep the numbers small.
+            _spinTarget.X %= 360f;
+            _spin = _spinTarget;
+        }
+        if (_tiltMode == "off" && _tilt.LengthSquared() < 0.0004f && spinSettled)
         {
             _tilt = Vector2.Zero;
             StopTilt();
@@ -970,7 +1003,227 @@ public sealed partial class HomePage : Page
         Tilt.CenterX = PhoneFrame.ActualWidth / 2;
         Tilt.CenterY = PhoneFrame.ActualHeight / 2;
         // Yaw turns about the vertical axis, pitch about the horizontal one.
-        Tilt.RotationY = -_tilt.X;
-        Tilt.RotationX = _tilt.Y;
+        Tilt.RotationY = -_tilt.X + _spin.X;
+        Tilt.RotationX = _tilt.Y + _spin.Y;
+        ShowFace();
+    }
+
+    // ----- the body: sides and back, so the iPhone can be turned round -----
+
+    private readonly List<Border> _sides = [];
+    private (double W, double H, double R) _bodySize;
+    private bool _showingBack;
+
+    /// <summary>
+    /// Gives the phone its thickness (about 11% of its width, as an iPhone):
+    /// rings of the frame's shape stacked behind the screen make the sides,
+    /// and the back sits at the far end, turned round, with the camera.
+    /// </summary>
+    private void BuildBody(double w, double h, double radius)
+    {
+        if (w < 20 || h < 20 || Math.Abs(_bodySize.W - w) + Math.Abs(_bodySize.H - h) + Math.Abs(_bodySize.R - radius) < 0.5)
+        {
+            return;
+        }
+        _bodySize = (w, h, radius);
+        double depth = Math.Min(w, h) * 0.11;
+        int n = (int)Math.Clamp(Math.Ceiling(depth / 1.5), 6, 40);
+
+        PhoneSides.Children.Clear();
+        _sides.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            double t = n == 1 ? 0 : i / (double)(n - 1);
+            // A brushed metal band: brighter towards the middle of the side.
+            double light = Math.Sin(Math.PI * t);
+            byte c(double a, double b) => (byte)Math.Round(a + (b - a) * light);
+            var ring = new Border
+            {
+                CornerRadius = new CornerRadius(radius),
+                BorderThickness = new Thickness(Math.Max(2.5, depth / n * 1.6)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, c(0x2A, 0x6C), c(0x2D, 0x71), c(0x32, 0x79))),
+                Transform3D = new CompositeTransform3D { TranslateZ = -depth * (i + 0.5) / n },
+            };
+            _sides.Add(ring);
+            PhoneSides.Children.Add(ring);
+        }
+
+        PhoneBack.Children.Clear();
+        BackTransform.CenterX = w / 2;
+        BackTransform.CenterY = h / 2;
+        BackTransform.TranslateZ = -depth;
+        double u = Math.Min(w, h);
+        PhoneBack.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(radius),
+            BorderThickness = new Thickness(1.5),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(1, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(255, 0x34, 0x39, 0x41), Offset = 0 },
+                    new GradientStop { Color = Color.FromArgb(255, 0x22, 0x25, 0x2B), Offset = 0.55 },
+                    new GradientStop { Color = Color.FromArgb(255, 0x1A, 0x1C, 0x21), Offset = 1 },
+                },
+            },
+        });
+        PhoneBack.Children.Add(CameraModule(u));
+        ShowFace(force: true);
+    }
+
+    /// <summary>The camera island: two lenses on a diagonal, the flash and the microphone.</summary>
+    private static Border CameraModule(double u)
+    {
+        double size = u * 0.40;
+        var canvas = new Canvas { Width = size, Height = size };
+        void Dot(double cx, double cy, double d, Brush fill, Brush? stroke = null, double strokeWidth = 0)
+        {
+            var e = new Ellipse { Width = d, Height = d, Fill = fill, Stroke = stroke, StrokeThickness = strokeWidth };
+            Canvas.SetLeft(e, cx * size - d / 2);
+            Canvas.SetTop(e, cy * size - d / 2);
+            canvas.Children.Add(e);
+        }
+        void Lens(double cx, double cy)
+        {
+            Dot(cx, cy, u * 0.165, new SolidColorBrush(Color.FromArgb(255, 0x0C, 0x0D, 0x10)),
+                new SolidColorBrush(Color.FromArgb(255, 0x5E, 0x64, 0x6D)), Math.Max(1, u * 0.012));
+            Dot(cx, cy, u * 0.095, new SolidColorBrush(Color.FromArgb(255, 0x16, 0x1D, 0x2B)),
+                new SolidColorBrush(Color.FromArgb(255, 0x26, 0x2C, 0x36)), Math.Max(1, u * 0.008));
+            Dot(cx, cy, u * 0.04, new SolidColorBrush(Color.FromArgb(255, 0x24, 0x34, 0x52)));
+            Dot(cx - 0.035, cy - 0.035, u * 0.018, new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)));
+        }
+        Lens(0.29, 0.29);
+        Lens(0.71, 0.71);
+        Dot(0.72, 0.28, u * 0.06, new SolidColorBrush(Color.FromArgb(255, 0xE9, 0xE2, 0xCC)),
+            new SolidColorBrush(Color.FromArgb(255, 0x8A, 0x86, 0x7C)), 1);
+        Dot(0.28, 0.72, u * 0.022, new SolidColorBrush(Color.FromArgb(255, 0x0A, 0x0A, 0x0C)));
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(u * 0.05),
+            CornerRadius = new CornerRadius(u * 0.10),
+            BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+            Background = new SolidColorBrush(Color.FromArgb(255, 0x3A, 0x3F, 0x48)),
+            Child = canvas,
+        };
+    }
+
+    /// <summary>
+    /// XAML draws in tree order, not by depth: turned past the side, the
+    /// back goes on top and the rings draw from the front to the back.
+    /// </summary>
+    private void ShowFace(bool force = false)
+    {
+        double yaw = Tilt.RotationY * Math.PI / 180, pitch = Tilt.RotationX * Math.PI / 180;
+        bool back = Math.Cos(yaw) * Math.Cos(pitch) < 0;
+        if (back == _showingBack && !force)
+        {
+            return;
+        }
+        _showingBack = back;
+        PhoneBack.Visibility = back ? Visibility.Visible : Visibility.Collapsed;
+        Canvas.SetZIndex(PhoneBack, back ? 10 : 0);
+        for (int i = 0; i < _sides.Count; i++)
+        {
+            Canvas.SetZIndex(_sides[i], back ? i : _sides.Count - i);
+        }
+        // The video's swap chain stays attached while its panel is collapsed.
+        foreach (var front in new UIElement[] { Bezel, Screen })
+        {
+            front.Visibility = back ? Visibility.Collapsed : Visibility.Visible;
+        }
+        Island.Opacity = back ? 0 : 1;
+    }
+
+    // ----- turning the iPhone round with the mouse -----
+
+    private bool _spinDrag;
+    private Vector2 _spin, _spinTarget, _spinVel;
+    private Windows.Foundation.Point _spinLast;
+
+    private bool IsInside(object? source, DependencyObject container)
+    {
+        for (var d = source as DependencyObject; d is not null; d = VisualTreeHelper.GetParent(d))
+        {
+            if (d == container)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void OnSpinPressed(object sender, PointerRoutedEventArgs e)
+    {
+        // The picture is the iPhone's touch screen; the rest of the stage turns it.
+        if ((_view == View.Mirroring && !_showingBack && IsInside(e.OriginalSource, StageInput))
+            || !e.GetCurrentPoint(StageHost).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        _spinDrag = StageHost.CapturePointer(e.Pointer);
+        if (!_spinDrag)
+        {
+            return;
+        }
+        _spinLast = e.GetCurrentPoint(StageHost).Position;
+        _spinVel = Vector2.Zero;
+        _spinTarget = _spin;
+        StartTilt();
+        e.Handled = true;
+    }
+
+    private void OnSpinMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_spinDrag)
+        {
+            return;
+        }
+        var p = e.GetCurrentPoint(StageHost).Position;
+        var delta = new Vector2((float)(p.X - _spinLast.X) * 0.45f, (float)(_spinLast.Y - p.Y) * 0.3f);
+        _spinLast = p;
+        _spin += delta;
+        _spin.Y = Math.Clamp(_spin.Y, -70f, 70f);
+        _spinVel = _spinVel * 0.5f + delta * 0.5f;
+        e.Handled = true;
+    }
+
+    private void OnSpinReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_spinDrag)
+        {
+            return;
+        }
+        _spinDrag = false;
+        StageHost.ReleasePointerCaptures();
+        SnapSpin();
+        StartTilt();
+    }
+
+    /// <summary>It settles on the nearest face, front or back, upright.</summary>
+    private void SnapSpin()
+    {
+        float ahead = _spin.X + _spinVel.X * 8f;
+        _spinTarget = new Vector2(MathF.Round(ahead / 180f) * 180f, 0f);
+    }
+
+    private void OnSpinDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (_view == View.Mirroring && !_showingBack && IsInside(e.OriginalSource, StageInput))
+        {
+            return;
+        }
+        // Back to the front, the short way round.
+        float turns = MathF.Round(_spin.X / 360f) * 360f;
+        _spinVel = Vector2.Zero;
+        _spinTarget = new Vector2(turns, 0f);
+        StartTilt();
     }
 }

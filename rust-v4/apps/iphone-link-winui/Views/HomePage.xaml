@@ -55,7 +55,17 @@
         </Grid.RowDefinitions>
 
         <!-- ============ The phone ============ -->
-        <Grid x:Name="StageHost" SizeChanged="OnStageSizeChanged">
+        <!-- Drag the stage or the phone's frame to turn the iPhone round. -->
+        <Grid
+            x:Name="StageHost"
+            Background="Transparent"
+            SizeChanged="OnStageSizeChanged"
+            PointerPressed="OnSpinPressed"
+            PointerMoved="OnSpinMoved"
+            PointerReleased="OnSpinReleased"
+            PointerCanceled="OnSpinReleased"
+            PointerCaptureLost="OnSpinReleased"
+            DoubleTapped="OnSpinDoubleTapped">
             <Grid.Transform3D>
                 <PerspectiveTransform3D Depth="1100" />
             </Grid.Transform3D>
@@ -64,6 +74,15 @@
                 <Grid.Transform3D>
                     <CompositeTransform3D x:Name="Tilt" />
                 </Grid.Transform3D>
+                <!-- The back, a phone's thickness behind the screen, and the sides:
+                     rings stacked through that thickness (both built in code). -->
+                <Grid x:Name="PhoneBack" IsHitTestVisible="False" Visibility="Collapsed">
+                    <Grid.Transform3D>
+                        <CompositeTransform3D x:Name="BackTransform" RotationY="180" />
+                    </Grid.Transform3D>
+                </Grid>
+                <Grid x:Name="PhoneSides" IsHitTestVisible="False" />
+
                 <Border x:Name="Bezel" Background="{ThemeResource BrandPhoneBodyBrush}" BorderBrush="{ThemeResource BrandPhoneEdgeBrush}" BorderThickness="1.5" />
 
                 <!-- The screen, rounded like the iPhone's (radius set in code). -->

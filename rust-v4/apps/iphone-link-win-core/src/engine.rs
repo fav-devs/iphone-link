@@ -9,7 +9,7 @@
 //! - `start {udid?, transport?, mode?}`, `stop`, `button {name}`,
 //!   `rotate {how}`, `copy_text`, `grab_link`, `paste {text}`, `screenshot`,
 //!   `record`, `media_dir {folder}`, `settings`, `set {patch}`,
-//!   `swapchain`, `video_resize {width, height}`, `refresh`, `shutdown`.
+//!   `swapchain`, `video_resize {width, height}`, `video_corner {radius}`, `refresh`, `shutdown`.
 //!
 //! Events (`{"type": ...}`): `state` (phase, stage, error), `video` (the
 //! picture's size and rotation, first frame), `devices`, `status` (sound,
@@ -119,7 +119,17 @@ impl Engine {
 
         let (pipeline, pipeline_error) = match LiveD3d11Gpu::new()
             .map(Arc::new)
-            .and_then(|gpu| LiveVideoPipeline::new_composition(gpu, 16, 16, 0))
+            .and_then(|gpu| {
+                // Premultiplied: outside the picture's rounded corners the
+                // SwapChainPanel shows the phone frame behind it.
+                LiveVideoPipeline::new_composition_with_alpha(
+                    gpu,
+                    16,
+                    16,
+                    0,
+                    iphone_link_video::video_hwnd::DXGI_ALPHA_MODE_PREMULTIPLIED,
+                )
+            })
         {
             Ok(p) => {
                 // The app sizes the panel to the picture's shape, so the
@@ -474,6 +484,12 @@ impl Engine {
                 let h = req.get("height").and_then(Value::as_u64).unwrap_or(16).clamp(16, 16384) as u32;
                 let changed = self.with_pipe(|p| p.resize_composition(w, h)).transpose()?.unwrap_or(false);
                 Ok(json!({"resized": changed}))
+            }
+            "video_corner" => {
+                // XAML cannot round a SwapChainPanel, so the shader does.
+                let r = req.get("radius").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 4096.0) as f32;
+                self.with_pipe(|p| p.set_corner_radius(r));
+                Ok(json!({}))
             }
             "swapchain" => {
                 let ptr = self.with_pipe(|p| p.swapchain_ptr()).flatten().map(|p| p as usize).unwrap_or(0);
