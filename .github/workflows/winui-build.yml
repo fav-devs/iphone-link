@@ -73,6 +73,34 @@ jobs:
         working-directory: rust-v4
         run: cargo test --locked -p iphone-link-desktop
 
+  # The video crate's own tests: the HD shader compiles with d3dcompiler_47
+  # and renders (rounded corners included). Without this, a shader that does
+  # not compile would only show as the slower, square VideoProcessor fallback.
+  video-tests:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-v4/target
+          key: winui-cargo-video-tests-${{ hashFiles('rust-v4/Cargo.lock') }}
+
+      - name: Video tests
+        working-directory: rust-v4
+        run: cargo test --locked -p iphone-link-video
+
   build:
     runs-on: windows-latest
     strategy:

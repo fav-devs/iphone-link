@@ -1291,6 +1291,76 @@ mod tests {
         assert!(!srv_uv.as_ptr().is_null());
     }
 
+    /// The WinUI app's rounded screen: outside the rounded destination the
+    /// pixels are transparent (premultiplied), inside they are the picture,
+    /// and radius 0 keeps every pixel opaque.
+    #[test]
+    fn test_rounded_corners_are_transparent_outside_and_opaque_inside() {
+        let gpu = LiveD3d11Gpu::new().expect("LiveD3d11Gpu");
+        let mut sh = HdNv12ShaderRenderer::new(&gpu).expect("HdNv12ShaderRenderer");
+        let full = VideoColorInfo {
+            matrix: VideoColorMatrix::Bt709,
+            full_range: true,
+        };
+        let (w, h) = (64u32, 96u32);
+        let tex = upload_raw_nv12_to_default_tex(&gpu, w, h, &build_uniform_nv12(w, h, 255, 128, 128));
+        let rect = Rect {
+            left: 0,
+            top: 0,
+            right: w as i32,
+            bottom: h as i32,
+        };
+        let render = |sh: &mut HdNv12ShaderRenderer, radius: f32| -> Vec<u8> {
+            let rt = gpu
+                .create_bgra_texture(w, h, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0)
+                .expect("bgra rt");
+            let rtv = gpu.create_rtv(&rt).expect("rtv");
+            gpu.clear_rtv(&rtv, [0.0, 0.0, 0.0, 0.0]);
+            sh.render_to_rtv_rounded(&gpu, &tex, &rtv, w, h, rect, rect, 0, full, 0.0, radius)
+                .expect("render_to_rtv_rounded");
+            drop(rtv);
+            let stg = gpu
+                .create_bgra_texture(w, h, D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ)
+                .expect("staging");
+            gpu.copy_resource(&stg, &rt);
+            let mp = gpu.map_texture(&stg, 0, D3D11_MAP_READ).expect("map");
+            let mut px = vec![0u8; (w * h * 4) as usize];
+            unsafe {
+                for r in 0..h as usize {
+                    let sp = (mp.p_data as *const u8).add(r * mp.row_pitch as usize);
+                    std::ptr::copy_nonoverlapping(sp, px[r * w as usize * 4..].as_mut_ptr(), w as usize * 4);
+                }
+            }
+            gpu.unmap_texture(&stg, 0);
+            px
+        };
+        let at = |px: &[u8], x: u32, y: u32| -> [u8; 4] {
+            let o = ((y * w + x) * 4) as usize;
+            [px[o], px[o + 1], px[o + 2], px[o + 3]]
+        };
+
+        let rounded = render(&mut sh, 16.0);
+        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (1, 2)] {
+            assert_eq!(at(&rounded, x, y), [0, 0, 0, 0], "corner ({x},{y}) must be transparent");
+        }
+        for (x, y) in [(w / 2, h / 2), (w / 2, 0), (0, h / 2), (w - 1, h / 2), (16, 16)] {
+            let p = at(&rounded, x, y);
+            assert!(p[3] == 255 && p[0] >= 250 && p[1] >= 250 && p[2] >= 250, "inside ({x},{y}) must be the picture: {p:?}");
+        }
+        // Premultiplied: colour never exceeds alpha on the anti-aliased edge.
+        for y in 0..16 {
+            for x in 0..16 {
+                let p = at(&rounded, x, y);
+                assert!(p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3], "({x},{y}) not premultiplied: {p:?}");
+            }
+        }
+
+        let square = render(&mut sh, 0.0);
+        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+            assert_eq!(at(&square, x, y)[3], 255, "radius 0 keeps ({x},{y}) opaque");
+        }
+    }
+
     #[test]
     fn test_tahap280_bt709_studio_to_full_srgb_color_accuracy_zero_washout() {
         let gpu = LiveD3d11Gpu::new().expect("LiveD3d11Gpu");
